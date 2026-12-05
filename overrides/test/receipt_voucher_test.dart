@@ -24,6 +24,23 @@ void main() {
     // A formatting operation must never change saved voucher data.
     expect(legacy['amount'], 3499.9800000000005);
   });
+  group('customer advance credit', () {
+    test('overpayment preserves full credit in exact piastres', () {
+      expect(customerBalanceAfterReceiptCents(13469896, 14000000), -530104);
+      expect(customerBalanceAfterReceiptCents(0, 500000), -500000);
+      expect(customerBalanceAfterReceiptCents(-530104, 100000), -630104);
+      expect(customerBalanceAfterReceiptCents(500000, 500000), 0);
+      expect(customerBalanceAfterReceiptCents(500000, 200000), 300000);
+      expect(() => customerBalanceAfterReceiptCents(0, 0), throwsArgumentError);
+    });
+    test('future credit sale reduces the advance without a second collection', () {
+      final afterReceipt = customerBalanceAfterReceiptCents(13469896, 14000000);
+      expect(afterReceipt + 300000, -230104);
+      expect(afterReceipt + 700000, 169896);
+      expect(afterReceipt + 14000000, 13469896);
+      expect(customerReceiptBalanceText(-5301.04), 'رصيد للعميل عندك: 5,301.04 ج.م');
+    });
+  });
   group('vibVoucherMoney', () {
     test('formats old floating-point balances to exactly two piastres', () {
       expect(vibVoucherMoney(27244.889999999992), '27,244.89');
