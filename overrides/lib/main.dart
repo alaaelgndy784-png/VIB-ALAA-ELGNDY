@@ -5835,7 +5835,7 @@ class ReceiptVouchers extends StatelessWidget {
                     child: Text('الموظف: ${data['actorName'] ?? 'المدير'}', maxLines: 1,
                       overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white70))),
                   Padding(padding: const EdgeInsetsDirectional.only(start: 29, top: 2),
-                    child: Text('الرصيد بعد القبض: ${vibReceiptCurrency(data['balanceAfter'])}',
+                    child: Text(customerReceiptBalanceText((data['balanceAfter'] as num?) ?? 0),
                       style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 13))),
                   Wrap(alignment: WrapAlignment.start, spacing: 2, runSpacing: 0, children: [
                     IconButton(visualDensity: VisualDensity.compact, tooltip: 'إرسال سند القبض PDF للعميل',
@@ -6427,6 +6427,14 @@ Future<void> printCustomerPaymentReport(BuildContext context, DateTime day, Rece
   }
 }
 
+// Signed account balances: positive = debt, negative = customer advance.
+int customerBalanceAfterReceiptCents(int balanceCents, int paidCents) {
+  if (paidCents <= 0) throw ArgumentError.value(paidCents, 'paidCents', 'Must be positive');
+  return balanceCents - paidCents;
+}
+String customerReceiptBalanceText(num balance) =>
+    '${accountBalanceLabel(balance, supplier: false)}: ${vibReceiptCurrency(balance.abs())}';
+
 Future<void> createReceiptVoucher(BuildContext context, String branchId, {required bool owner, String? initialCustomerId}) async {
   if (!owner) { await createPendingReceiptVoucher(context, branchId, initialCustomerId: initialCustomerId); return; }
   final amount = TextEditingController(), note = TextEditingController();
@@ -6470,7 +6478,7 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
           onChanged:saving?null:(v)=>update(()=>paymentMethod=v??'نقدي')),
         TextField(controller: note, enabled: !saving, decoration: const InputDecoration(labelText: 'البيان / ملاحظات')),
         const SizedBox(height: 12),
-        Text(owner ? 'يُخصم المبلغ من مديونية العميل ويُضاف للصندوق عند حفظ السند.' : 'بعد الإرسال سيظهر السند في نسخة المدير، ويُحدّث رصيد العميل والصندوق.'),
+        Text(owner ? 'يُخصم المبلغ من مديونية العميل، وتُحفظ الزيادة رصيدًا لصالحه. يُضاف كامل المقبوض للصندوق.' : 'بعد الإرسال سيظهر السند في نسخة المدير، ويُحدّث رصيد العميل والصندوق.'),
         if (saveError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(saveError!, style: const TextStyle(color: Colors.redAccent)) ),
       ])),
       actions: [
@@ -6502,11 +6510,10 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
               final receiptNumber = ((receiptCounter.data()?['lastNumber'] as num?)?.toInt() ?? 0) + 1;
               if (!customer.exists || customer.data()?['active'] == false) throw Exception('العميل غير متاح');
               final balanceCents=(((customer.data()?['balance'] as num?) ?? 0)*100).round();
-              if(paidCents>balanceCents) throw Exception('المبلغ أكبر من المديونية الحالية للعميل');
               final beforeCashCents=(((cash.data()?['balance'] as num?) ?? 0)*100).round();
               final amountCents=paidCents/100;
               final balance=balanceCents/100;
-              final remaining=(balanceCents-paidCents)/100;
+              final remaining=customerBalanceAfterReceiptCents(balanceCents,paidCents)/100;
               final beforeCash=beforeCashCents/100;
               final cashAfter=(beforeCashCents+paidCents)/100;
               final now = FieldValue.serverTimestamp();
@@ -6640,7 +6647,7 @@ Future<Uint8List> createReceiptVoucherPdf(String id,Map<String,dynamic> data,pw.
         detail('رقم التليفون','${data['customerPhone']??'غير مسجل'}'),
         detail('المبلغ المستحق قبل السداد',vibReceiptCurrency(before)),
         detail('المبلغ المدفوع',vibReceiptCurrency(paid),strong:true),
-        detail('الرصيد المتبقي بعد الدفع',vibReceiptCurrency(after),strong:true),
+        detail(accountBalanceLabel(after,supplier:false),vibReceiptCurrency(after.abs()),strong:true),
         detail('طريقة الدفع','${data['paymentMethod']??'نقدي'}'),
         if('${data['note']??''}'.trim().isNotEmpty)detail('البيان','${data['note']}'),
         pw.SizedBox(height:20),
