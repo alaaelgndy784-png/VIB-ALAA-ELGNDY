@@ -210,8 +210,6 @@ Future<void> createPendingReceiptVoucher(BuildContext context,String branchId,{S
               if(profile?['active']!=true||profile?['role']!='employee'||'${profile?['branchId']??''}'!=branchId)
                 throw StateError('حساب الموظف غير مفعل أو الفرع غير صحيح');
               if(customer==null||customer['active']==false)throw StateError('العميل غير موجود أو غير نشط');
-              final balanceCents=(((customer['balance'] as num?)??0)*100).round();
-              if(paidCents>balanceCents)throw StateError('المبلغ أكبر من مديونية العميل الحالية');
               tx.set(request,{
                 'id':request.id,'employeeId':uid,'actorName':'${profile?['name']??''}','branchId':branchId,
                 'customerId':id,'customerName':'${customer['name']??''}','customerPhone':'${customer['phone']??''}',
@@ -255,9 +253,9 @@ Future<void> approvePendingReceiptVoucher(BuildContext context,DocumentReference
       final rawAmount=(pending['amount'] as num?)?.toDouble()??0;
       if(!rawAmount.isFinite||rawAmount<=0)throw StateError('قيمة السند غير صحيحة');
       final amountCents=(rawAmount*100).round(), balanceCents=(((customer['balance'] as num?)??0)*100).round();
-      if(amountCents<=0||amountCents>balanceCents)throw StateError('المبلغ أكبر من مديونية العميل الحالية');
+      if(amountCents<=0)throw StateError('قيمة السند غير صحيحة');
       final cashBeforeCents=(((cash?['balance'] as num?)??0)*100).round();
-      final amount=amountCents/100,balance=balanceCents/100,remaining=(balanceCents-amountCents)/100;
+      final amount=amountCents/100,balance=balanceCents/100,remaining=customerBalanceAfterReceiptCents(balanceCents,amountCents)/100;
       final cashBefore=cashBeforeCents/100,cashAfter=(cashBeforeCents+amountCents)/100;
       final name='${employee?['name']??pending['actorName']??''}',customerName='${customer['name']??''}';
       final phone='${customer['phone']??''}',cm=db.collection('accountMovements').doc('${ref.id}_customer');
