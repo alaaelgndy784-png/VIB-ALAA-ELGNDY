@@ -44,6 +44,7 @@ import 'purchase_invoice_exit_guard.dart';
 import 'purchase_draft.dart';
 import 'sale_price_floor.dart';
 import 'manager_invoice_discount.dart';
+import 'stock_reorder_data.dart';
 
 part 'cheques.dart';
 part 'chat_alerts.dart';
@@ -68,6 +69,7 @@ part 'invoice_a4.dart';
 part 'invoice_parties.dart';
 part 'business_reports.dart';
 part 'profit_reports.dart';
+part 'stock_reorder.dart';
 part 'customer_sales_report.dart';
 part 'product_invoice_movement.dart';
 part 'product_invoice_pdf.dart';
@@ -3660,6 +3662,7 @@ class Management extends StatelessWidget {
     option(context, 'تحصيلات الموظفين', Icons.account_balance_wallet_outlined, const EmployeeCollections(), highlight: true),
     option(context, 'الفروع والمخزون', Icons.storefront_outlined, const Branches()),
     option(context, 'جرد المخزون', Icons.inventory_2_outlined, const InventoryAudit()),
+    option(context, 'نواقص المخزون وطلبات الشراء', Icons.playlist_add_check, const StockReorderPage(), highlight: true),
     option(context, 'عرض فواتير المبيعات', Icons.receipt_long_outlined, const InvoiceHistoryPage(type: 'sales')),
     option(context, 'عرض فواتير المشتريات', Icons.shopping_bag_outlined, const InvoiceHistoryPage(type: 'purchases')),
     option(context, 'إرجاع فاتورة مبيعات', Icons.assignment_return, const InvoiceReturnPage(type: 'sales')),

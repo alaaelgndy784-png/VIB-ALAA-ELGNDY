@@ -165,7 +165,11 @@ _ProfitData _buildProfitData(
   }
 
   for (final doc in allSales) { addInvoice(doc, false); }
-  for (final doc in returns) { addInvoice(doc, true); }
+  for (final doc in returns) {
+    // Cancelled originals are excluded above; their cancellation reversal must not be deducted again.
+    if (isCancellationReturn(doc.data())) continue;
+    addInvoice(doc, true);
+  }
   final expenses = _prCents(profitExpensesForPeriod(
     expenseRows.map((e) => e.data()), from, exclusiveEnd));
   lines.sort((a, b) => b.date.compareTo(a.date));
