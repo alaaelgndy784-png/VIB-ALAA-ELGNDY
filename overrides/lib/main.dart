@@ -3053,6 +3053,24 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
   }
 
   String customerId = '';
+  final customerPrices = <String, ({double price, double? base, DateTime date})>{};
+  bool historyLoading = false, historyUnavailable = false;
+  void applyCustomerPrice(SaleLine row) {
+    final product = productDoc(row.productId!).data();
+    final catalog = (product['price'] as num?)?.toDouble() ?? 0;
+    final prior = customerPrices[row.productId];
+    final updated = product['updatedAt'];
+    final price = customerRepeatSalePrice(
+      catalogPrice: catalog, currentCost: product['purchasePrice'] as num?,
+      lastPrice: prior?.price, lastBasePrice: prior?.base,
+      productEditedSinceSale: prior != null &&
+        (updated is! Timestamp || updated.toDate().isAfter(prior.date)),
+      canEditPrice: owner || salePriceEditable.value,
+    );
+    row.price.text = price.toStringAsFixed(2);
+    row.discount.baseCost = catalog > 0 && price < catalog ? catalog : null;
+    row.discount.percent = catalog > 0 && price < catalog ? (1-price/catalog)*100 : 0;
+  }
   bool credit = false;
   bool allowShortage = false;
   bool allowBelowCost = false;
@@ -3112,6 +3130,41 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
       final instaAmount = double.tryParse(instaPay.text.trim().replaceAll(',', '.')) ?? 0;
       final vodafoneAmount = double.tryParse(vodafoneCash.text.trim().replaceAll(',', '.')) ?? 0;
       final cashAmount = checkoutPaid - instaAmount - vodafoneAmount;
+      Future<void> selectCustomerAndPrices(String id) async {
+        if (historyLoading || saving || id == customerId) return;
+        update(() { historyLoading = true; historyUnavailable = false; });
+        final found = <String, ({double price, double? base, DateTime date})>{};
+        bool unavailable = false;
+        try {
+          Query<Map<String,dynamic>> query = db.collection('sales').where('customerId', isEqualTo:id);
+          if (!owner) query = query.where('branchId',isEqualTo:branchId);
+          final sales = await query.get(const GetOptions(source:Source.server)).timeout(const Duration(seconds:6));
+          for (final doc in sales.docs) {
+            final data=doc.data(), created=data['createdAt'];
+            if (created is! Timestamp || !visibleAfterReset(data) ||
+                data['status'] == 'cancelled' || data['status'] == 'returned' ||
+                data['status'] != null && data['status'] != 'completed') continue;
+            final date=created.toDate();
+            final raw=data['items'];
+            final items=raw is List ? raw : [data];
+            for (final item in items) {
+              if (item is! Map) continue;
+              final productId=item['productId'], price=item['unitPrice'];
+              if (productId is! String || price is! num || !price.isFinite || price < 0) continue;
+              if (found[productId] != null && !date.isAfter(found[productId]!.date)) continue;
+              final base=item['basePrice'];
+              found[productId]=(price:price.toDouble(),base:base is num ? base.toDouble() : null,date:date);
+            }
+          }
+        } catch (_) { unavailable = true; }
+        if (!c.mounted) return;
+        update(() {
+          customerId=id;
+          customerPrices..clear()..addAll(found);
+          historyLoading=false; historyUnavailable=unavailable;
+          for(final row in lines) { applyCustomerPrice(row); }
+        });
+      }
       Future<void> editSelected(SaleLine row, {bool adding=false}) async {
         final product=productDoc(row.productId!).data();
         final result=await showInvoiceLineEditor(c,name:'${product['name'] ?? ''}',price:row.price,quantity:row.quantity,
@@ -3123,9 +3176,10 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
         else if(adding) row.dispose();
       }
       void addSelected(String id) async {
-        if (saving || lines.length >= 50 || lines.any((row) => row.productId == id)) return;
-        final product=productDoc(id).data();
-        await editSelected(SaleLine(productId:id,unitPrice:(product['price'] as num?)?.toDouble() ?? 0),adding:true);
+        if (saving || historyLoading || lines.length >= 50 || lines.any((row) => row.productId == id)) return;
+        final row=SaleLine(productId:id);
+        applyCustomerPrice(row);
+        await editSelected(row,adding:true);
       }
       return SalesInvoiceExitGuard(
         saving:saving,
@@ -3134,29 +3188,41 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
         tableMode:true,invoiceNumber:draftNumber,itemCount:lines.length,
         quantityCount:lines.fold<int>(0,(sum,row)=>sum+(int.tryParse(row.quantity.text) ?? 0)),
         headerAction:IgnorePointer(ignoring:saving,child:ChatShortcut(owner:owner)),
-        entryStatus:!owner ? Column(mainAxisSize:MainAxisSize.min,children:[
-          if (productsSnap.metadata.isFromCache)
+        entryStatus:Column(mainAxisSize:MainAxisSize.min,children:[
+          if (owner && !checkout) OutlinedButton.icon(icon:const Icon(Icons.person_search),
+            label:Text(customerId.isEmpty ? 'اختيار العميل وأسعاره السابقة' : '${selectedCustomer?['name'] ?? ''}'),
+            onPressed:saving || historyLoading ? null : () async {
+              final id=await selectRegisteredCustomer(c);
+              if(id==null || !c.mounted)return;
+              final refreshed=await _getInvoiceDataWithCacheFallback(db.collection('customers'));
+              if(!c.mounted)return;
+              customersSnap=refreshed;
+              await selectCustomerAndPrices(id);
+            }),
+          if (historyLoading) const LinearProgressIndicator(),
+          if (historyUnavailable) const Text('تعذر قراءة آخر أسعار العميل — استُخدمت أسعار القائمة الحالية',style:TextStyle(color:Colors.orangeAccent)),
+          if (!owner && productsSnap.metadata.isFromCache)
             const Padding(padding:EdgeInsets.symmetric(horizontal:6,vertical:3),
               child:Text('تنبيه: الأصناف من ذاكرة الجهاز، وقد تنقص أصناف جرد المدير. اتصل بالإنترنت وأعد فتح الفاتورة لتحديثها.',
                 style:TextStyle(color:Colors.orangeAccent,fontSize:11))),
-          EmployeeSaleEntryBalanceStrip(
+          if (!owner) EmployeeSaleEntryBalanceStrip(
             customerName:'${selectedCustomer?['name'] ?? ''}',
             previousBalance:selectedCustomer == null ? null : previousBalance,
             invoiceTotal:previewTotal,itemCount:lines.length,
             onChooseCustomer:() async {
-              if(saving)return;
+              if(saving || historyLoading)return;
               final id=await selectRegisteredCustomer(c);
               if(id==null||!c.mounted)return;
               final refreshed=await _getInvoiceDataWithCacheFallback(db.collection('customers'));
-              if(c.mounted)update(() {customersSnap=refreshed;customerId=id;});
+              if(c.mounted){customersSnap=refreshed;await selectCustomerAndPrices(id);}
             },
           ),
-        ]) : null,
+        ]),
         toolbar:InvoiceProductsBar(inlineSearch:true,saleScreen:true,
           unitCosts:{for(final product in products) product.id:product.data()['purchasePrice'] as num?},stockStreamFor:invoiceMainStock,
           products:[for(final product in products) if(!lines.any((row)=>row.productId == product.id))
             (id:product.id,name:'${product.data()['name'] ?? ''}')],
-          enabled:!saving && lines.length < 50,onSelect:addSelected,
+          enabled:!saving && !historyLoading && lines.length < 50,onSelect:addSelected,
           onSearch:() async {
             final id=await selectSaleProduct(c,products,lines.map((row)=>row.productId).whereType<String>().toSet());
             if(id != null && c.mounted) addSelected(id);
@@ -3179,18 +3245,19 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
             cashAmount:cashAmount,enabled:!saving,onChanged:()=>update(() {})),
           OutlinedButton.icon(icon:const Icon(Icons.person_search),
             label:Text(customerId.isEmpty ? 'اسم العميل — اختيار عميل' : '${selectedCustomer?['name'] ?? ''}',softWrap:true),
-            onPressed:saving ? null : () async {
+            onPressed:saving || historyLoading ? null : () async {
               final id=await selectRegisteredCustomer(c);
               if(id == null || !c.mounted) return;
               final refreshed=await _getInvoiceDataWithCacheFallback(db.collection('customers'));
-              if(c.mounted) update(() {customersSnap=refreshed;customerId=id;});
+              if(c.mounted){customersSnap=refreshed;await selectCustomerAndPrices(id);}
             }),
           if(owner) FilledButton.icon(icon:const Icon(Icons.person_add_alt_1),
             label:const Text('إضافة عميل'),onPressed:saving ? null : () async {
               final result=await createInvoiceParty(c,'customers',false);
-              if(result != null && c.mounted) update(() {
-                addedCustomers[result.id]=result.data;customerId=result.id;
-              });
+              if(result != null && c.mounted) {
+                addedCustomers[result.id]=result.data;
+                await selectCustomerAndPrices(result.id);
+              }
             }),
           const SizedBox(height:10),
 
@@ -3206,9 +3273,13 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
               InvoiceCompactTableLine(
                 number:i+1,name:'${productDoc(lines[i].productId!).data()['name'] ?? ''}',
                 price:lines[i].price,quantity:lines[i].quantity,
-                onEdit:saving ? null : ()=>editSelected(lines[i]),
+                onEdit:saving || historyLoading ? null : ()=>editSelected(lines[i]),
                 onDelete:saving ? null : () => update(() { final removed=lines.removeAt(i); removed.dispose(); }),
               ),
+              if(customerPrices[lines[i].productId] != null) Padding(
+                padding:const EdgeInsets.symmetric(horizontal:12,vertical:3),
+                child:Text('آخر سعر للعميل: ${customerPrices[lines[i].productId]!.price.toStringAsFixed(2)} ج.م • ${DateFormat('dd/MM/yyyy').format(customerPrices[lines[i].productId]!.date)}',
+                  style:const TextStyle(color:Colors.greenAccent,fontSize:12))),
               if(!owner) StreamBuilder<int?>(
                 stream:invoiceMainStock(lines[i].productId!),
                 builder:(context,available) => Container(
@@ -3232,7 +3303,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
           if(owner && MediaQuery.viewInsetsOf(c).bottom==0) TextButton.icon(icon:const Icon(Icons.edit_note),label:const Text('تعديل فاتورة مبيعات'),
             onPressed:saving ? null : () => editSaleByNumber(c)),
           TextButton(onPressed:saving ? null : () {if(checkout) {update(()=>checkout=false);} else {requestSalesInvoiceExit(c, saving:saving);}},child:Text(checkout ? 'رجوع للبنود' : 'إلغاء')),
-          FilledButton(onPressed: saving ? null : () async {
+          FilledButton(onPressed: saving || historyLoading ? null : () async {
             FocusScope.of(c).unfocus();
             if (lines.isEmpty) {
               await showInvoiceSaveProblem(c, 'أضف منتجًا واحدًا على الأقل قبل حفظ الفاتورة');
