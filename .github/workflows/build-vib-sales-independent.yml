@@ -1578,3 +1578,52 @@ jobs:
             manager/VIB-SALES-MANAGER.apk
             manager/SHA256SUMS.txt
           make_latest: false
+
+  publish-manager-customer-prices-verified:
+    needs: build
+    if: github.ref == 'refs/heads/draft/customer-last-sale-price-20261213'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VIB-SALES-MANAGER-APK
+          path: verified
+      - name: Compare APK against previous signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download vib-manager-0.2.100-offline-sale-pdf-20261126 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          NEW=verified/VIB-SALES-MANAGER.apk
+          OLD=previous/VIB-SALES-MANAGER.apk
+          NEW_INFO="$("$AAPT" dump badging "$NEW" | sed -n '1p')"
+          OLD_INFO="$("$AAPT" dump badging "$OLD" | sed -n '1p')"
+          echo "$NEW_INFO"
+          echo "$OLD_INFO"
+          grep -F "name='com.alaa.vibsales.managerscan'" <<< "$NEW_INFO"
+          grep -F "name='com.alaa.vibsales.managerscan'" <<< "$OLD_INFO"
+          grep -F "versionName='0.2.104'" <<< "$NEW_INFO"
+          NEW_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$NEW_INFO")"
+          OLD_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$OLD_INFO")"
+          test "$NEW_CODE" -gt "$OLD_CODE"
+          "$SIGNER" verify --print-certs "$NEW" > new-cert.txt
+          "$SIGNER" verify --print-certs "$OLD" > old-cert.txt
+          grep 'certificate SHA-256 digest:' new-cert.txt > new-digest.txt
+          grep 'certificate SHA-256 digest:' old-cert.txt > old-digest.txt
+          diff -u old-digest.txt new-digest.txt
+          (cd verified && sha256sum VIB-SALES-MANAGER.apk > SHA256SUMS.txt)
+      - name: Publish verified test update
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vib-manager-0.2.104-customer-prices-20261213
+          name: VIB manager 0.2.104 - Customer repeat prices
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          body: "Test update: customer repeat pricing and current cost protection. Package, higher version code, and signing certificate checked against the previous release."
+          files: |
+            verified/VIB-SALES-MANAGER.apk
+            verified/SHA256SUMS.txt
+          fail_on_unmatched_files: true
