@@ -3086,7 +3086,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
   bool allowShortage = false;
   bool allowBelowCost = false;
   bool saving = false, checkout = false;
-  final paid = TextEditingController(text: '0');
+  final paid = TextEditingController(text: owner ? '' : '0');
   final invoiceDiscount = TextEditingController();
   bool discountAsPercent = false;
   double discountAmount(double gross) {
@@ -3188,6 +3188,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
       }
       void addSelected(String id) async {
         if (saving || historyLoading || lines.length >= 50 || lines.any((row) => row.productId == id)) return;
+        if (owner) FocusScope.of(c).unfocus();
         final row=SaleLine(productId:id);
         applyCustomerPrice(row);
         await editSelected(row,adding:true);
@@ -3249,7 +3250,9 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
             customerName:'${selectedCustomer?['name'] ?? ''}',
             previousBalance:previousBalance,total:previewTotal,paid:checkoutPaid),
           if(owner) managerDiscountPanel(),
-          PurchaseSettlementPanel(total:previewTotal,previousBalance:previousBalance,credit:credit,
+          if(owner) ManagerSaleSettlementPanel(total:previewTotal,previousBalance:previousBalance,
+            paid:paid,enabled:!saving,onChanged:()=>update(() {}))
+          else PurchaseSettlementPanel(total:previewTotal,previousBalance:previousBalance,credit:credit,
             paid:paid,enabled:!saving,partyLabel:'العميل',salesMode:true,
             onModeChanged:(value)=>update(() => credit=value),onChanged:()=>update(() {})),
           if(!owner) _employeeTenderPanel(instaPay:instaPay,vodafoneCash:vodafoneCash,
@@ -3278,7 +3281,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
             const ListTile(dense:true,leading:Icon(Icons.lock_outline,color:Colors.redAccent),title:Text('البيع بأقل من التكلفة ممنوع للمدير والموظف حتى مع الخصم')),
             if(allowShortage || allowBelowCost) TextField(controller:reason,enabled:!saving,decoration:_vibInvoiceInput('سبب الاستثناء (إلزامي)')),
           ]),
-        ]) : lines.isEmpty ? const Center(child:Text('اختر صنفًا من البحث أو القائمة')) : ListView(children:[
+        ]) : lines.isEmpty ? const Center(child:Text('اختر صنفًا من البحث أو القائمة')) : ListView(keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,children:[
           for(var i=0;i<lines.length;i++) Column(
             key:ObjectKey(lines[i]),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               InvoiceCompactTableLine(
@@ -3303,15 +3306,9 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
               ),
             ],
           ),
-          if(owner) ...[
-            managerDiscountPanel(),
-            PurchaseSettlementPanel(total:previewTotal,previousBalance:previousBalance,credit:credit,
-              paid:paid,enabled:!saving,partyLabel:'العميل',salesMode:true,
-              onModeChanged:(value)=>update(() => credit=value),onChanged:()=>update(() {})),
-          ],
         ]),
         actions: [
-          if(owner && MediaQuery.viewInsetsOf(c).bottom==0) TextButton.icon(icon:const Icon(Icons.edit_note),label:const Text('تعديل فاتورة مبيعات'),
+          if(owner && !checkout && MediaQuery.viewInsetsOf(c).bottom==0) TextButton.icon(icon:const Icon(Icons.edit_note),label:const Text('تعديل فاتورة مبيعات'),
             onPressed:saving ? null : () => editSaleByNumber(c)),
           TextButton(onPressed:saving ? null : () {if(checkout) {update(()=>checkout=false);} else {requestSalesInvoiceExit(c, saving:saving);}},child:Text(checkout ? 'رجوع للبنود' : 'إلغاء')),
           FilledButton(onPressed: saving || historyLoading ? null : () async {
@@ -3374,12 +3371,13 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
               ? 'خصم إجمالي: ${appliedDiscount.toStringAsFixed(2)} ج.م — قبل الخصم: ${grossTotal.toStringAsFixed(2)} ج.م'
               : '';
             final savedNote = [note.text.trim(), discountNote].where((v)=>v.isNotEmpty).join('\n');
-            final payment = owner ? managerInvoicePayment(total, credit, paid.text) :
+            final payment = owner ? managerInvoicePayment(total, true, paid.text) :
                 (credit ? (double.tryParse(paid.text.trim().replaceAll(',', '.')) ?? -1) : total);
             if (!payment.isFinite || payment < 0 || payment > total) {
               await showInvoiceSaveProblem(c, 'قيمة المدفوع غير صحيحة');
               return;
             }
+            if (owner) credit = payment < total;
             final nonCashPaid = owner ? 0.0 :
               (double.tryParse(instaPay.text.trim().replaceAll(',', '.')) ?? -1) +
               (double.tryParse(vodafoneCash.text.trim().replaceAll(',', '.')) ?? -1);
@@ -3459,7 +3457,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
                 await showInvoiceSaveProblem(c, message);
               }
             }
-          }, child:saving ? const InvoiceSaveButtonLabel(saving:true) : Text(checkout ? (!owner && lines.length > 4 ? 'إرسال للمدير' : 'تأكيد الحفظ') : (!owner && lines.length > 4 ? 'مراجعة وإرسال' : 'حفظ الفاتورة'))),
+          }, child:saving ? const InvoiceSaveButtonLabel(saving:true) : Text(checkout ? (!owner && lines.length > 4 ? 'إرسال للمدير' : 'تأكيد الحفظ') : (!owner && lines.length > 4 ? 'مراجعة وإرسال' : owner ? 'متابعة الحفظ' : 'حفظ الفاتورة'))),
         ],
         ),
       );
@@ -5212,6 +5210,52 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
             icon:const Icon(Icons.add,size:18,color:gold)),
         ])),
       ]));
+  }
+}
+
+
+class ManagerSaleSettlementPanel extends StatelessWidget {
+  final double total, previousBalance;
+  final TextEditingController paid;
+  final bool enabled;
+  final VoidCallback onChanged;
+  const ManagerSaleSettlementPanel({super.key,required this.total,required this.previousBalance,
+    required this.paid,required this.enabled,required this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    final payment = managerInvoicePayment(total,true,paid.text);
+    final valid = payment.isFinite;
+    final due = valid ? ((total-payment)*100).round()/100 : total;
+    String money(double value) => '${vibVoucherMoney(value)} ج.م';
+    Widget row(String label,double value,{bool strong=false,Color color=Colors.white}) =>
+      Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
+        Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:14))),
+        Flexible(child:Text(money(value),textAlign:TextAlign.end,style:TextStyle(
+          color:color,fontSize:strong?17:14,fontWeight:strong?FontWeight.bold:FontWeight.w500))),
+      ]));
+    return _vibInvoicePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      row('صافي الفاتورة',total,strong:true,color:gold),
+      row('الرصيد السابق',previousBalance),
+      row('الإجمالي المستحق',previousBalance+total),
+      const SizedBox(height:8),
+      TextField(key:const ValueKey('manager-sale-actual-payment'),controller:paid,enabled:enabled,
+        style:const TextStyle(color:Colors.white,fontSize:18),
+        keyboardType:const TextInputType.numberWithOptions(decimal:true),
+        decoration:_vibInvoiceInput('المبلغ المستلم من العميل'),
+        onChanged:(_)=>onChanged()),
+      Wrap(spacing:8,children:[
+        OutlinedButton(onPressed:enabled?(){paid.text=total.toStringAsFixed(2);onChanged();}:null,
+          child:const Text('دفع كامل')),
+        OutlinedButton(onPressed:enabled?(){paid.text='0';onChanged();}:null,child:const Text('آجل بالكامل')),
+      ]),
+      if(!valid) const Text('اكتب مبلغًا من صفر حتى صافي الفاتورة',style:TextStyle(color:Colors.orangeAccent)),
+      if(valid) ...[
+        row('المدفوع',payment,color:Colors.greenAccent),
+        row('باقي هذه الفاتورة',due,strong:true,color:due>0?Colors.redAccent:Colors.greenAccent),
+        row('رصيد العميل بعد الفاتورة',previousBalance+due,strong:true,color:gold),
+        Text(due>0?'نوع الفاتورة: آجل':'نوع الفاتورة: نقدي',style:const TextStyle(color:Colors.white)),
+      ],
+    ]));
   }
 }
 
