@@ -93,7 +93,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
       ? 'باقي الفاتورة'
       : !isSale && liveSupplierBalance
       ? 'رصيد المورد الحالي'
-      : 'الإجمالي المتبقي';
+      : isSale ? 'رصيد العميل بعد الفاتورة' : 'الإجمالي المتبقي';
   final totals = <({String label, String value, bool highlight})>[
     (label: 'إجمالي الفاتورة', value: money(gross), highlight: false),
     (
@@ -114,6 +114,8 @@ Future<Uint8List> createStyledA4InvoicePdf({
       highlight: false,
     ),
     (label: 'المدفوع نقدًا', value: money(paid), highlight: false),
+    if (isSale && finalBalance != null)
+      (label: 'باقي هذه الفاتورة', value: money(due), highlight: false),
     (
       label: finalLabel,
       value: money(finalBalance ?? due - receiptPaid),
@@ -171,6 +173,23 @@ Future<Uint8List> createStyledA4InvoicePdf({
     final columns = thermal ? 2 : 4;
     return pw.Column(
       children: [
+        if (isSale)
+          for (final entry in totals)
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 5),
+              decoration: pw.BoxDecoration(
+                color: entry.highlight ? pale : PdfColors.white,
+                border: pw.Border(bottom: pw.BorderSide(color: line, width: .6)),
+              ),
+              child: pw.Row(children: [
+                pw.Expanded(child: txt(entry.label, size: 9, bold: entry.highlight)),
+                pw.SizedBox(width: 5),
+                pw.Expanded(child: pw.Directionality(
+                  textDirection: entry.value == 'غير مسجل' ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+                  child: txt(entry.value, size: 10, bold: true, align: pw.TextAlign.left))),
+              ]),
+            )
+        else
         for (var offset = 0; offset < totals.length; offset += columns)
           pw.Padding(
             padding: const pw.EdgeInsets.only(bottom: 4),
