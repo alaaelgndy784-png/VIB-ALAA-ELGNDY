@@ -4,6 +4,38 @@ import '../lib/main.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('manager repeat sale uses 245 as direct price, starts at zero discount', (tester) async {
+    final line = SaleLine(unitPrice:247);
+    line.discount.baseCost = 247;
+    line.discount.percent = (1 - 245 / 247) * 100;
+    line.setDirectSalePrice(245);
+    expect(line.price.text, '245.00');
+    expect(line.discount.baseCost, 245);
+    expect(line.discount.percent, 0);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(
+        onPressed: () => showInvoiceLineEditor(context,
+          name:'غطاء تبليط ليزر', price:line.price, quantity:line.quantity,
+          discount:line.discount, saleScreen:true, unitCost:185),
+        child: const Text('فتح السعر'),
+      ),
+    ))));
+    await tester.tap(find.text('فتح السعر'));
+    await tester.pumpAndSettle();
+    final discountField = find.byWidgetPredicate((widget) =>
+      widget is TextField && widget.decoration?.labelText == 'خصم %');
+    expect(discountField, findsOneWidget);
+    expect(tester.widget<TextField>(discountField).controller!.text, '0');
+    await tester.enterText(discountField, '2.35');
+    expect(tester.widget<TextField>(discountField).controller!.text, '2.35');
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
+    expect(line.discount.percent, 2.35);
+    expect(line.discount.baseCost, 245);
+    expect(double.parse(line.price.text), closeTo(245 * (1 - .0235), .000001));
+    expect(tester.takeException(), isNull);
+    line.dispose();
+  });
   test('manager purchase keeps selling price regardless of navigation owner flag', () {
     expect(purchaseEditorShowsSalePrice(owner:true, employeeApp:false), isTrue);
     expect(purchaseEditorShowsSalePrice(owner:false, employeeApp:false), isTrue);
