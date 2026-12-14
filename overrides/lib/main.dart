@@ -14,7 +14,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle, MethodChannel;
+import 'package:flutter/services.dart' show rootBundle, MethodChannel, TextInputFormatter;
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:local_auth/local_auth.dart';
@@ -2967,6 +2967,12 @@ class SaleLine {
   SaleLine({this.productId, double? unitPrice}) {
     if (unitPrice != null) price.text = unitPrice.toStringAsFixed(2);
   }
+  // A negotiated customer price is the starting sale price, not a discount.
+  void setDirectSalePrice(double value) {
+    price.text = value.toStringAsFixed(2);
+    discount.baseCost = double.tryParse(price.text);
+    discount.percent = 0;
+  }
   void dispose() { quantity.dispose(); price.dispose(); sellingPrice.dispose(); }
 }
 
@@ -3067,9 +3073,14 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
         (updated is! Timestamp || updated.toDate().isAfter(prior.date)),
       canEditPrice: owner || salePriceEditable.value,
     );
-    row.price.text = price.toStringAsFixed(2);
-    row.discount.baseCost = catalog > 0 && price < catalog ? catalog : null;
-    row.discount.percent = catalog > 0 && price < catalog ? (1-price/catalog)*100 : 0;
+    if (owner) {
+      row.setDirectSalePrice(price);
+    } else {
+      // Keep employee pricing permissions and catalog-based discount validation unchanged.
+      row.price.text = price.toStringAsFixed(2);
+      row.discount.baseCost = catalog > 0 && price < catalog ? catalog : null;
+      row.discount.percent = catalog > 0 && price < catalog ? (1-price/catalog)*100 : 0;
+    }
   }
   bool credit = false;
   bool allowShortage = false;
@@ -3152,7 +3163,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
               final productId=item['productId'], price=item['unitPrice'];
               if (productId is! String || price is! num || !price.isFinite || price < 0) continue;
               if (found[productId] != null && !date.isAfter(found[productId]!.date)) continue;
-              final base=item['basePrice'];
+              final base=item['catalogPriceAtSale'] ?? item['basePrice'];
               found[productId]=(price:price.toDouble(),base:base is num ? base.toDouble() : null,date:date);
             }
           }
@@ -5012,12 +5023,15 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
   String? _discountError;
   bool _updatingCost = false;
   String? _totalError;
+  String _percentText(double value) => widget.discountEditable
+    ? value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')
+    : value.toString();
   @override
   void initState() {
     super.initState();
     _draft = widget.discountDraft ?? PurchaseDiscountDraft();
     _draft.baseCost ??= double.tryParse(widget.cost.text.replaceAll(',', '.')) ?? 0;
-    _discount.text = _draft.percent.toString();
+    _discount.text = _percentText(_draft.percent);
     widget.cost.addListener(_costChanged);
     widget.quantity.addListener(_syncTotal);
     _syncTotal();
@@ -5058,7 +5072,7 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
   }
   void _stepDiscount(double step) {
     final value = (double.tryParse(_discount.text.replaceAll(',', '.')) ?? _draft.percent);
-    _discount.text = (value + step).clamp(0, 100).toString();
+    _discount.text = _percentText((value + step).clamp(0, 100).toDouble());
     _applyDiscount(_discount.text);
   }
   void _syncTotal() {
@@ -5188,6 +5202,8 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
           Expanded(child:TextField(controller:_discount,enabled:enabled && (priceEditable || widget.discountEditable),textAlign:TextAlign.center,
             onTapAlwaysCalled:true,onTap:()=>selectInvoiceNumberText(_discount),
             keyboardType:const TextInputType.numberWithOptions(decimal:true),style:const TextStyle(fontSize:12),
+            inputFormatters: widget.discountEditable ? [TextInputFormatter.withFunction((oldValue, newValue) =>
+              RegExp(r'^\d*(?:[.,]\d{0,2})?$').hasMatch(newValue.text) ? newValue : oldValue)] : null,
             decoration:InputDecoration(labelText:'خصم %',errorText:_discountError,isDense:true,
               floatingLabelBehavior:FloatingLabelBehavior.always,contentPadding:const EdgeInsets.symmetric(horizontal:5,vertical:7),
               border:const OutlineInputBorder()),onChanged:_applyDiscount)),
