@@ -397,6 +397,7 @@ Future<Map<String,dynamic>> commitGroupedSale({required bool owner, required Str
                     'quantity': e.qty,
                     'unitPrice':e.price,
                     'basePrice':e.basePrice,'discountPercent':e.discount,
+                    if (owner) 'catalogPriceAtSale': (liveProducts[e.id]!['price'] as num?)?.toDouble() ?? e.basePrice,
                     'lineTotal': lineTotal,
                     'purchasePriceAtSale': (liveProducts[e.id]!['purchasePrice'] as num?)?.toDouble() ?? 0,
                   });
