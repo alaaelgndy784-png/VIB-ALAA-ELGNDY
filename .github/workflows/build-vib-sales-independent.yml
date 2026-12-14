@@ -177,10 +177,10 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          sed -i -E 's/versionCode = .*/versionCode = 24105/; s/versionName = .*/versionName = "0.2.105"/' android/app/build.gradle.kts
-          grep -q 'versionCode = 24105' android/app/build.gradle.kts
-          grep -q 'versionName = "0.2.105"' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=24105 --build-name=0.2.105
+          sed -i -E 's/versionCode = .*/versionCode = 24106/; s/versionName = .*/versionName = "0.2.106"/' android/app/build.gradle.kts
+          grep -q 'versionCode = 24106' android/app/build.gradle.kts
+          grep -q 'versionName = "0.2.106"' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=24106 --build-name=0.2.106
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -189,8 +189,8 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            grep -F "versionCode='26105'" <<< "$BADGING"
-            grep -F "versionName='0.2.105'" <<< "$BADGING"
+            grep -F "versionCode='26106'" <<< "$BADGING"
+            grep -F "versionName='0.2.106'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -1581,7 +1581,7 @@ jobs:
 
   publish-manager-customer-prices-verified:
     needs: build
-    if: github.ref == 'refs/heads/fix/customer-direct-price-0-2-105-20261214'
+    if: github.ref == 'refs/heads/fix/manager-invoice-checkout-0-2-106-20261214'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -1593,7 +1593,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download vib-manager-0.2.104-customer-prices-20261213 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.105-direct-customer-price-20261214 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           NEW=verified/VIB-SALES-MANAGER.apk
@@ -1604,7 +1604,7 @@ jobs:
           echo "$OLD_INFO"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$NEW_INFO"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$OLD_INFO"
-          grep -F "versionName='0.2.105'" <<< "$NEW_INFO"
+          grep -F "versionName='0.2.106'" <<< "$NEW_INFO"
           NEW_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$NEW_INFO")"
           OLD_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$OLD_INFO")"
           test "$NEW_CODE" -gt "$OLD_CODE"
@@ -1617,12 +1617,12 @@ jobs:
       - name: Publish verified test update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.105-direct-customer-price-20261214
-          name: VIB manager 0.2.105 - Direct customer price
+          tag_name: vib-manager-0.2.106-invoice-checkout-20261214
+          name: VIB manager 0.2.106 - Invoice checkout
           target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
-          body: "Test update: repeat customer price is direct, manual discount starts at zero; current cost protection retained. Package, higher version code, and signing certificate checked against the previous release."
+          body: "Test update: dedicated payment checkout, full-height item list, and stacked sale invoice PDF totals; existing cost protection retained. Package, higher version code, and signing certificate checked against the previous release."
           files: |
             verified/VIB-SALES-MANAGER.apk
             verified/SHA256SUMS.txt
