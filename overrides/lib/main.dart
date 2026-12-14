@@ -3197,11 +3197,12 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
         saving:saving,
         child:InvoiceEditorFrame(
         title: checkout ? 'حفظ فاتورة المبيعات' : 'فاتورة مبيعات',checkout:checkout,total:previewTotal,
-        tableMode:true,invoiceNumber:draftNumber,itemCount:lines.length,
+        tableMode:true,luxury:owner,invoiceNumber:draftNumber,itemCount:lines.length,
         quantityCount:lines.fold<int>(0,(sum,row)=>sum+(int.tryParse(row.quantity.text) ?? 0)),
         headerAction:IgnorePointer(ignoring:saving,child:ChatShortcut(owner:owner)),
         entryStatus:Column(mainAxisSize:MainAxisSize.min,children:[
           if (owner && !checkout) OutlinedButton.icon(icon:const Icon(Icons.person_search),
+            style:OutlinedButton.styleFrom(foregroundColor:gold,side:const BorderSide(color:gold)),
             label:Text(customerId.isEmpty ? 'اختيار العميل وأسعاره السابقة' : '${selectedCustomer?['name'] ?? ''}'),
             onPressed:saving || historyLoading ? null : () async {
               final id=await selectRegisteredCustomer(c);
@@ -3285,7 +3286,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
           for(var i=0;i<lines.length;i++) Column(
             key:ObjectKey(lines[i]),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               InvoiceCompactTableLine(
-                number:i+1,name:'${productDoc(lines[i].productId!).data()['name'] ?? ''}',
+                luxury:owner,number:i+1,name:'${productDoc(lines[i].productId!).data()['name'] ?? ''}',
                 price:lines[i].price,quantity:lines[i].quantity,
                 onEdit:saving || historyLoading ? null : ()=>editSelected(lines[i]),
                 onDelete:saving ? null : () => update(() { final removed=lines.removeAt(i); removed.dispose(); }),
@@ -6583,8 +6584,13 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
   String? saveError;
   await showDialog<void>(context: context, barrierDismissible: false, builder: (dialog) => StatefulBuilder(
     builder: (dialog, update) => AlertDialog(
-      title: Text(owner ? 'سند قبض من عميل' : 'إرسال سند قبض للمدير'),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      backgroundColor:const Color(0xFF080808),
+      insetPadding:const EdgeInsets.symmetric(horizontal:10,vertical:12),
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),side:const BorderSide(color:gold)),
+      title:const VibGoldDocumentHeading(title:'سند قبض',icon:Icons.receipt_long),
+      content: SizedBox(width:600,child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch, children: [
+        const Text('رقم السند: يُخصص عند الحفظ',style:TextStyle(color:gold,fontSize:12)),
+        const SizedBox(height:8),
         OutlinedButton.icon(icon: const Icon(Icons.person_search),
           label: const Text('اختيار عميل مسجل / تغيير العميل'),
           onPressed: saving ? null : () async {
@@ -6593,12 +6599,26 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
           }),
         if (customerId != null) StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: db.collection('customers').doc(customerId).snapshots(),
-          builder: (context, snap) => Text(snap.hasError ? 'تعذر تحميل رصيد العميل' : !snap.hasData ? 'جارٍ تحميل الرصيد' : '${snap.data?.data()?['name'] ?? ''} — الرصيد الحالي: ${vibVoucherMoney(snap.data?.data()?['balance'])} ج.م'),
+          builder: (context, snap) {
+            final data=snap.data?.data();
+            if(snap.hasError || data==null) return Text(snap.hasError?'تعذر تحميل رصيد العميل':'جارٍ تحميل الرصيد',style:const TextStyle(color:Colors.orangeAccent));
+            final balance=(data['balance'] as num?)?.toDouble()??0;
+            final entered=parseReceiptAmount(amount.text);
+            final valid=entered!=null && entered.isFinite && entered>0;
+            return _vibInvoicePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Text('${data['name'] ?? ''}',style:const TextStyle(color:gold,fontSize:17,fontWeight:FontWeight.bold)),
+              _vibMoneyRow('الرصيد قبل السداد',vibReceiptCurrency(balance)),
+              if(valid) _vibMoneyRow('الرصيد بعد السداد',vibReceiptCurrency(((balance*100).round()-(entered*100).round())/100),valueColor:Colors.greenAccent,bold:true),
+            ]));
+          },
         ),
+        const SizedBox(height:12),
         TextField(controller: amount, enabled: !saving,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) { if (saveError != null) update(() => saveError = null); },
-          decoration: const InputDecoration(labelText: 'المبلغ المقبوض')),
+          textAlign:TextAlign.center,style:const TextStyle(color:gold,fontSize:26,fontWeight:FontWeight.bold),
+          onChanged: (_) => update(() => saveError = null),
+          decoration: _vibInvoiceInput('المبلغ المقبوض',icon:Icons.payments).copyWith(suffixText:'ج.م')),
+        const SizedBox(height:8),
         OutlinedButton.icon(icon:const Icon(Icons.calendar_month),label:Text('تاريخ ووقت السداد: ${DateFormat('dd/MM/yyyy HH:mm').format(selectedReceiptDate)}'),
           onPressed:saving ? null : () async {
             final day=await showDatePicker(context:dialog,initialDate:selectedReceiptDate,firstDate:DateTime(2000),lastDate:DateTime(2100));
@@ -6606,15 +6626,16 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
             final time=await showTimePicker(context:dialog,initialTime:TimeOfDay.fromDateTime(selectedReceiptDate));
             if(time!=null && dialog.mounted)update(()=>selectedReceiptDate=tz.TZDateTime(tz.getLocation('Africa/Cairo'),day.year,day.month,day.day,time.hour,time.minute));
           }),
-        DropdownButtonFormField<String>(value:paymentMethod,decoration:const InputDecoration(labelText:'طريقة الدفع / البيان'),
+        DropdownButtonFormField<String>(value:paymentMethod,isExpanded:true,dropdownColor:const Color(0xFF181818),decoration:_vibInvoiceInput('طريقة الدفع',icon:Icons.account_balance_wallet),
           items:const ['نقدي','تحويل إنستا باي','تحويل فودافون كاش','تحويل محفظة X','تحويل عن طريق الحساب البنكي']
             .map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),
           onChanged:saving?null:(v)=>update(()=>paymentMethod=v??'نقدي')),
-        TextField(controller: note, enabled: !saving, decoration: const InputDecoration(labelText: 'البيان / ملاحظات')),
+        const SizedBox(height:8),
+        TextField(controller: note, enabled: !saving, decoration: _vibInvoiceInput('البيان / ملاحظات',icon:Icons.edit_note)),
         const SizedBox(height: 12),
         Text(owner ? 'يُخصم المبلغ من مديونية العميل، وتُحفظ الزيادة رصيدًا لصالحه. يُضاف كامل المقبوض للصندوق.' : 'بعد الإرسال سيظهر السند في نسخة المدير، ويُحدّث رصيد العميل والصندوق.'),
         if (saveError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(saveError!, style: const TextStyle(color: Colors.redAccent)) ),
-      ])),
+      ]))),
       actions: [
         TextButton(onPressed: saving ? null : () => Navigator.pop(dialog), child: const Text('إلغاء')),
         FilledButton(onPressed: saving ? null : () async {
@@ -6683,10 +6704,25 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
             });
             final saved=savedReceipt;
             if (dialog.mounted) Navigator.pop(dialog);
-            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(owner ? 'تم حفظ سند القبض وتحديث رصيد العميل والصندوق.' : 'تم حفظ سند القبض وإرساله للمدير، وتحديث رصيد العميل والصندوق.'),
-              action:saved==null?null:SnackBarAction(label:'إرسال PDF للعميل',onPressed:()=>shareReceiptVoucher(context,receiptRef.id,saved)),
-            ));
+            if (context.mounted && saved != null) {
+              await showDialog<void>(context:context,builder:(resultDialog)=>AlertDialog(
+                backgroundColor:const Color(0xFF080808),
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:gold)),
+                title:const VibGoldDocumentHeading(title:'تم حفظ سند القبض',icon:Icons.check_circle_outline),
+                content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  _vibMoneyRow('رقم السند','${saved['receiptNumber']}'),
+                  _vibMoneyRow('المبلغ المدفوع',vibReceiptCurrency(saved['amount']),valueColor:gold,bold:true),
+                  _vibMoneyRow('الرصيد بعد السداد',vibReceiptCurrency(saved['balanceAfter']),valueColor:Colors.greenAccent,bold:true),
+                ]),
+                actions:[
+                  TextButton(onPressed:()=>Navigator.pop(resultDialog),child:const Text('تم')),
+                  OutlinedButton.icon(onPressed:()=>printReceiptVoucher(resultDialog,receiptRef.id,saved),icon:const Icon(Icons.print),label:const Text('طباعة')),
+                  FilledButton.icon(onPressed:()=>shareReceiptVoucher(resultDialog,receiptRef.id,saved),icon:const Icon(Icons.share),label:const Text('إرسال')),
+                ],
+              ));
+            } else if(context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ سند القبض. يمكنك مراجعته من السندات.')));
+            }
           } catch (e) {
             if (dialog.mounted) {
               update(() { saving = false; saveError = 'تعذر حفظ/إرسال سند القبض: $e'; });
