@@ -11,6 +11,26 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/main.dart';
 
 void main() {
+
+  testWidgets('manager checkout accepts actual partial payment and shows remaining balance', (tester) async {
+    final paid=TextEditingController();
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(context,update)=>
+      ListView(children:[ManagerSaleSettlementPanel(total:2918.63,previousBalance:100,
+        paid:paid,enabled:true,onChanged:()=>update((){}))])))));
+    final field=find.byKey(const ValueKey('manager-sale-actual-payment'));
+    expect(field,findsOneWidget);
+    await tester.enterText(field,'2000');
+    await tester.pump();
+    expect(find.text('918.63 ج.م'),findsOneWidget);
+    expect(find.text('1,018.63 ج.م'),findsOneWidget);
+    expect(find.text('نوع الفاتورة: آجل'),findsOneWidget);
+    await tester.tap(find.text('دفع كامل'));
+    await tester.pump();
+    expect(find.text('نوع الفاتورة: نقدي'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    paid.dispose();
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     await (FontLoader('VibPreview')..addFont(rootBundle.load('assets/fonts/DejaVuSans.ttf'))).load();
