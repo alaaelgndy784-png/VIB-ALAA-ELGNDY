@@ -1,10 +1,30 @@
 part of 'main.dart';
 
+class VibGoldDocumentHeading extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  const VibGoldDocumentHeading({super.key,required this.title,required this.icon});
+  @override Widget build(BuildContext context) => Column(mainAxisSize:MainAxisSize.min,children:[
+    const Text('VIB  •  ALAA ELGNDY',textAlign:TextAlign.center,
+      style:TextStyle(color:gold,fontSize:13,fontWeight:FontWeight.w800,letterSpacing:.8)),
+    const SizedBox(height:4),
+    Container(width:double.infinity,padding:const EdgeInsets.symmetric(vertical:7,horizontal:8),
+      decoration:BoxDecoration(
+        gradient:const LinearGradient(colors:[Color(0xFF211A0D),Color(0xFF080808),Color(0xFF211A0D)]),
+        border:Border.all(color:gold),borderRadius:BorderRadius.circular(12)),
+      child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+        Icon(icon,color:gold,size:21),const SizedBox(width:8),
+        Flexible(child:Text(title,textAlign:TextAlign.center,style:const TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:18))),
+      ])),
+  ]);
+}
+
 class InvoiceEditorFrame extends StatelessWidget {
   final String title;
   final bool checkout;
   final double total;
   final bool tableMode;
+  final bool luxury;
   final bool purchaseSellingPriceColumn;
   final int itemCount, quantityCount;
   final String invoiceNumber;
@@ -14,7 +34,7 @@ class InvoiceEditorFrame extends StatelessWidget {
   final Widget? entryStatus;
   final List<Widget> actions;
   const InvoiceEditorFrame({super.key,required this.title,required this.checkout,required this.total,
-    required this.body,required this.actions,this.toolbar,this.headerAction,this.entryStatus,this.tableMode=false,this.purchaseSellingPriceColumn=false,
+    required this.body,required this.actions,this.toolbar,this.headerAction,this.entryStatus,this.tableMode=false,this.purchaseSellingPriceColumn=false,this.luxury=false,
     this.itemCount=0,this.quantityCount=0,this.invoiceNumber='يُخصص عند الحفظ'});
   @override Widget build(BuildContext context) => tableMode ? _tableFrame(context) : Dialog(
     backgroundColor:const Color(0xFF080808),insetPadding:const EdgeInsets.symmetric(horizontal:6,vertical:10),
@@ -39,11 +59,12 @@ class InvoiceEditorFrame extends StatelessWidget {
   Widget _tableFrame(BuildContext context) => Dialog(
     backgroundColor: const Color(0xFF080808),
     insetPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+    shape: luxury ? RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:gold)) : null,
     child: SizedBox(width: 650,
       height: checkout ? (MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom - 48).clamp(180.0, 640.0).toDouble() : double.infinity,
       child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
         Row(children: [if(headerAction != null) headerAction!,
-          Expanded(child: Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: gold))),
+          Expanded(child: luxury && MediaQuery.viewInsetsOf(context).bottom==0 ? VibGoldDocumentHeading(title:title,icon:Icons.receipt_long) : Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: gold))),
         ]),
         if(!checkout) ...[
           if(MediaQuery.viewInsetsOf(context).bottom==0) Container(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8), color: const Color(0xFF282215),
@@ -54,8 +75,8 @@ class InvoiceEditorFrame extends StatelessWidget {
           if (entryStatus != null) entryStatus!,
           InvoiceCompactTableHeader(showSellingPrice:purchaseSellingPriceColumn || (!staffApp && title.contains('مشتريات'))),
         ],
-        Expanded(child: checkout ? body : Container(color: Colors.white,
-          child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.black), child: body))),
+        Expanded(child: checkout ? body : Container(color: luxury ? const Color(0xFF141414) : Colors.white,
+          child: DefaultTextStyle.merge(style: TextStyle(color: luxury ? Colors.white : Colors.black), child: body))),
         if(!checkout) Container(color: const Color(0xFF282215), padding: const EdgeInsets.all(8),
           child: Row(children: [Text('الأصناف: $itemCount • العدد: $quantityCount', style: const TextStyle(fontSize: 11, color: Colors.white)),
             const SizedBox(width: 8), Expanded(child: Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown,
@@ -325,17 +346,18 @@ class InvoiceCompactTableLine extends StatelessWidget {
   final TextEditingController price, quantity;
   final TextEditingController? sellingPrice;
   final bool sellingPriceEditable;
+  final bool luxury;
   final VoidCallback? onSellingPriceChanged;
   final VoidCallback? onEdit, onDelete;
   const InvoiceCompactTableLine({super.key,required this.number,required this.name,
     required this.price,required this.quantity,this.sellingPrice,
-    this.sellingPriceEditable=true,this.onSellingPriceChanged,this.onEdit,this.onDelete});
+    this.sellingPriceEditable=true,this.onSellingPriceChanged,this.onEdit,this.onDelete,this.luxury=false});
   @override Widget build(BuildContext context) {
     final p=double.tryParse(price.text.trim().replaceAll(',', '.')) ?? 0;
     final q=int.tryParse(quantity.text.trim()) ?? 0;
     if(sellingPrice == null) {
       return InvoiceCompactReadOnlyLine(number:number,name:name,price:p,quantity:q,
-        onTap:onEdit,onDelete:onDelete);
+        onTap:onEdit,onDelete:onDelete,luxury:luxury);
     }
     Widget value(String content, Color background) => Container(
       margin:const EdgeInsets.all(2),padding:const EdgeInsets.symmetric(vertical:7,horizontal:2),
@@ -383,19 +405,20 @@ class InvoiceCompactReadOnlyLine extends StatelessWidget {
   final int number, quantity;
   final String name;
   final double price;
+  final bool luxury;
   final VoidCallback? onTap, onDelete;
   const InvoiceCompactReadOnlyLine({super.key,required this.number,required this.name,
-    required this.price,required this.quantity,this.onTap,this.onDelete});
+    required this.price,required this.quantity,this.onTap,this.onDelete,this.luxury=false});
   @override Widget build(BuildContext context) {
     Widget value(String text,{Color? background})=>Container(margin:const EdgeInsets.all(2),padding:const EdgeInsets.symmetric(vertical:7,horizontal:2),
-      decoration:BoxDecoration(color:background,border:Border.all(color:const Color(0xFFD4D4D4))),
-      child:FittedBox(fit:BoxFit.scaleDown,child:Text(text,style:const TextStyle(color:Colors.black,fontSize:12,fontWeight:FontWeight.w600))));
-    return Material(color:number.isOdd ? Colors.white : const Color(0xFFF5F4F0),child:InkWell(onTap:onTap,
+      decoration:BoxDecoration(color:luxury?const Color(0xFF202020):background,border:Border.all(color:luxury?const Color(0xFF70592B):const Color(0xFFD4D4D4)),borderRadius:BorderRadius.circular(luxury?4:0)),
+      child:FittedBox(fit:BoxFit.scaleDown,child:Text(text,style:TextStyle(color:luxury?Colors.white:Colors.black,fontSize:12,fontWeight:FontWeight.w600))));
+    return Material(color:luxury?(number.isOdd?const Color(0xFF141414):const Color(0xFF1D1D1D)):(number.isOdd ? Colors.white : const Color(0xFFF5F4F0)),child:InkWell(onTap:onTap,
       child:Container(padding:const EdgeInsets.symmetric(vertical:8,horizontal:4),
-        decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:Color(0xFFDDDDDD)))),
+        decoration:BoxDecoration(border:Border(bottom:BorderSide(color:luxury?const Color(0xFF70592B):const Color(0xFFDDDDDD)))),
         child:Row(textDirection:TextDirection.rtl,children:[
-          SizedBox(width:22,child:Text('$number',textAlign:TextAlign.center,style:const TextStyle(color:Colors.black54,fontSize:11))),
-          Expanded(flex:5,child:Text(name,textDirection:TextDirection.rtl,style:TextStyle(color:const Color(0xFF0056B3),fontSize:12))),
+          SizedBox(width:22,child:Text('$number',textAlign:TextAlign.center,style:TextStyle(color:luxury?gold:Colors.black54,fontSize:11))),
+          Expanded(flex:5,child:Text(name,textDirection:TextDirection.rtl,style:TextStyle(color:luxury?Colors.white:const Color(0xFF0056B3),fontSize:12))),
           Expanded(flex:3,child:value(price.toStringAsFixed(2),background:const Color(0xFFB9F6CA))),
           Expanded(flex:2,child:value('$quantity',background:const Color(0xFFFFF59D))),
           Expanded(flex:3,child:value((price*quantity).toStringAsFixed(2),background:const Color(0xFF90CAF9))),
