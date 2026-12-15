@@ -191,7 +191,7 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          flutter build apk --release --split-per-abi --build-number=4085 --build-name=0.2.60
+          flutter build apk --release --split-per-abi --build-number=4086 --build-name=0.2.61
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
 
@@ -207,8 +207,8 @@ jobs:
           test -x "$AAPT" && test -x "$SIGNER"
           "$AAPT" dump badging "$NEW" | grep -m1 '^package:' | tee dist/VIB-STAFF-PACKAGE.txt
           grep -F "name='com.alaa.vibsales.staffscan'" dist/VIB-STAFF-PACKAGE.txt
-          grep -F "versionCode='6085'" dist/VIB-STAFF-PACKAGE.txt
-          grep -F "versionName='0.2.60'" dist/VIB-STAFF-PACKAGE.txt
+          grep -F "versionCode='6086'" dist/VIB-STAFF-PACKAGE.txt
+          grep -F "versionName='0.2.61'" dist/VIB-STAFF-PACKAGE.txt
           "$SIGNER" verify --print-certs "$NEW" > dist/VIB-STAFF-CERT.txt
           grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" dist/VIB-STAFF-CERT.txt
 
@@ -293,21 +293,21 @@ jobs:
 
   publish-staff-0-2-60-required-visit:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/feature/staff-required-visit-0-2-60-20261123'
+    if: github.ref == 'refs/heads/fix/staff-install-over-0-2-60-20261215'
     runs-on: ubuntu-latest
     steps:
-      - name: Download tested VIB Staff 0.2.60
+      - name: Download tested VIB Staff 0.2.61
         uses: actions/download-artifact@v4
         with:
           name: VIB-SALES-STAFF-APK
           path: staff-new
-      - name: Verify update compatibility against prior signed 0.2.58 build
+      - name: Verify update compatibility against published signed 0.2.60
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p staff-old
-          gh run download 45070800511 --repo "$GITHUB_REPOSITORY" --name VIB-SALES-STAFF-APK --dir staff-old
+          gh release download vib-staff-0.2.60-required-visit-verified-20261123 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-STAFF.apk --dir staff-old
           NEW=staff-new/VIB-SALES-STAFF.apk
           OLD=staff-old/VIB-SALES-STAFF.apk
           test -s "$NEW" && test -s "$OLD"
@@ -319,10 +319,10 @@ jobs:
           "$AAPT" dump badging "$OLD" | grep -m1 '^package:' | tee /tmp/old-staff-package
           grep -F "name='com.alaa.vibsales.staffscan'" /tmp/new-staff-package
           grep -F "name='com.alaa.vibsales.staffscan'" /tmp/old-staff-package
-          grep -F "versionCode='6085'" /tmp/new-staff-package
-          grep -F "versionName='0.2.60'" /tmp/new-staff-package
-          grep -F "versionCode='6083'" /tmp/old-staff-package
-          grep -F "versionName='0.2.58'" /tmp/old-staff-package
+          grep -F "versionCode='6086'" /tmp/new-staff-package
+          grep -F "versionName='0.2.61'" /tmp/new-staff-package
+          grep -F "versionCode='6085'" /tmp/old-staff-package
+          grep -F "versionName='0.2.60'" /tmp/old-staff-package
           "$SIGNER" verify --print-certs "$NEW" > /tmp/new-staff-cert
           "$SIGNER" verify --print-certs "$OLD" > /tmp/old-staff-cert
           NEW_SHA="$(sed -n 's/.*certificate SHA-256 digest: //p' /tmp/new-staff-cert | head -1 | tr -d '[:space:]')"
@@ -336,7 +336,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          HEAD="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/feature/staff-required-visit-0-2-60-20261123" --jq '.object.sha')"
+          HEAD="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/fix/staff-install-over-0-2-60-20261215" --jq '.object.sha')"
           if [ "$HEAD" = "$GITHUB_SHA" ]; then
             echo 'publish=true' >> "$GITHUB_OUTPUT"
           else
@@ -347,12 +347,12 @@ jobs:
         if: steps.latest.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-staff-0.2.60-required-visit-verified-20261123
+          tag_name: vib-staff-0.2.61-compatible-20261215
           target_commitish: ${{ github.sha }}
-          name: VIB Staff 0.2.60 - Mandatory Customer Visit On Launch
+          name: VIB Staff 0.2.61 - In-place update above 0.2.60
           body: |
-            Employee-only Android app 0.2.60 based on the current staff 0.2.59 source. Every fresh employee session requires successful customer visit registration before any work.
-            In-place update with a version code above installed 0.2.59 and unchanged package ID
+            Employee-only Android app 0.2.61 based on the staff required-visit branch. Every fresh employee session requires successful customer visit registration before any work.
+            In-place update with a version code above installed 0.2.60 and unchanged package ID
             and signing certificate. Retains staff roles and permissions, item stock,
             sales invoices, receipts, offline safeguards, and existing financial data.
             The APK was tested in CI; phone behavior still needs validation.
