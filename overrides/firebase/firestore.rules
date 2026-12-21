@@ -195,7 +195,8 @@ service cloud.firestore {
         && natural(next.quantity) && next.quantity == resource.data.quantity - x.quantity
         && p.active == true && x.productName == p.name && (profile().get('canEditSalePrice', false) == true || (x.get('basePrice', p.price) == p.price && moneyEqual(x.unitPrice, p.price * (1 - x.get('discountPercent', 0) / 100.0))))
         && x.get('discountPercent', 0) is number && x.get('discountPercent', 0) >= 0 && x.get('discountPercent', 0) <= 100
-        && x.purchasePriceAtSale == p.get('purchasePrice', 0) && x.unitPrice >= p.get('purchasePrice', 0)
+        && reviewedCost(p) && p.get('purchasePrice',-1) is number && p.purchasePrice >= 0
+        && x.purchasePriceAtSale == p.purchasePrice && x.unitPrice >= p.purchasePrice
         && movement.actorId == request.auth.uid && movement.referenceId == next.lastSaleId
         && movement.productId == next.productId && movement.quantity == -x.quantity
         && movement.balanceAfter == next.quantity && movement.kind == 'sale' && movement.branchId == 'main';
@@ -240,6 +241,10 @@ service cloud.firestore {
         && m.createdAt == request.time && m.productName == x.productName;
     }
 
+    function reviewedCost(p) {
+      return p.get('purchaseCostMethod','') != 'weightedAverage' ||
+        (p.get('averageCostNeedsReview',false) == false && p.get('averageCostPurchaseId','') == p.get('lastPurchaseId',''));
+    }
     function purchasingStaff() {
       let user = profile();
       return signed() && user.role == 'employee' && user.active == true && user.get('canPurchase', false) == true;
@@ -303,7 +308,9 @@ service cloud.firestore {
       return newStaffPurchase(s.id) && id == 'main_' + next.productId && next.branchId == 'main'
         && next.keys().hasOnly(['branchId','productId','quantity','lastSaleId','lastPurchaseId'])
         && whole(next.quantity) && next.quantity == before + x.quantity
-        && p.active == true && p.name == x.productName && p.lastPurchaseId == s.id && p.purchasePrice == x.unitCost
+        && p.active == true && p.name == x.productName && p.lastPurchaseId == s.id
+        && p.purchaseCostMethod == 'weightedAverage' && p.averageCostPurchaseId == s.id
+        && p.lastPurchaseUnitCost == x.unitCost && p.averageCostNeedsReview == false
         && m.referenceId == s.id && m.actorId == request.auth.uid && m.createdAt == request.time
         && m.productId == next.productId && m.productName == x.productName && m.kind == 'purchase'
         && m.branchId == 'main' && m.quantity == x.quantity && m.balanceAfter == next.quantity;
@@ -312,8 +319,18 @@ service cloud.firestore {
       let next = request.resource.data;
       let s = purchase(next.lastPurchaseId);
       let x = s.items[s.stockIndex[id]];
-      return newStaffPurchase(s.id) && next.diff(resource.data).affectedKeys().hasOnly(['purchasePrice','lastPurchaseId','updatedAt'])
-        && resource.data.active == true && next.updatedAt == request.time && next.purchasePrice == x.unitCost;
+      let stock = getAfter(/databases/$(database)/documents/stock/$('main_' + id)).data;
+      let before = stock.quantity - x.quantity;
+      let oldCost = resource.data.get('purchasePrice', -1);
+      let expected = before <= 0 ? x.unitCost : (1.0 * before * oldCost + x.quantity * x.unitCost) / stock.quantity;
+      return newStaffPurchase(s.id) && x.productId == id && stock.lastPurchaseId == s.id
+        && next.diff(resource.data).affectedKeys().hasOnly(['purchasePrice','purchaseCostMethod','lastPurchaseUnitCost','averageCostPurchaseId','averageCostNeedsReview','lastPurchaseId','lastPurchaseAt','updatedAt'])
+        && resource.data.active == true && next.updatedAt == request.time && next.lastPurchaseAt == request.time
+        && next.purchaseCostMethod == 'weightedAverage' && next.averageCostPurchaseId == s.id
+        && next.averageCostNeedsReview == false && next.lastPurchaseUnitCost == x.unitCost
+        && (before <= 0 || (oldCost is number && oldCost >= 0 && reviewedCost(resource.data)))
+        && next.purchasePrice is number && next.purchasePrice >= 0
+        && next.purchasePrice >= expected - 0.0000001 && next.purchasePrice <= expected + 0.0000001;
     }
     function staffPurchaseMoney(id) {
       let m = request.resource.data;
@@ -692,7 +709,8 @@ service cloud.firestore {
         && request.resource.data.managerPriceAdjusted == true
         && request.resource.data.managerAdjustedBy == request.auth.uid
         && request.resource.data.managerAdjustedAt == request.time
-        && request.resource.data.items is list && request.resource.data.items.size() == resource.data.items.size()
+        && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 50
+        && (resource.data.get('managerOffline', false) == false || request.resource.data.items.size() == resource.data.items.size())
         && request.resource.data.total is number && request.resource.data.total >= 0
         && request.resource.data.paid is number && request.resource.data.paid >= 0
         && request.resource.data.paid <= request.resource.data.total

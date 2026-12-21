@@ -63,3 +63,14 @@ test('50-line invoice is one save, and a later sale cannot oversell', async () =
   await assert.rejects(save(db, input({requestId: 'ABCDEFGHIJKLMNOPQRST', items, paid: 50, credit: false, customerId: ''})), {code: 'failed-precondition'});
   assert.equal(db.read('settings/cash').balance, 100);
 });
+
+test('staff sale snapshots exact moving cost and rejects stale or missing costs', async () => {
+  const db=database(), p=db.read('products/a');
+  db.put('products/a',{...p,purchasePrice:6.123456,purchaseCostMethod:'weightedAverage',lastPurchaseId:'P',averageCostPurchaseId:'P'});
+  await save(db,input());
+  assert.equal(db.read('sales/abcdefghijklmnopqrst').items[0].purchasePriceAtSale,6.123456);
+  const bad=database();bad.put('products/a',{...bad.read('products/a'),purchaseCostMethod:'weightedAverage',lastPurchaseId:'P2',averageCostPurchaseId:'P'});
+  await assert.rejects(save(bad,input()),{code:'failed-precondition'});
+  const missing=database();missing.put('products/a',{...missing.read('products/a'),purchasePrice:null});
+  await assert.rejects(save(missing,input()),{code:'failed-precondition'});
+});

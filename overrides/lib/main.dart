@@ -42,6 +42,7 @@ import 'sales_invoice_exit_guard.dart';
 import 'purchase_invoice_exit_guard.dart';
 import 'purchase_draft.dart';
 import 'sale_price_floor.dart';
+import 'moving_weighted_average.dart';
 
 part 'cheques.dart';
 part 'chat_alerts.dart';
@@ -5285,7 +5286,7 @@ Future<void> purchaseDialog(BuildContext context,{bool owner=true}) async {
         if(saving || lines.length >= (owner?50:4) || lines.any((row)=>row.productId == id)) return;
         final product=productDocs.firstWhere((d)=>d.id == id);
         final row=ScannedLine(productId:id);
-        row.cost.text=((product.data()!['purchasePrice'] as num?)?.toDouble() ?? 0).toStringAsFixed(2);
+        row.cost.text=(lastActualPurchaseCost(product.data()!)?.toDouble() ?? 0).toStringAsFixed(2);
         final currentSale = product.data()?['price'];
         row.sellingPrice.text = currentSale is num ? currentSale.toStringAsFixed(2) : '';
         await editSelected(row,adding:true);

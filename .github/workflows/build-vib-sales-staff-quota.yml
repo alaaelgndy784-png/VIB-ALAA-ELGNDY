@@ -169,7 +169,7 @@ jobs:
 
       - name: Test staff quota safeguards
         working-directory: VIB-SALES-INDEPENDENT
-        run: flutter test test/accounting_test.dart test/pending_sale_data_test.dart test/staff_catalogue_sync_test.dart test/visit_alerts_test.dart
+        run: flutter test test/moving_weighted_average_test.dart test/accounting_test.dart test/pending_sale_data_test.dart test/staff_catalogue_sync_test.dart test/visit_alerts_test.dart
 
       - name: Verify mandatory visit gate is connected to successful visit save
         if: matrix.app == 'staff'
@@ -191,7 +191,7 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          flutter build apk --release --split-per-abi --build-number=4086 --build-name=0.2.61
+          flutter build apk --release --split-per-abi --build-number=4087 --build-name=0.2.62
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
 
@@ -207,8 +207,8 @@ jobs:
           test -x "$AAPT" && test -x "$SIGNER"
           "$AAPT" dump badging "$NEW" | grep -m1 '^package:' | tee dist/VIB-STAFF-PACKAGE.txt
           grep -F "name='com.alaa.vibsales.staffscan'" dist/VIB-STAFF-PACKAGE.txt
-          grep -F "versionCode='6086'" dist/VIB-STAFF-PACKAGE.txt
-          grep -F "versionName='0.2.61'" dist/VIB-STAFF-PACKAGE.txt
+          grep -F "versionCode='6087'" dist/VIB-STAFF-PACKAGE.txt
+          grep -F "versionName='0.2.62'" dist/VIB-STAFF-PACKAGE.txt
           "$SIGNER" verify --print-certs "$NEW" > dist/VIB-STAFF-CERT.txt
           grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" dist/VIB-STAFF-CERT.txt
 
@@ -291,23 +291,23 @@ jobs:
           overwrite_files: true
           make_latest: false
 
-  publish-staff-0-2-60-required-visit:
+  publish-staff-weighted-average:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/fix/staff-install-over-0-2-60-20261215'
+    if: github.ref == 'refs/heads/feature/staff-weighted-average-0-2-62-20261221'
     runs-on: ubuntu-latest
     steps:
-      - name: Download tested VIB Staff 0.2.61
+      - name: Download tested VIB Staff 0.2.62
         uses: actions/download-artifact@v4
         with:
           name: VIB-SALES-STAFF-APK
           path: staff-new
-      - name: Verify update compatibility against published signed 0.2.60
+      - name: Verify update compatibility against published signed 0.2.61
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p staff-old
-          gh release download vib-staff-0.2.60-required-visit-verified-20261123 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-STAFF.apk --dir staff-old
+          gh release download vib-staff-0.2.61-compatible-20261215 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-STAFF.apk --dir staff-old
           NEW=staff-new/VIB-SALES-STAFF.apk
           OLD=staff-old/VIB-SALES-STAFF.apk
           test -s "$NEW" && test -s "$OLD"
@@ -319,10 +319,10 @@ jobs:
           "$AAPT" dump badging "$OLD" | grep -m1 '^package:' | tee /tmp/old-staff-package
           grep -F "name='com.alaa.vibsales.staffscan'" /tmp/new-staff-package
           grep -F "name='com.alaa.vibsales.staffscan'" /tmp/old-staff-package
-          grep -F "versionCode='6086'" /tmp/new-staff-package
-          grep -F "versionName='0.2.61'" /tmp/new-staff-package
-          grep -F "versionCode='6085'" /tmp/old-staff-package
-          grep -F "versionName='0.2.60'" /tmp/old-staff-package
+          grep -F "versionCode='6087'" /tmp/new-staff-package
+          grep -F "versionName='0.2.62'" /tmp/new-staff-package
+          grep -F "versionCode='6086'" /tmp/old-staff-package
+          grep -F "versionName='0.2.61'" /tmp/old-staff-package
           "$SIGNER" verify --print-certs "$NEW" > /tmp/new-staff-cert
           "$SIGNER" verify --print-certs "$OLD" > /tmp/old-staff-cert
           NEW_SHA="$(sed -n 's/.*certificate SHA-256 digest: //p' /tmp/new-staff-cert | head -1 | tr -d '[:space:]')"
@@ -336,7 +336,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          HEAD="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/fix/staff-install-over-0-2-60-20261215" --jq '.object.sha')"
+          HEAD="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/feature/staff-weighted-average-0-2-62-20261221" --jq '.object.sha')"
           if [ "$HEAD" = "$GITHUB_SHA" ]; then
             echo 'publish=true' >> "$GITHUB_OUTPUT"
           else
@@ -347,16 +347,55 @@ jobs:
         if: steps.latest.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-staff-0.2.61-compatible-20261215
+          tag_name: vib-staff-0.2.62-weighted-average-20261221
           target_commitish: ${{ github.sha }}
-          name: VIB Staff 0.2.61 - In-place update above 0.2.60
+          name: VIB Staff 0.2.62 - Weighted purchase average
           body: |
-            Employee-only Android app 0.2.61 based on the staff required-visit branch. Every fresh employee session requires successful customer visit registration before any work.
-            In-place update with a version code above installed 0.2.60 and unchanged package ID
-            and signing certificate. Retains staff roles and permissions, item stock,
-            sales invoices, receipts, offline safeguards, and existing financial data.
-            The APK was tested in CI; phone behavior still needs validation.
+            Employee-only Android app 0.2.62 based on the published 0.2.61 branch. Staff purchases use moving weighted average in the same atomic transaction as actual invoice prices, stock and supplier payments. New purchase validation requires the updated app. Mandatory visit, roles, receipts and offline safeguards remain. Tested in CI; real phone behavior still needs validation.
           files: |
             staff-new/VIB-SALES-STAFF.apk
             staff-new/SHA256SUMS.txt
           make_latest: false
+
+
+  deploy-weighted-staff-backend:
+    needs: [verify-rules, publish-staff-weighted-average]
+    if: github.ref == 'refs/heads/feature/staff-weighted-average-0-2-62-20261221'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify reviewed revision and staff publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          HEAD="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/feature/staff-weighted-average-0-2-62-20261221" --jq '.object.sha')"
+          test "$HEAD" = "$GITHUB_SHA"
+          MAIN="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          test "$MAIN" = "d1aad6a295205c6769f9a73ee44a690dfa428d24"
+          gh release view vib-staff-0.2.62-weighted-average-20261221 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx VIB-SALES-STAFF.apk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+      - name: Deploy only reviewed sales and invoice-edit callables, then weighted purchase rules
+        working-directory: overrides/firebase
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          export CI=true
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
+            firebase deploy --only functions:createStaffSale,functions:appendInvoiceItems --project vib-sales --non-interactive
+            firebase deploy --only firestore:rules --project vib-sales --non-interactive
+          elif [ -n "$FIREBASE_TOKEN" ]; then
+            firebase deploy --only functions:createStaffSale,functions:appendInvoiceItems --project vib-sales --token "$FIREBASE_TOKEN" --non-interactive
+            firebase deploy --only firestore:rules --project vib-sales --token "$FIREBASE_TOKEN" --non-interactive
+          else
+            echo "::error::Firebase deployment credentials unavailable"
+            exit 1
+          fi

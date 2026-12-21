@@ -71,3 +71,17 @@ test('Additional quantity merges existing row and legacy missing-payment invoice
   const legacy = fixture(); legacy.put('sales/existing', {status: 'completed', total: 10.1});
   await assert.rejects(save(legacy, input()), {code: 'failed-precondition'});
 });
+
+test('server purchase append records real purchase cost and weighted remaining stock average', async()=>{
+ const db=fixture('purchases');db.put('products/b',{...db.read('products/b'),purchasePrice:10});
+ await save(db,input('purchases'));
+ const product=db.read('products/b');
+ assert.ok(Math.abs(product.purchasePrice-(10*10+2*12)/12)<1e-9);
+ assert.equal(product.lastPurchaseUnitCost,12);assert.equal(product.averageCostPurchaseId,'existing');
+});
+test('server rejects edits after partial return or purchases with insufficient cash', async()=>{
+ const a=fixture();a.put('sales/existing',{...a.read('sales/existing'),partialReturnTotal:1});
+ await assert.rejects(save(a,input()),{code:'failed-precondition'});
+ const b=fixture('purchases');b.put('settings/cash',{balance:0});
+ await assert.rejects(save(b,input('purchases')),{code:'failed-precondition'});
+});

@@ -445,7 +445,7 @@ test('inactive target and staff cannot reassign customer',async()=>{
 });
 
 async function enablePurchasing(enabled=true){await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'users/staff'),{canPurchase:enabled},{merge:true}));}
-function employeePurchase(db,{n=1,paid=10,omit='',mutate=()=>{}}={}){
+function employeePurchase(db,{n=1,paid=10,omit='',mutate=()=>{},stockBefore=10,oldCost=5,legacy=false,averageOverride=null}={}){
  const id='ep',items=Array.from({length:n},(_,i)=>({productId:'p'+i,productName:'Product'+i,quantity:2,unitCost:6,lineTotal:12}));
  const total=n*12,due=total-paid,ts=serverTimestamp();
  const s={id,actorId:'staff',actorName:'Staff',branchId:'staffbranch',supplierId:'supplier',supplierName:'Supplier',
@@ -460,15 +460,16 @@ function employeePurchase(db,{n=1,paid=10,omit='',mutate=()=>{}}={}){
   if(omit!=='cashMovement')b.set(doc(db,'accountMovements/ep_cash'),{accountType:'cash',accountId:'supplier',accountName:'Supplier',kind:'purchasePayment',amount:paid,delta:-paid,balanceBefore:500,balanceAfter:500-paid,referenceId:id,actorId:'staff',createdAt:ts});
  }
  for(const x of items){
-  if(omit!=='stock')b.update(doc(db,'stock/main_'+x.productId),{quantity:12,lastPurchaseId:id});
-  if(omit!=='product')b.update(doc(db,'products/'+x.productId),{purchasePrice:6,lastPurchaseId:id,updatedAt:ts});
-  if(omit!=='stockMovement')b.set(doc(db,'stockMovements/ep_'+x.productId),{productId:x.productId,productName:x.productName,branchId:'main',kind:'purchase',quantity:2,balanceAfter:12,referenceId:id,actorId:'staff',createdAt:ts});
+  if(omit!=='stock')b.set(doc(db,'stock/main_'+x.productId),{branchId:'main',productId:x.productId,quantity:stockBefore+2,lastPurchaseId:id},{merge:true});
+  if(omit!=='product')b.update(doc(db,'products/'+x.productId),legacy ? {purchasePrice:6,lastPurchaseId:id,updatedAt:ts} : {purchasePrice:averageOverride??(stockBefore<=0?6:(stockBefore*oldCost+12)/(stockBefore+2)),purchaseCostMethod:'weightedAverage',lastPurchaseUnitCost:6,averageCostPurchaseId:id,averageCostNeedsReview:false,lastPurchaseId:id,lastPurchaseAt:ts,updatedAt:ts});
+  if(omit!=='stockMovement')b.set(doc(db,'stockMovements/ep_'+x.productId),{productId:x.productId,productName:x.productName,branchId:'main',kind:'purchase',quantity:2,balanceAfter:stockBefore+2,referenceId:id,actorId:'staff',createdAt:ts});
  }
  return b.commit();
 }
 for(const n of [1,4])for(const paid of [0,10,n*12])test(`permitted employee purchases ${n} lines paid ${paid} atomically`,async()=>{
  await enablePurchasing();const db=env.authenticatedContext('staff').firestore();await assertSucceeds(employeePurchase(db,{n,paid}));
  assert.equal((await getDoc(doc(db,'stock/main_p0'))).data().quantity,12);
+ const product=(await getDoc(doc(db,'products/p0'))).data();assert.ok(Math.abs(product.purchasePrice-62/12)<1e-9);assert.equal(product.lastPurchaseUnitCost,6);
  const owner=env.authenticatedContext('owner').firestore();assert.equal((await getDoc(doc(owner,'suppliers/supplier'))).data().balance,100+n*12-paid);
  assert.equal((await getDoc(doc(db,'settings/cash'))).data().balance,500-paid);
  await assertFails(employeePurchase(db,{n,paid}));
@@ -481,6 +482,20 @@ test('purchase permission defaults denied, revocation and deleted employee are e
  const db=env.authenticatedContext('staff').firestore();await assertFails(employeePurchase(db));await enablePurchasing();await enablePurchasing(false);await assertFails(employeePurchase(db));
  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'users/staff'),{role:'deleted',active:false,canPurchase:true},{merge:true}));
  await assertFails(employeePurchase(db));await assertFails(saleBatch(db));
+});
+test('owner can add or remove pending employee items but not empty or approve by edit',async()=>{
+  const staff=env.authenticatedContext('staff').firestore(),owner=env.authenticatedContext('owner').firestore();
+  await setDoc(doc(staff,'pendingSales/request'),pendingDraft());
+  const ref=doc(owner,'pendingSales/request'), original=(await getDoc(ref)).data();
+  const items=[{...original.items[0],quantity:3},{...original.items[1],productId:'new'}];
+  const patch={items,total:61.75,paid:10,requestKey:'revision',managerPriceAdjusted:true,
+    managerOriginalItems:original.items,managerOriginalTotal:original.total,managerAdjustedBy:'owner',managerAdjustedAt:serverTimestamp()};
+  await assertFails(setDoc(doc(staff,'pendingSales/request'),patch,{merge:true}));
+  await assertFails(setDoc(ref,{...patch,items:[]},{merge:true}));
+  await assertFails(setDoc(ref,{...patch,status:'approved'},{merge:true}));
+  await assertSucceeds(setDoc(ref,patch,{merge:true}));
+  assert.equal((await getDoc(ref)).data().items.length,2);
+  assert.equal((await getDoc(ref)).data().status,'pending');
 });
 for(const [name,mutate] of [['forged actor',s=>s.actorId='owner'],['forged supplier',s=>s.supplierName='fake'],['wrong total',s=>s.total=1],['duplicate item',s=>{s.items[1]={...s.items[0]};s.stockIndex={p0:0}}],['negative cost',s=>s.items[0].unitCost=-1]])test('employee purchase rejects '+name,async()=>{
  await enablePurchasing();await assertFails(employeePurchase(env.authenticatedContext('staff').firestore(),{n:2,mutate}));
@@ -692,4 +707,28 @@ test('removed rejected proposal cannot be revived, approved, overwritten or perm
   await assertFails(setDoc(ref,{status:'approved',saleId:'request',reviewedBy:'owner',reviewedAt:serverTimestamp()},{merge:true}));
   await assertFails(setDoc(doc(env.authenticatedContext('staff').firestore(),'pendingSales/request'),pendingDraft()));
   await assertFails(deleteDoc(ref));await assert.rejects(approvePending(db));
+});
+
+test('legacy and forged average employee purchase writes are rejected without changing stock or cost',async()=>{
+ await enablePurchasing();const db=env.authenticatedContext('staff').firestore();
+ await assertFails(employeePurchase(db,{legacy:true}));
+ await assertFails(employeePurchase(db,{averageOverride:6}));
+ assert.equal((await getDoc(doc(db,'stock/main_p0'))).data().quantity,10);
+ assert.equal((await getDoc(doc(db,'products/p0'))).data().purchasePrice,5);
+});
+test('zero stock permits new average even after a previously stale cost; positive stock requires review',async()=>{
+ await enablePurchasing();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'products/p0'),{purchaseCostMethod:'weightedAverage',averageCostPurchaseId:'old',lastPurchaseId:'legacy',averageCostNeedsReview:true},{merge:true}));
+ const db=env.authenticatedContext('staff').firestore();
+ await assertFails(employeePurchase(db));
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'stock/main_p0'),{quantity:0},{merge:true}));
+ await assertSucceeds(employeePurchase(db,{stockBefore:0}));
+ const product=(await getDoc(doc(db,'products/p0'))).data();
+ assert.equal(product.purchasePrice,6);assert.equal(product.averageCostNeedsReview,false);
+});
+test('direct employee sale cannot use a stale or missing average cost',async()=>{
+ const db=env.authenticatedContext('staff').firestore();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'products/p0'),{purchaseCostMethod:'weightedAverage',averageCostPurchaseId:'p1',lastPurchaseId:'p2'},{merge:true}));
+ await assertFails(saleBatch(db));
+ assert.equal((await getDoc(doc(db,'stock/main_p0'))).data().quantity,10);
 });

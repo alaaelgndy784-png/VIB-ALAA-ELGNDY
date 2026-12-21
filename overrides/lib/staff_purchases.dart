@@ -22,6 +22,7 @@ Future<Map<String,dynamic>> saveEmployeePurchase(String id,String supplierId,
       if(product==null || product['active']!=true || entry.qty<=0 || entry.qty>1000000 || !entry.cost.isFinite || entry.cost<0 || entry.cost>1000000000 || products.containsKey(entry.id))throw StateError('راجع الصنف والكمية والتكلفة');
       products[entry.id]=product;stocks[entry.id]=(stock?['quantity'] as num?)?.toInt() ?? 0;
     }
+    final costUpdates=<String,Map<String,dynamic>>{for(final e in entries) e.id:weightedPurchaseFields(products[e.id]!,stocks[e.id]!,e.qty,e.cost,id)};
     final items=[for(final e in entries)<String,dynamic>{'productId':e.id,'productName':products[e.id]!['name'],'quantity':e.qty,'unitCost':e.cost,'lineTotal':e.qty*e.cost}];
     final total=items.fold<double>(0,(sum,x)=>sum+(x['lineTotal'] as num).toDouble());
     final paid=ledgerCents(payment)/100,due=total-paid;
@@ -45,7 +46,7 @@ Future<Map<String,dynamic>> saveEmployeePurchase(String id,String supplierId,
     }
     for(final e in entries){
       tx.set(db.collection('stock').doc('main_${e.id}'),{'branchId':'main','productId':e.id,'quantity':stocks[e.id]!+e.qty,'lastPurchaseId':id},SetOptions(merge:true));
-      tx.update(db.collection('products').doc(e.id),{'purchasePrice':e.cost,'lastPurchaseId':id,'updatedAt':now});
+      tx.update(db.collection('products').doc(e.id),{...costUpdates[e.id]!,'lastPurchaseId':id,'lastPurchaseAt':now,'updatedAt':now});
       tx.set(db.collection('stockMovements').doc('${id}_${e.id}'),{'productId':e.id,'productName':products[e.id]!['name'],
         'branchId':'main','kind':'purchase','quantity':e.qty,'balanceAfter':stocks[e.id]!+e.qty,'referenceId':id,'actorId':actor,'createdAt':now});
     }

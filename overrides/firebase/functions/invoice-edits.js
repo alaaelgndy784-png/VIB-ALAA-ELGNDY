@@ -35,7 +35,9 @@ async function appendInvoice(db, FieldValue, ErrorType, uid, input) {
       return {invoiceId: invoiceRef.id, revision: prior.revision};
     }
     if (input.type === 'sales' && old.onlinePaymentEver === true) fail('failed-precondition', 'الفاتورة لها سداد بالكارت؛ أنشئ فاتورة جديدة');
-    if (old.status !== 'completed') fail('failed-precondition', 'لا يمكن إضافة بنود لفاتورة مرتجعة');
+    if (old.status !== 'completed' || Number(old.partialReturnTotal || 0)>0 || Object.keys(old.partialReturnQuantities || {}).length>0)
+      fail('failed-precondition', 'لا يمكن إضافة بنود لفاتورة عليها مرتجع');
+    if (old.receiptId || old.voucherId || Number(old.receiptPaid || 0)>0) fail('failed-precondition', 'الفاتورة مرتبطة بسند');
     if (typeof old.total !== 'number' || typeof old.paid !== 'number' || typeof old.due !== 'number' ||
         cents(old.total) - cents(old.paid) !== cents(old.due))
       fail('failed-precondition', 'هذه فاتورة قديمة تحتاج مراجعة أرصدتها قبل إضافة بنود');
@@ -58,27 +60,39 @@ async function appendInvoice(db, FieldValue, ErrorType, uid, input) {
       : [{productId: old.productId, productName: old.productName, quantity: old.quantity,
           [purchase ? 'unitCost' : 'unitPrice']: purchase ? old.unitCost : old.unitPrice, lineTotal: old.total}];
     let addedTotal = 0;
+    const costUpdates=[];
+    const validCost=v=>typeof v==='number' && Number.isFinite(v) && v>=0;
+    const reviewed=p=>p.purchaseCostMethod!=='weightedAverage'||(p.averageCostNeedsReview!==true&&p.averageCostPurchaseId===p.lastPurchaseId);
     const added = input.items.map((row, i) => {
       const product = products[i].data();
       if (!product || product.active !== true) fail('failed-precondition', 'الصنف غير متاح');
       const price = cents(row.unitPrice);
       if (!purchase && profile.role === 'employee' && price !== cents(product.price))
         fail('permission-denied', 'الموظف لا يغير سعر البيع');
-      if (!purchase && product.purchasePrice != null && price < cents(product.purchasePrice))
+      if (!purchase && (!reviewed(product)||!validCost(product.purchasePrice))) fail('failed-precondition','راجع تكلفة الصنف أولاً');
+      if (!purchase && price/100+0.0000001 < product.purchasePrice)
         fail('permission-denied', 'سعر البيع أقل من التكلفة');
       const available = stocks[i].data()?.quantity ?? 0;
       if (!Number.isSafeInteger(available) || (!purchase && available < row.quantity))
         fail('failed-precondition', 'الكمية غير متاحة للصنف ' + product.name);
-      addedTotal += price * row.quantity;
+      const lineCents=purchase?cents(row.unitPrice*row.quantity):price*row.quantity;
+      addedTotal += lineCents;
+      if(purchase) {
+        if(available>0&&(!reviewed(product)||!validCost(product.purchasePrice)))fail('failed-precondition','راجع متوسط تكلفة الصنف أولاً');
+        const average=available<=0?row.unitPrice:(available*product.purchasePrice+row.quantity*row.unitPrice)/(available+row.quantity);
+        if(!validCost(average))fail('failed-precondition','متوسط التكلفة غير صالح');
+        costUpdates[i]={purchasePrice:average,purchaseCostMethod:'weightedAverage',lastPurchaseUnitCost:row.unitPrice,averageCostPurchaseId:invoiceRef.id,averageCostNeedsReview:false,lastPurchaseId:invoiceRef.id};
+      }
       const key = purchase ? 'unitCost' : 'unitPrice';
       const existing = items.find(x => x.productId === row.productId);
-      if (existing && cents(existing[key]) !== price)
+      if (existing && (purchase ? Math.abs(existing[key]-row.unitPrice)>1e-9 : cents(existing[key])!==price))
         fail('failed-precondition', 'الصنف موجود بسعر مختلف؛ يلزم مراجعة المدير');
       const addition = {productId: row.productId, productName: product.name, quantity: row.quantity,
-        [key]: price / 100, lineTotal: price * row.quantity / 100,
+        [key]: purchase ? row.unitPrice : price / 100, lineTotal: lineCents / 100,
         ...(!purchase && product.purchasePrice != null ? {purchasePriceAtSale: product.purchasePrice} : {})};
       if (existing) {
-        if (!purchase && existing.purchasePriceAtSale != null && addition.purchasePriceAtSale != null) {
+        if (!purchase) {
+          if(!validCost(existing.purchasePriceAtSale))fail('failed-precondition','تكلفة تاريخية غير مسجلة؛ أنشئ فاتورة جديدة');
           existing.purchasePriceAtSale =
             (existing.purchasePriceAtSale * existing.quantity + addition.purchasePriceAtSale * row.quantity) /
             (existing.quantity + row.quantity);
@@ -92,6 +106,7 @@ async function appendInvoice(db, FieldValue, ErrorType, uid, input) {
       fail('invalid-argument', 'عدد البنود أو الإجمالي أكبر من المسموح');
     const payment = cents(input.paid);
     if (payment > addedTotal) fail('invalid-argument', 'المدفوع أكبر من قيمة البنود المضافة');
+    if (purchase && cents(cash?.balance??0)<payment)fail('failed-precondition','رصيد الصندوق لا يكفي للسداد');
     const priorTender = old.paymentBreakdown || {cash: (old.paid ?? 0)};
     const paymentBreakdown = purchase ? null : {
       cash: Math.round(((priorTender.cash ?? 0) * 100) + payment) / 100,
@@ -111,7 +126,7 @@ async function appendInvoice(db, FieldValue, ErrorType, uid, input) {
         kind: purchase ? 'purchase' : 'sale', quantity: purchase ? item.quantity : -item.quantity,
         balanceAfter: after, referenceId: invoiceRef.id, editId: editRef.id, actorId: uid, createdAt: now,
       });
-      if (purchase) tx.update(products[i].ref, {purchasePrice: item.unitCost, updatedAt: now});
+      if (purchase) tx.update(products[i].ref, {...costUpdates[i],lastPurchaseAt:now,updatedAt: now});
     }
     if (addedDue > 0) {
       const before = cents(account.balance ?? 0);

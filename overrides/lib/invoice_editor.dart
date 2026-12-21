@@ -488,8 +488,14 @@ class _InvoiceLineEditorDialogState extends State<_InvoiceLineEditorDialog> {
         sellingPrice:draftSellingPrice,
         priceEditable:widget.priceEditable,totalEditable:widget.priceEditable,discountEditable:widget.saleScreen,discountDraft:draftDiscount,showProductActions:false,
         onChoose:() {},onDelete:() {},onChanged:()=>setState(() {})),
-      if(widget.stockStream!=null) StreamBuilder<int?>(stream:widget.stockStream,builder:(context,snapshot)=>Text(
-        'الكمية المتوفرة: ${snapshot.hasError ? 'تعذر التحميل' : snapshot.data ?? 'جارٍ التحميل'}',style:TextStyle(color:vibRed))),
+      if(widget.stockStream!=null) StreamBuilder<int?>(stream:widget.stockStream,builder:(context,snapshot){
+        final available=snapshot.data;
+        final average=!widget.saleScreen && available!=null && !snapshot.hasError ? movingWeightedAverage(oldQuantity:available,oldCost:widget.unitCost,newQuantity:int.tryParse(draftQuantity.text.trim())??0,newCost:double.tryParse(draftPrice.text.trim().replaceAll(',', '.'))) : null;
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text('الكمية المتوفرة: ${snapshot.hasError ? 'تعذر التحميل' : available ?? 'جارٍ التحميل'}',style:TextStyle(color:vibRed)),
+          if(average!=null)Text('متوسط التكلفة بعد الشراء: ${average.toStringAsFixed(2)} ج.م (تقديري قبل الحفظ)',style:const TextStyle(color:gold)),
+        ]);
+      }),
       if(widget.unitCost!=null) ValueListenableBuilder<bool>(valueListenable:saleCostVisible,builder:(context,visible,_)=>!widget.saleScreen || visible ? Text('سعر التكلفة: ${widget.unitCost!.toStringAsFixed(2)} ج.م',style:TextStyle(color:vibNeon)) : const SizedBox.shrink()),
     ]))),
     actions:[

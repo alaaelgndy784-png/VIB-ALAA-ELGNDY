@@ -59,8 +59,12 @@ async function saveStaffSale(db, FieldValue, ErrorType, uid, input) {
       if (!product || product.active !== true) fail('failed-precondition', 'الصنف غير متاح');
       const price = money(product.price);
       if (price !== money(line.unitPrice)) fail('failed-precondition', 'سعر الصنف اتغير؛ افتح الفاتورة من جديد');
-      if (product.purchasePrice != null && price < money(product.purchasePrice))
-        fail('permission-denied', 'البيع أقل من التكلفة يحتاج صلاحية المدير');
+      if (product.purchaseCostMethod === 'weightedAverage' && (product.averageCostNeedsReview === true || product.averageCostPurchaseId !== product.lastPurchaseId))
+        fail('failed-precondition', 'متوسط تكلفة الصنف يحتاج مراجعة المدير');
+      if (typeof product.purchasePrice !== 'number' || !Number.isFinite(product.purchasePrice) || product.purchasePrice < 0)
+        fail('failed-precondition', 'تكلفة الصنف غير مسجلة أو غير صالحة');
+      if (price / 100 + 0.0000001 < product.purchasePrice)
+        fail('permission-denied', 'سعر البيع أقل من التكلفة');
       const available = stocks[i].data()?.quantity ?? 0;
       if (!Number.isSafeInteger(available) || available < line.quantity)
         fail('failed-precondition', 'الكمية غير متاحة للصنف ' + product.name);
