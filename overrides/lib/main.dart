@@ -45,6 +45,7 @@ import 'purchase_draft.dart';
 import 'sale_price_floor.dart';
 import 'manager_invoice_discount.dart';
 import 'stock_reorder_data.dart';
+import 'catalog_invoice_details.dart';
 
 part 'cheques.dart';
 part 'chat_alerts.dart';
@@ -2409,7 +2410,7 @@ class _ProductsState extends State<Products> {
       if (snap.hasError) return const Center(child: Text('تعذر تحميل المنتجات'));
       if (!snap.hasData) return const Center(child: CircularProgressIndicator());
       final activeProducts = snap.data!.docs.where((d)=>d.data()['active']==true).toList();
-      final docs = activeProducts.where((d) => '${d.data()['name'] ?? ''}'.toLowerCase().contains(query)).toList()
+      final docs = activeProducts.where((d) => catalogProductMatches('${d.data()['name'] ?? ''}', d.id, catalogProductCodes(d.data()), query)).toList()
         ..sort((a,b) => '${a.data()['name'] ?? ''}'.compareTo('${b.data()['name'] ?? ''}'));
       return Column(children: [
         if(!owner) Padding(padding:const EdgeInsets.fromLTRB(12,5,12,0),child:Column(children:[
@@ -2429,7 +2430,7 @@ class _ProductsState extends State<Products> {
           if(catalogRefreshMessage!=null)
             Text(catalogRefreshMessage!,style:const TextStyle(color:Colors.white70,fontSize:11)),
         ])),
-        Padding(padding: const EdgeInsets.all(12), child: TextField(controller:searchController,decoration: InputDecoration(labelText: 'بحث عن منتج — اكتب أي حرف', prefixIcon: const Icon(Icons.search),suffixIcon:query.isNotEmpty ? IconButton(tooltip:'عرض كل الأصناف',icon:const Icon(Icons.close),onPressed:(){searchController.clear();setState(()=>query='');}) : null),onChanged: (value) => setState(() => query = value.trim().toLowerCase()))),
+        Padding(padding: const EdgeInsets.all(12), child: TextField(controller:searchController,decoration: InputDecoration(labelText: 'بحث بالاسم أو الكود أو الباركود', prefixIcon: const Icon(Icons.search),suffixIcon:query.isNotEmpty ? IconButton(tooltip:'عرض كل الأصناف',icon:const Icon(Icons.close),onPressed:(){searchController.clear();setState(()=>query='');}) : null),onChanged: (value) => setState(() => query = value.trim().toLowerCase()))),
         if (owner) Padding(padding:const EdgeInsets.fromLTRB(12,2,12,8),child:Row(children:[
           Expanded(child:_compactProductAction(label:'إضافة منتج',tooltip:'إضافة منتج',icon:Icons.add,onPressed:()=>productDialog(context),primary:true)),
           const SizedBox(width:8),
@@ -2493,14 +2494,19 @@ Future<void> productDetails(BuildContext context, String productId,{bool employe
         final data = product.data!.data();
         if (data == null || data['active'] == false) return const Text('الصنف غير متاح');
         String price(Object? value) => value is num ? '${value.toStringAsFixed(2)} ج.م' : 'غير مسجل';
-        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return SingleChildScrollView(child:Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${data['name'] ?? ''}', style: TextStyle(color:employee ? Colors.lightBlueAccent : gold,fontSize:20)),
           const SizedBox(height: 12),
           Text('الفئة: ${data['category'] ?? 'غير مصنف'}'),
+          if ('${data['code'] ?? ''}'.isNotEmpty) Text('كود الصنف: ${data['code']}'),
+          if ('${data['barcode'] ?? ''}'.isNotEmpty) Text('الباركود: ${data['barcode']}'),
+          if ('${data['description'] ?? ''}'.isNotEmpty) Text('الوصف: ${data['description']}'),
           const SizedBox(height: 8),
           Text('سعر الشراء: ${price(data['purchasePrice'])}',style:TextStyle(color:employee ? Colors.greenAccent : null)),
           const SizedBox(height: 8),
           Text('سعر البيع: ${price(data['price'])}',style:TextStyle(color:employee ? Colors.greenAccent : null)),
+          if (!employee && data['price2'] != null) Text('سعر البيع ٢: ${price(data['price2'])}'),
+          if (!employee && data['price3'] != null) Text('سعر البيع ٣: ${price(data['price3'])}'),
           const SizedBox(height: 8),
           StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: db.collection('stock').doc('main_$productId').snapshots(),
@@ -2510,7 +2516,7 @@ Future<void> productDetails(BuildContext context, String productId,{bool employe
               return Text('المتوفر في المخزون الرئيسي: ${(stock.data!.data()?['quantity'] as num?)?.toInt() ?? 0}',style:TextStyle(color:employee ? Colors.redAccent : null));
             },
           ),
-        ]);
+        ]));
       },
     ),
     actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('إغلاق'))],
@@ -2522,21 +2528,40 @@ Future<void> productDialog(BuildContext context, {String? id, Map<String, dynami
   final price = TextEditingController(text: '${data?['price'] ?? ''}');
   final purchasePrice = TextEditingController(text: '${data?['purchasePrice'] ?? ''}');
   final category = TextEditingController(text: '${data?['category'] ?? ''}');
+  final code = TextEditingController(text: '${data?['code'] ?? ''}');
+  final barcode = TextEditingController(text: '${data?['barcode'] ?? ''}');
+  final description = TextEditingController(text: '${data?['description'] ?? ''}');
+  final price2 = TextEditingController(text: '${data?['price2'] ?? ''}');
+  final price3 = TextEditingController(text: '${data?['price3'] ?? ''}');
   await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text(id == null ? 'منتج جديد' : 'تعديل المنتج'), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
     TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المنتج')),
     TextField(controller: category, decoration: const InputDecoration(labelText: 'الفئة')),
-    TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر')),
+    TextField(controller: code, decoration: const InputDecoration(labelText: 'كود الصنف')),
+    TextField(controller: barcode, decoration: const InputDecoration(labelText: 'الباركود')),
+    TextField(controller: description, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف الصنف')),
+    TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر البيع ١')),
+    TextField(controller: price2, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر البيع ٢ (اختياري)')),
+    TextField(controller: price3, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر البيع ٣ (اختياري)')),
     TextField(controller: purchasePrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'تكلفة شراء الوحدة لتقرير الأرباح')),
   ])), actions: [
     TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
     FilledButton(onPressed: () async {
-      final amount = double.tryParse(price.text);
-      final unitCost = purchasePrice.text.trim().isEmpty ? null : double.tryParse(purchasePrice.text.trim());
-      if (name.text.trim().isEmpty || amount == null || !amount.isFinite || amount < 0 ||
-          (purchasePrice.text.trim().isNotEmpty && (unitCost == null || !unitCost.isFinite || unitCost < 0))) return;
+      final amount = catalogPriceValue(price.text);
+      final unitCost = catalogPriceValue(purchasePrice.text);
+      final tier2 = catalogPriceValue(price2.text), tier3 = catalogPriceValue(price3.text);
+      if (name.text.trim().isEmpty || amount == null ||
+          (purchasePrice.text.trim().isNotEmpty && unitCost == null) ||
+          (price2.text.trim().isNotEmpty && tier2 == null) ||
+          (price3.text.trim().isNotEmpty && tier3 == null)) {
+        await showInvoiceSaveProblem(dialogContext, 'راجع اسم الصنف والأسعار المدخلة', title:'بيانات الصنف');
+        return;
+      }
       final ref = id == null ? db.collection('products').doc() : db.collection('products').doc(id);
       try { await ref.set({'name': name.text.trim(), 'category': category.text.trim().isEmpty ? 'غير مصنف' : category.text.trim(), 'price': amount,
         if (unitCost != null) 'purchasePrice': unitCost,
+        'code':code.text.trim(), 'barcode':barcode.text.trim(), 'description':description.text.trim(),
+        if(tier2 != null) 'price2':tier2 else if(id != null) 'price2':FieldValue.delete(),
+        if(tier3 != null) 'price3':tier3 else if(id != null) 'price3':FieldValue.delete(),
         'active': true, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
         if (dialogContext.mounted) Navigator.pop(dialogContext);
       } catch (_) { if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('فشل حفظ المنتج'))); }
@@ -3180,7 +3205,8 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
         final product=productDoc(row.productId!).data();
         final result=await showInvoiceLineEditor(c,name:'${product['name'] ?? ''}',price:row.price,quantity:row.quantity,
           discount:row.discount,priceEditable:owner || salePriceEditable.value,allowDelete:!adding,saleScreen:true,
-          unitCost:product['purchasePrice'] as num?,stockStream:invoiceMainStock(row.productId!));
+          unitCost:product['purchasePrice'] as num?,stockStream:invoiceMainStock(row.productId!),
+          salePriceLevels:owner ? catalogPriceLevels(product) : const []);
         if(!c.mounted) {if(adding) row.dispose();return;}
         if(result==InvoiceLineEditAction.apply) update(() {if(adding) lines.add(row);});
         else if(result==InvoiceLineEditAction.delete) {update(()=>lines.remove(row));row.dispose();}
@@ -3232,6 +3258,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
           ),
         ]),
         toolbar:InvoiceProductsBar(inlineSearch:true,saleScreen:true,
+          productCodes:{for(final product in products) product.id:catalogProductCodes(product.data())},
           unitCosts:{for(final product in products) product.id:product.data()['purchasePrice'] as num?},stockStreamFor:invoiceMainStock,
           products:[for(final product in products) if(!lines.any((row)=>row.productId == product.id))
             (id:product.id,name:'${product.data()['name'] ?? ''}')],
@@ -4984,7 +5011,8 @@ Future<String?> pickPurchaseProduct(
   Set<String> excluded,
 ) => showInvoiceProductChoices(context,
   products:[for(final p in products) (id:p.id,name:'${p.data()?['name'] ?? ''}')],
-  excluded:excluded,unitCosts:{for(final p in products) p.id:p.data()?['purchasePrice'] as num?},
+  excluded:excluded,productCodes:{for(final p in products) p.id:catalogProductCodes(p.data())},
+  unitCosts:{for(final p in products) p.id:p.data()?['purchasePrice'] as num?},
   stockStreamFor:invoiceMainStock,
 );
 double purchaseInvoicePayment(double total, bool credit, String paid) => credit
@@ -5481,6 +5509,7 @@ Future<void> purchaseDialog(BuildContext context,{bool owner=true}) async {
         headerAction:IgnorePointer(ignoring:saving,child:ChatShortcut(owner:owner)),
         toolbar:Column(children:[
           InvoiceProductsBar(inlineSearch:true,
+          productCodes:{for(final product in productDocs) product.id:catalogProductCodes(product.data())},
           unitCosts:{for(final product in productDocs) product.id:product.data()?['purchasePrice'] as num?},stockStreamFor:invoiceMainStock,
           products:[for(final product in productDocs) if(!lines.any((row)=>row.productId == product.id))
             (id:product.id,name:'${product.data()?['name'] ?? ''}')],
@@ -9740,7 +9769,8 @@ Future<String?> selectRegisteredCustomer(BuildContext context) async {
 Future<String?> selectSaleProduct(BuildContext context, List<QueryDocumentSnapshot<Map<String, dynamic>>> products, Set<String> added) =>
   showInvoiceProductChoices(context,saleScreen:true,
     products:[for(final p in products) (id:p.id,name:'${p.data()['name'] ?? ''}')],
-    excluded:added,unitCosts:{for(final p in products) p.id:p.data()['purchasePrice'] as num?},
+    excluded:added,productCodes:{for(final p in products) p.id:catalogProductCodes(p.data())},
+    unitCosts:{for(final p in products) p.id:p.data()['purchasePrice'] as num?},
     stockStreamFor:invoiceMainStock,
   );
 

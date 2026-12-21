@@ -176,11 +176,12 @@ class InvoiceProductsBar extends StatefulWidget {
   final List<({String id,String name})> products;
   final bool enabled;
   final bool inlineSearch,saleScreen;
+  final Map<String,String> productCodes;
   final Map<String,num?> unitCosts;
   final Stream<int?> Function(String)? stockStreamFor;
   final VoidCallback onSearch;
   final ValueChanged<String> onSelect;
-  const InvoiceProductsBar({super.key,required this.products,required this.enabled,required this.onSearch,required this.onSelect,this.unitCosts=const {},this.stockStreamFor,this.inlineSearch=false,this.saleScreen=false});
+  const InvoiceProductsBar({super.key,required this.products,required this.enabled,required this.onSearch,required this.onSelect,this.unitCosts=const {},this.productCodes=const {},this.stockStreamFor,this.inlineSearch=false,this.saleScreen=false});
   @override State<InvoiceProductsBar> createState() => _InvoiceProductsBarState();
 }
 
@@ -192,11 +193,11 @@ class _InvoiceProductsBarState extends State<InvoiceProductsBar> {
     final onSelect=widget.onSelect, unitCosts=widget.unitCosts, stockStreamFor=widget.stockStreamFor;
     if(widget.inlineSearch) {
       final query=search.text.trim().toLowerCase();
-      final rows=products.where((p)=>p.name.toLowerCase().contains(query)).toList()
+      final rows=products.where((p)=>catalogProductMatches(p.name,p.id,widget.productCodes[p.id] ?? '',query)).toList()
         ..sort((a,b)=>a.name.compareTo(b.name));
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         TextField(key:const ValueKey('invoice-inline-search'),controller:search,enabled:enabled,
-          decoration:_vibInvoiceInput('بحث عن صنف',icon:Icons.search).copyWith(suffixIcon:IconButton(
+          decoration:_vibInvoiceInput('بحث بالاسم أو الكود أو الباركود',icon:Icons.search).copyWith(suffixIcon:IconButton(
             tooltip:'عرض كل الأصناف',onPressed:enabled ? onSearch : null,icon:const Icon(Icons.list_alt,color:gold))),
           onChanged:(_)=>setState(() {})),
         if(query.isNotEmpty) SizedBox(height:(MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom - 330).clamp(60.0,160.0).toDouble(),
@@ -255,6 +256,7 @@ Future<String?> showInvoiceProductChoices(BuildContext context, {
   required List<({String id,String name})> products,
   required Set<String> excluded,
   Map<String,num?> unitCosts = const {},
+  Map<String,String> productCodes = const {},
   bool saleScreen=false,
   Stream<int?> Function(String)? stockStreamFor,
 }) => showModalBottomSheet<String>(
@@ -262,7 +264,7 @@ Future<String?> showInvoiceProductChoices(BuildContext context, {
   constraints:const BoxConstraints(maxWidth:650),backgroundColor:const Color(0xFF111015),
   shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(16))),
   builder:(sheet)=>Directionality(textDirection:TextDirection.rtl,child:InvoiceProductSearchList(
-    products:products,excluded:excluded,unitCosts:unitCosts,stockStreamFor:stockStreamFor,saleScreen:saleScreen,
+    products:products,excluded:excluded,unitCosts:unitCosts,productCodes:productCodes,stockStreamFor:stockStreamFor,saleScreen:saleScreen,
     onSelect:(id)=>Navigator.pop(sheet,id),onClose:()=>Navigator.pop(sheet),
   )),
 );
@@ -270,26 +272,27 @@ Future<String?> showInvoiceProductChoices(BuildContext context, {
 class InvoiceProductSearchList extends StatefulWidget {
   final List<({String id,String name})> products;
   final Set<String> excluded;
+  final Map<String,String> productCodes;
   final bool saleScreen;
   final Map<String,num?> unitCosts;
   final Stream<int?> Function(String)? stockStreamFor;
   final ValueChanged<String> onSelect;
   final VoidCallback onClose;
   const InvoiceProductSearchList({super.key,required this.products,required this.excluded,
-    required this.onSelect,required this.onClose,this.unitCosts=const {},this.stockStreamFor,this.saleScreen=false});
+    required this.onSelect,required this.onClose,this.unitCosts=const {},this.productCodes=const {},this.stockStreamFor,this.saleScreen=false});
   @override State<InvoiceProductSearchList> createState()=>_InvoiceProductSearchListState();
 }
 
 class _InvoiceProductSearchListState extends State<InvoiceProductSearchList> {
   String _query='';
   @override Widget build(BuildContext context) {
-    final rows=widget.products.where((p)=>!widget.excluded.contains(p.id) && p.name.toLowerCase().contains(_query)).toList()
+    final rows=widget.products.where((p)=>!widget.excluded.contains(p.id) && catalogProductMatches(p.name,p.id,widget.productCodes[p.id] ?? '',_query)).toList()
       ..sort((a,b)=>a.name.compareTo(b.name));
     return SizedBox(width:double.infinity,height:MediaQuery.sizeOf(context).height*.90,
       child:Padding(padding:EdgeInsets.fromLTRB(10,8,10,MediaQuery.viewInsetsOf(context).bottom+8),child:Column(children:[
         Row(children:[const Expanded(child:Text('اختيار الصنف',style:TextStyle(fontSize:18,color:gold))),
           IconButton(tooltip:'إغلاق البحث',onPressed:widget.onClose,icon:const Icon(Icons.close,color:gold))]),
-        TextField(autofocus:false,decoration:_vibInvoiceInput('بحث باسم الصنف',icon:Icons.search),
+        TextField(autofocus:false,decoration:_vibInvoiceInput('بحث بالاسم أو الكود أو الباركود',icon:Icons.search),
           onChanged:(value)=>setState(()=>_query=value.trim().toLowerCase())),
         const SizedBox(height:8),
         Expanded(child:rows.isEmpty ? const Center(child:Text('لا توجد أصناف مطابقة')) : ListView.separated(
@@ -449,12 +452,13 @@ Future<InvoiceLineEditAction?> showInvoiceLineEditor(BuildContext context, {
   required PurchaseDiscountDraft discount, bool priceEditable=true,bool allowDelete=false,
   num? unitCost,Stream<int?>? stockStream,bool saleScreen=false,
   TextEditingController? sellingPrice, VoidCallback? onSellingPriceChanged,
+  List<double?> salePriceLevels = const [],
 }) async {
   final result=await showDialog<_InvoiceLineEditorResult>(context:context,barrierDismissible:false,
     builder:(_)=>_InvoiceLineEditorDialog(name:name,initialPrice:price.text,initialQuantity:quantity.text,
       baseCost:discount.baseCost,percent:discount.percent,priceEditable:priceEditable,
       allowDelete:allowDelete,unitCost:unitCost,stockStream:stockStream,saleScreen:saleScreen,
-      initialSellingPrice:sellingPrice?.text));
+      salePriceLevels:salePriceLevels,initialSellingPrice:sellingPrice?.text));
   if(result?.action==InvoiceLineEditAction.apply) {
     quantity.text=result!.quantity;price.text=result.price;
     discount.baseCost=result.baseCost;discount.percent=result.percent;
@@ -472,11 +476,12 @@ class _InvoiceLineEditorDialog extends StatefulWidget {
   final double? baseCost;
   final double percent;
   final bool priceEditable,allowDelete,saleScreen;
+  final List<double?> salePriceLevels;
   final num? unitCost;
   final Stream<int?>? stockStream;
   const _InvoiceLineEditorDialog({required this.name,required this.initialPrice,required this.initialQuantity,
     required this.baseCost,required this.percent,required this.priceEditable,required this.allowDelete,this.unitCost,this.stockStream,
-    this.saleScreen=false,this.initialSellingPrice});
+    this.saleScreen=false,this.initialSellingPrice,this.salePriceLevels=const []});
   @override State<_InvoiceLineEditorDialog> createState()=>_InvoiceLineEditorDialogState();
 }
 
@@ -507,12 +512,34 @@ class _InvoiceLineEditorDialogState extends State<_InvoiceLineEditorDialog> {
           style: TextStyle(fontSize: 11, color: gold)),
     ]),
     content:SizedBox(width:450,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      if(widget.saleScreen && widget.priceEditable && widget.salePriceLevels.isNotEmpty) ...[
+        const Align(alignment:AlignmentDirectional.centerStart,child:Text('أسعار البيع المسجلة',style:TextStyle(color:gold,fontWeight:FontWeight.bold))),
+        Wrap(spacing:6,runSpacing:4,children:[
+          for(var i=0;i<widget.salePriceLevels.length;i++)
+            if(widget.salePriceLevels[i]!=null) OutlinedButton(
+              onPressed:catalogTierIsUsable(widget.salePriceLevels[i],widget.unitCost) ? () => setState(() {
+                draftPrice.text=widget.salePriceLevels[i]!.toStringAsFixed(2);
+                draftDiscount.baseCost=double.tryParse(draftPrice.text);draftDiscount.percent=0;
+              }) : null,
+              child:Text('سعر ${i+1}: ${widget.salePriceLevels[i]!.toStringAsFixed(2)}')),
+        ]),
+        const SizedBox(height:8),
+      ],
       PurchaseInvoiceLine(number:1,name:widget.name,cost:draftPrice,quantity:draftQuantity,enabled:true,
         sellingPrice:draftSellingPrice,
         priceEditable:widget.priceEditable,totalEditable:widget.priceEditable,discountEditable:widget.saleScreen,discountDraft:draftDiscount,showProductActions:false,
         onChoose:() {},onDelete:() {},onChanged:()=>setState(() {})),
-      if(widget.stockStream!=null) StreamBuilder<int?>(stream:widget.stockStream,builder:(context,snapshot)=>Text(
-        'الكمية المتوفرة: ${snapshot.hasError ? 'تعذر التحميل' : snapshot.data ?? 'جارٍ التحميل'}',style:TextStyle(color:vibRed))),
+      if(widget.stockStream!=null) StreamBuilder<int?>(stream:widget.stockStream,builder:(context,snapshot){
+        final oldQuantity=snapshot.data;
+        final average = !widget.saleScreen && !staffApp && oldQuantity!=null && !snapshot.hasError
+          ? catalogWeightedCost(oldQuantity:oldQuantity,oldCost:widget.unitCost,
+              newQuantity:int.tryParse(draftQuantity.text.trim()) ?? 0,
+              newCost:catalogPriceValue(draftPrice.text)) : null;
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text('الكمية المتوفرة: ${snapshot.hasError ? 'تعذر التحميل' : oldQuantity ?? 'جارٍ التحميل'}',style:TextStyle(color:vibRed)),
+          if(average!=null) Text('متوسط تكلفة مرجعي بعد الشراء: ${average.toStringAsFixed(2)} ج.م (للعرض فقط)',style:const TextStyle(color:gold)),
+        ]);
+      }),
       if(widget.unitCost!=null) ValueListenableBuilder<bool>(valueListenable:saleCostVisible,builder:(context,visible,_)=>!widget.saleScreen || visible ? Text('سعر التكلفة: ${widget.unitCost!.toStringAsFixed(2)} ج.م',style:TextStyle(color:vibNeon)) : const SizedBox.shrink()),
     ]))),
     actions:[
