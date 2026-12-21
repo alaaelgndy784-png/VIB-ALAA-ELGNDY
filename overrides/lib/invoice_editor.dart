@@ -207,7 +207,7 @@ class _InvoiceProductsBarState extends State<InvoiceProductsBar> {
               return InkWell(key:ValueKey('inline-product-${product.id}'),onTap:enabled ? () {
                 FocusScope.of(context).unfocus(); search.clear();setState(() {});onSelect(product.id);
               } : null,child:Padding(padding:const EdgeInsets.symmetric(vertical:8,horizontal:4),
-                child:InvoiceProductOptionRow(saleScreen:widget.saleScreen,name:product.name,unitCost:unitCosts[product.id],quantityStream:stockStreamFor?.call(product.id))));
+                child:InvoiceProductOptionRow(saleScreen:widget.saleScreen,name:product.name,codes:widget.productCodes[product.id] ?? '',unitCost:unitCosts[product.id],quantityStream:stockStreamFor?.call(product.id))));
             })),
       ]);
     }
@@ -221,7 +221,7 @@ class _InvoiceProductsBarState extends State<InvoiceProductsBar> {
       selectedItemBuilder:(context)=>products.map((p)=>Align(alignment:AlignmentDirectional.centerStart,
         child:Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis))).toList(),
       items:products.map((p)=>DropdownMenuItem(value:p.id,child:Padding(padding:const EdgeInsets.symmetric(vertical:8),
-        child:InvoiceProductOptionRow(saleScreen:widget.saleScreen,name:p.name,unitCost:unitCosts[p.id],quantityStream:stockStreamFor?.call(p.id))))).toList(),
+        child:InvoiceProductOptionRow(saleScreen:widget.saleScreen,name:p.name,codes:widget.productCodes[p.id] ?? '',unitCost:unitCosts[p.id],quantityStream:stockStreamFor?.call(p.id))))).toList(),
       onChanged:enabled ? (id) {if(id != null) onSelect(id);} : null,
     ),
   ]);
@@ -234,12 +234,16 @@ Stream<int?> invoiceMainStock(String productId) => db.collection('stock').doc('m
 
 class InvoiceProductOptionRow extends StatelessWidget {
   final String name;
+  final String codes;
   final bool saleScreen;
   final num? unitCost;
   final Stream<int?>? quantityStream;
-  const InvoiceProductOptionRow({super.key,required this.name,this.unitCost,this.quantityStream,this.saleScreen=false});
+  const InvoiceProductOptionRow({super.key,required this.name,this.codes='',this.unitCost,this.quantityStream,this.saleScreen=false});
   @override Widget build(BuildContext context) => Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
-    Expanded(flex:5,child:Text(name,softWrap:true,style:TextStyle(fontSize:14,color:vibBlue))),
+    Expanded(flex:5,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(name,softWrap:true,style:TextStyle(fontSize:14,color:vibBlue)),
+      if(codes.trim().isNotEmpty) Text(codes.trim(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:Colors.white70)),
+    ])),
     const SizedBox(width:8),
     Expanded(flex:4,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       StreamBuilder<int?>(stream:quantityStream,builder:(context,snapshot)=>Text(
@@ -310,7 +314,7 @@ class _InvoiceProductSearchListState extends State<InvoiceProductSearchList> {
                       style:const TextStyle(color:Color(0xFF90CAF9),fontSize:13,fontWeight:FontWeight.bold))),
                   const SizedBox(width:8),
                   Expanded(child:InvoiceProductOptionRow(
-                    saleScreen:widget.saleScreen,name:product.name,unitCost:widget.unitCosts[product.id],quantityStream:widget.stockStreamFor?.call(product.id),
+                    saleScreen:widget.saleScreen,name:product.name,codes:widget.productCodes[product.id] ?? '',unitCost:widget.unitCosts[product.id],quantityStream:widget.stockStreamFor?.call(product.id),
                   )),
                 ])));
           },

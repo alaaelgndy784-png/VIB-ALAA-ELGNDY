@@ -2501,6 +2501,8 @@ Future<void> productDetails(BuildContext context, String productId,{bool employe
           if ('${data['code'] ?? ''}'.isNotEmpty) Text('كود الصنف: ${data['code']}'),
           if ('${data['barcode'] ?? ''}'.isNotEmpty) Text('الباركود: ${data['barcode']}'),
           if ('${data['description'] ?? ''}'.isNotEmpty) Text('الوصف: ${data['description']}'),
+          if (catalogReorderLevel(data['reorderLevel'])!=null) Text('حد إعادة الطلب: ${data['reorderLevel']}'),
+          if (catalogExpiryDay(data['expiryDate'])!=null) Text('تاريخ الصلاحية: ${data['expiryDate']}'),
           const SizedBox(height: 8),
           Text('سعر الشراء: ${price(data['purchasePrice'])}',style:TextStyle(color:employee ? Colors.greenAccent : null)),
           const SizedBox(height: 8),
@@ -2533,12 +2535,24 @@ Future<void> productDialog(BuildContext context, {String? id, Map<String, dynami
   final description = TextEditingController(text: '${data?['description'] ?? ''}');
   final price2 = TextEditingController(text: '${data?['price2'] ?? ''}');
   final price3 = TextEditingController(text: '${data?['price3'] ?? ''}');
+  final reorderLevel = TextEditingController(text: '${data?['reorderLevel'] ?? ''}');
+  final expiry = TextEditingController(text: '${data?['expiryDate'] ?? ''}');
   await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text(id == null ? 'منتج جديد' : 'تعديل المنتج'), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
     TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المنتج')),
     TextField(controller: category, decoration: const InputDecoration(labelText: 'الفئة')),
     TextField(controller: code, decoration: const InputDecoration(labelText: 'كود الصنف')),
     TextField(controller: barcode, decoration: const InputDecoration(labelText: 'الباركود')),
     TextField(controller: description, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف الصنف')),
+    TextField(controller: reorderLevel, keyboardType:TextInputType.number,
+      decoration: const InputDecoration(labelText: 'حد إعادة الطلب (اختياري)')),
+    TextField(controller:expiry, keyboardType:TextInputType.datetime,
+      decoration: InputDecoration(labelText:'تاريخ الصلاحية (اختياري)',hintText:'YYYY-MM-DD',
+        suffixIcon:IconButton(icon:const Icon(Icons.calendar_month),onPressed:() async {
+          final today=DateTime.now();
+          final selected=await showDatePicker(context:dialogContext,initialDate:catalogExpiryDay(expiry.text) ?? today,
+            firstDate:DateTime(2000),lastDate:DateTime(2100,12,31));
+          if(selected!=null && dialogContext.mounted) expiry.text=DateFormat('yyyy-MM-dd').format(selected);
+        }))),
     TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر البيع ١')),
     TextField(controller: price2, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر البيع ٢ (اختياري)')),
     TextField(controller: price3, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'سعر البيع ٣ (اختياري)')),
@@ -2549,6 +2563,12 @@ Future<void> productDialog(BuildContext context, {String? id, Map<String, dynami
       final amount = catalogPriceValue(price.text);
       final unitCost = catalogPriceValue(purchasePrice.text);
       final tier2 = catalogPriceValue(price2.text), tier3 = catalogPriceValue(price3.text);
+      final reorder = catalogReorderLevel(reorderLevel.text), expiryDate = catalogExpiryDay(expiry.text);
+      if ((reorderLevel.text.trim().isNotEmpty && reorder==null) ||
+          (expiry.text.trim().isNotEmpty && expiryDate==null)) {
+        await showInvoiceSaveProblem(dialogContext,'راجع حد إعادة الطلب أو تاريخ الصلاحية (YYYY-MM-DD)',title:'بيانات الصنف');
+        return;
+      }
       if (name.text.trim().isEmpty || amount == null ||
           (purchasePrice.text.trim().isNotEmpty && unitCost == null) ||
           (price2.text.trim().isNotEmpty && tier2 == null) ||
@@ -2562,6 +2582,8 @@ Future<void> productDialog(BuildContext context, {String? id, Map<String, dynami
         'code':code.text.trim(), 'barcode':barcode.text.trim(), 'description':description.text.trim(),
         if(tier2 != null) 'price2':tier2 else if(id != null) 'price2':FieldValue.delete(),
         if(tier3 != null) 'price3':tier3 else if(id != null) 'price3':FieldValue.delete(),
+        if(reorder != null) 'reorderLevel':reorder else if(id != null) 'reorderLevel':FieldValue.delete(),
+        if(expiryDate != null) 'expiryDate':DateFormat('yyyy-MM-dd').format(expiryDate) else if(id != null) 'expiryDate':FieldValue.delete(),
         'active': true, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
         if (dialogContext.mounted) Navigator.pop(dialogContext);
       } catch (_) { if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('فشل حفظ المنتج'))); }
@@ -4099,6 +4121,8 @@ class _InventoryAuditState extends State<InventoryAudit> {
   String category = 'الكل';
   String nameQuery = '';
   String stockScope = 'main';
+  String stockFilter = 'all';
+  static const stockFilters = {'all':'كل الأرصدة','available':'متوفر','empty':'نفد المخزون','low':'تحت حد الطلب','negative':'رصيد سالب','expired':'منتهي الصلاحية','expiring':'ينتهي خلال ٣٠ يوم'};
 
   @override
   Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -4126,9 +4150,11 @@ class _InventoryAuditState extends State<InventoryAudit> {
               stock.data!.metadata.isFromCache ||
               stock.data!.metadata.hasPendingWrites;
 
+          final today = DateTime.now();
           final filtered = rows
               .where((p) => (selected == 'الكل' || '${p.data()['category'] ?? 'غير مصنف'}' == selected) &&
-                '${p.data()['name'] ?? ''}'.toLowerCase().contains(nameQuery.trim().toLowerCase()))
+                catalogProductMatches('${p.data()['name'] ?? ''}',p.id,catalogProductCodes(p.data()),nameQuery) &&
+                catalogMatchesStockFilter(stockFilter,amounts[p.id] ?? 0,p.data(),today))
               .toList()
             ..sort((a, b) => '${a.data()['name']}'.compareTo('${b.data()['name']}'));
 
@@ -4151,7 +4177,7 @@ class _InventoryAuditState extends State<InventoryAudit> {
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 3, 8, 0),
               child: TextField(
-                decoration: const InputDecoration(hintText: 'بحث عن صنف',
+                decoration: const InputDecoration(hintText: 'بحث بالاسم أو الكود أو الباركود',
                   isDense: true, prefixIcon: Icon(Icons.search, size: 20),
                   contentPadding: EdgeInsets.symmetric(vertical: 8)),
                 onChanged: (value) => setState(() => nameQuery = value),
@@ -4181,6 +4207,12 @@ class _InventoryAuditState extends State<InventoryAudit> {
                 onChanged: (value) => setState(() => stockScope = value ?? 'main'),
               ),
             ),
+            Padding(padding:const EdgeInsets.fromLTRB(8,3,8,1),child:DropdownButtonFormField<String>(
+              value:stockFilter,isDense:true,isExpanded:true,
+              decoration:const InputDecoration(labelText:'حالة المخزون',isDense:true,contentPadding:EdgeInsets.symmetric(horizontal:8,vertical:8)),
+              items:stockFilters.entries.map((entry)=>DropdownMenuItem(value:entry.key,child:Text(entry.value,maxLines:1,overflow:TextOverflow.ellipsis))).toList(),
+              onChanged:(value)=>setState(()=>stockFilter=value ?? 'all'),
+            )),
             if (unconfirmed) const Padding(
               padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               child: Text('تنبيه: البيانات محلية أو بها مزامنة معلقة، راجع الاتصال قبل اعتماد الجرد.',
@@ -4219,7 +4251,7 @@ class _InventoryAuditState extends State<InventoryAudit> {
                         minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 3),
                         textStyle: const TextStyle(fontSize: 11)),
                       onPressed: auditRows.isEmpty ? null :
-                        () => printInventoryAudit(context, selected, auditRows, 'a4', stockScope: stockScope, unconfirmed: unconfirmed),
+                        () => printInventoryAudit(context, '$selected — ${stockFilters[stockFilter]}', auditRows, 'a4', stockScope: stockScope, unconfirmed: unconfirmed),
                       icon: const Icon(Icons.picture_as_pdf, size: 15),
                       label: const Text('PDF A4'))),
                     const SizedBox(width: 4),
@@ -4228,7 +4260,7 @@ class _InventoryAuditState extends State<InventoryAudit> {
                         minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 3),
                         textStyle: const TextStyle(fontSize: 11)),
                       onPressed: auditRows.isEmpty ? null :
-                        () => printInventoryAudit(context, selected, auditRows, '80', stockScope: stockScope, unconfirmed: unconfirmed),
+                        () => printInventoryAudit(context, '$selected — ${stockFilters[stockFilter]}', auditRows, '80', stockScope: stockScope, unconfirmed: unconfirmed),
                       icon: const Icon(Icons.print, size: 15),
                       label: const Text('80 مم'))),
                   ]),
@@ -4240,7 +4272,9 @@ class _InventoryAuditState extends State<InventoryAudit> {
                 final data = p.data();
                 final qty = amounts[p.id] ?? 0;
                 return InventoryProductCard(number: index + 1, name: '${data['name']}', quantity: qty, unitPrice: data['price'] as num?, compactPriceBoxes: true,
-                  detail: 'الفئة: ${data['category'] ?? 'غير مصنف'} • سعر الشراء: ${data['purchasePrice'] ?? 'غير مسجل'} ج.م',
+                  detail: ['الفئة: ${data['category'] ?? 'غير مصنف'}','سعر الشراء: ${data['purchasePrice'] ?? 'غير مسجل'} ج.م',
+                    if(catalogReorderLevel(data['reorderLevel'])!=null) 'حد الطلب: ${data['reorderLevel']}',
+                    if(catalogExpiryDay(data['expiryDate'])!=null) 'الصلاحية: ${data['expiryDate']}'].join(' • '),
                   actions: [
                     IconButton(
                       tooltip: 'تعديل اسم الصنف وسعر البيع',

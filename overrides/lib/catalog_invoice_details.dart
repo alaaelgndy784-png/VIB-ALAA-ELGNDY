@@ -41,3 +41,36 @@ double? catalogWeightedCost({required int oldQuantity, required num? oldCost,
       (oldQuantity + newQuantity);
   return average.isFinite ? average : null;
 }
+
+int? catalogReorderLevel(Object? value) {
+  final parsed = int.tryParse(normalizeCatalogSearch(value));
+  return parsed != null && parsed >= 0 ? parsed : null;
+}
+
+// Product-level expiry, not batch/lot expiry. Blank means unknown.
+DateTime? catalogExpiryDay(Object? value) {
+  final text = normalizeCatalogSearch(value);
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text)) return null;
+  final parts = text.split('-').map(int.parse).toList();
+  if (parts[0] < 2000 || parts[0] > 2100) return null;
+  final date = DateTime(parts[0], parts[1], parts[2]);
+  return date.year == parts[0] && date.month == parts[1] && date.day == parts[2]
+      ? date : null;
+}
+
+bool catalogMatchesStockFilter(String filter, num quantity,
+    Map<String, dynamic> product, DateTime now) {
+  final reorder = catalogReorderLevel(product['reorderLevel']);
+  final expiry = catalogExpiryDay(product['expiryDate']);
+  final today = DateTime(now.year, now.month, now.day);
+  switch (filter) {
+    case 'available': return quantity > 0;
+    case 'empty': return quantity == 0;
+    case 'low': return quantity > 0 && reorder != null && quantity <= reorder;
+    case 'negative': return quantity < 0;
+    case 'expired': return quantity > 0 && expiry != null && expiry.isBefore(today);
+    case 'expiring': return quantity > 0 && expiry != null &&
+        !expiry.isBefore(today) && !expiry.isAfter(DateTime(today.year,today.month,today.day+30));
+    default: return true;
+  }
+}

@@ -177,10 +177,10 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          sed -i -E 's/versionCode = .*/versionCode = 24108/; s/versionName = .*/versionName = "0.2.108"/' android/app/build.gradle.kts
-          grep -q 'versionCode = 24108' android/app/build.gradle.kts
-          grep -q 'versionName = "0.2.108"' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=24108 --build-name=0.2.108
+          sed -i -E 's/versionCode = .*/versionCode = 24109/; s/versionName = .*/versionName = "0.2.109"/' android/app/build.gradle.kts
+          grep -q 'versionCode = 24109' android/app/build.gradle.kts
+          grep -q 'versionName = "0.2.109"' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=24109 --build-name=0.2.109
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -189,8 +189,8 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            grep -F "versionCode='26108'" <<< "$BADGING"
-            grep -F "versionName='0.2.108'" <<< "$BADGING"
+            grep -F "versionCode='26109'" <<< "$BADGING"
+            grep -F "versionName='0.2.109'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -1581,7 +1581,7 @@ jobs:
 
   publish-manager-reference-workflow-verified:
     needs: build
-    if: github.ref == 'refs/heads/feature/vib-reference-workflow-0-2-108-20261221'
+    if: github.ref == 'refs/heads/feature/vib-reference-inventory-0-2-109-20261221'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -1604,7 +1604,7 @@ jobs:
           echo "$OLD_INFO"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$NEW_INFO"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$OLD_INFO"
-          grep -F "versionName='0.2.108'" <<< "$NEW_INFO"
+          grep -F "versionName='0.2.109'" <<< "$NEW_INFO"
           NEW_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$NEW_INFO")"
           OLD_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$OLD_INFO")"
           test "$NEW_CODE" -gt "$OLD_CODE"
@@ -1617,12 +1617,12 @@ jobs:
       - name: Publish verified test update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.108-reference-workflow-20261221
-          name: VIB manager 0.2.108 - Catalog and invoice workflow
+          tag_name: vib-manager-0.2.109-reference-inventory-20261221
+          name: VIB manager 0.2.109 - Catalog and invoice workflow
           target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
-          body: "Test update: catalog code/barcode search, manager-only sale price tiers, product details, and read-only weighted cost preview. Existing accounting and employee permissions retained. Not tested on actual device or production customer data."
+          body: "Test update: catalog code/barcode search, manager-only sale price tiers, product details, and read-only weighted cost preview, reorder limits, optional product expiry and inventory status filters. Existing accounting and employee permissions retained. Not tested on actual device or production customer data."
           files: |
             verified/VIB-SALES-MANAGER.apk
             verified/SHA256SUMS.txt

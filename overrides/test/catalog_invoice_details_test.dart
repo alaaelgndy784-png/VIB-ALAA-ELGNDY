@@ -17,6 +17,20 @@ void main() {
     expect(catalogTierIsUsable(120, null), isFalse);
     expect(catalogTierIsUsable(120, 110), isTrue);
   });
+  test('inventory filters distinguish sold out, negative, low and expiry', () {
+    final now=DateTime(2026,12,21,15);
+    final product={'reorderLevel':5,'expiryDate':'2026-12-20'};
+    expect(catalogMatchesStockFilter('empty',0,product,now),isTrue);
+    expect(catalogMatchesStockFilter('empty',-1,product,now),isFalse);
+    expect(catalogMatchesStockFilter('negative',-1,product,now),isTrue);
+    expect(catalogMatchesStockFilter('low',5,product,now),isTrue);
+    expect(catalogMatchesStockFilter('low',0,product,now),isFalse);
+    expect(catalogMatchesStockFilter('expired',4,product,now),isTrue);
+    expect(catalogMatchesStockFilter('expiring',4,{'expiryDate':'2027-01-20'},now),isTrue);
+    expect(catalogMatchesStockFilter('expired',4,{},now),isFalse);
+    expect(catalogExpiryDay('2026-02-30'),isNull);
+    expect(catalogReorderLevel('-2'),isNull);
+  });
   test('weighted cost is only available with valid inventory and prices', () {
     expect(catalogWeightedCost(oldQuantity:100,oldCost:135,newQuantity:20,newCost:120), 132.5);
     expect(catalogWeightedCost(oldQuantity:0,oldCost:null,newQuantity:20,newCost:120), 120);
