@@ -536,12 +536,12 @@ class _InvoiceLineEditorDialogState extends State<_InvoiceLineEditorDialog> {
       if(widget.stockStream!=null) StreamBuilder<int?>(stream:widget.stockStream,builder:(context,snapshot){
         final oldQuantity=snapshot.data;
         final average = !widget.saleScreen && !staffApp && oldQuantity!=null && !snapshot.hasError
-          ? catalogWeightedCost(oldQuantity:oldQuantity,oldCost:widget.unitCost,
+          ? movingWeightedAverage(oldQuantity:oldQuantity,oldCost:widget.unitCost,
               newQuantity:int.tryParse(draftQuantity.text.trim()) ?? 0,
               newCost:catalogPriceValue(draftPrice.text)) : null;
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text('الكمية المتوفرة: ${snapshot.hasError ? 'تعذر التحميل' : oldQuantity ?? 'جارٍ التحميل'}',style:TextStyle(color:vibRed)),
-          if(average!=null) Text('متوسط تكلفة مرجعي بعد الشراء: ${average.toStringAsFixed(2)} ج.م (للعرض فقط)',style:const TextStyle(color:gold)),
+          if(average!=null) Text('متوسط التكلفة بعد الشراء: ${average.toStringAsFixed(2)} ج.م (تقديري قبل الحفظ)',style:const TextStyle(color:gold)),
         ]);
       }),
       if(widget.unitCost!=null) ValueListenableBuilder<bool>(valueListenable:saleCostVisible,builder:(context,visible,_)=>!widget.saleScreen || visible ? Text('سعر التكلفة: ${widget.unitCost!.toStringAsFixed(2)} ج.م',style:TextStyle(color:vibNeon)) : const SizedBox.shrink()),

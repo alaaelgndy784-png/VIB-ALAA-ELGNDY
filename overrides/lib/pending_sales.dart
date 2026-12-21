@@ -361,6 +361,7 @@ Future<Map<String,dynamic>> commitGroupedSale({required bool owner, required Str
                   if ((!owner || (pending != null && pending['managerOffline']!=true)) && !managerReviewedPrice && sellerProfile?['canEditSalePrice']!=true && ((product['price'] as num?)?.toDouble() != e.basePrice || (e.price-e.basePrice*(1-e.discount/100)).abs()>0.000001)) {
                     throw Exception('سعر الصنف اتغير؛ افتح الفاتورة من جديد');
                   }
+                  requireReviewedWeightedCost(product);
                   final cost = (product['purchasePrice'] as num?)?.toDouble();
                   // Check the live cost inside the Firestore transaction.
                   // Never honor legacy allowBelowCost overrides, even on offline drafts.

@@ -411,11 +411,22 @@ Future<void> replacePurchaseLocally(String id, int revision, String requestId,
       }
     }
     final refreshedCosts = <String, double>{};
+    final weightedReview = <String>{};
+    for(final productId in ids) {
+      final product=products[productId]!.data();
+      if(product==null || !usesMovingAverage(product)) continue;
+      final newLine=items.where((r)=>r['productId']==productId);
+      final newCost=newLine.isEmpty ? null : newLine.first['unitCost'];
+      if ((oldQuantities[productId]??0)!=(newQuantities[productId]??0) || originalCosts[productId]!=newCost) {
+        weightedReview.add(productId);
+      }
+    }
     for (final row in items) {
       final productId = row['productId'] as String;
       final cost = (row['unitCost'] as num).toDouble();
       final oldCost = originalCosts[productId];
       final product = products[productId]!.data()!;
+      if (usesMovingAverage(product)) continue;
       final explicitCorrection = product['purchasePriceCorrectedAt'];
       final lastPurchaseAt = product['lastPurchaseAt'];
       if (shouldSyncEditedPurchaseCost(
@@ -461,9 +472,10 @@ Future<void> replacePurchaseLocally(String id, int revision, String requestId,
         'balanceBefore': cashBefore / 100, 'balanceAfter': (cashBefore + cashDelta) / 100,
         'referenceId': id, 'editId': requestId, 'actorId': actor, 'createdAt': FieldValue.serverTimestamp()});
     }
-    for (final productId in {...refreshedCosts.keys, ...editedSellingPrices.keys}) {
+    for (final productId in {...refreshedCosts.keys, ...editedSellingPrices.keys, ...weightedReview}) {
       tx.update(products[productId]!.reference, {
         if(refreshedCosts.containsKey(productId)) 'purchasePrice':refreshedCosts[productId],
+        if(weightedReview.contains(productId)) 'averageCostNeedsReview':true,
         if(refreshedCosts.containsKey(productId)) 'lastPurchaseId':id,
         if(refreshedCosts.containsKey(productId) && lastSourceDate is Timestamp) 'lastPurchaseAt':lastSourceDate,
         if(editedSellingPrices.containsKey(productId)) 'price':editedSellingPrices[productId],
