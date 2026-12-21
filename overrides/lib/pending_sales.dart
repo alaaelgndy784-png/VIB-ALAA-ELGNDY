@@ -303,7 +303,10 @@ Future<Map<String,dynamic>> commitGroupedSale({required bool owner, required Str
   required bool credit, required String customerId,
   required DocumentReference<Map<String,dynamic>> saleRef,
   String invoiceNote='', bool allowShortage=false, bool allowBelowCost=false, String overrideReason='',
-  DocumentReference<Map<String,dynamic>>? pendingRef}) async {
+  DocumentReference<Map<String,dynamic>>? pendingRef,
+  Map<String,CostLotChoice> costLots=const {}}) async {
+  if(costLots.isNotEmpty && (!owner || pendingRef!=null || costLots.keys.any((id)=>!entries.any((e)=>e.id==id))))
+    throw StateError('اختيار الدفعات متاح لفاتورة المدير المباشرة فقط');
   final tender=normalizeSalePaymentBreakdown(paymentBreakdown,payment);
   final due=total-payment;
   return db.runTransaction<Map<String,dynamic>>((tx) async {
@@ -322,6 +325,8 @@ Future<Map<String,dynamic>> commitGroupedSale({required bool owner, required Str
                 }
                 final requestKey = jsonEncode({'customerId': customerId, 'credit': credit, 'paid': payment,'paymentBreakdown':tender,
                   if(owner) 'note':invoiceNote,
+                  if(costLots.isNotEmpty) 'costLots': [for(final e in entries) if(costLots.containsKey(e.id))
+                    {'id':e.id,'purchaseId':costLots[e.id]!.lot.purchaseId,'revision':costLots[e.id]!.revision}],
                   'items': entries.map((e) => {'id': e.id, 'qty': e.qty, 'price': e.price}).toList()});
                 final managerOffline=pending?['managerOffline']==true && owner && pending?['employeeId']==actor;
                 final priorSale = (await tx.get(saleRef)).data();
@@ -361,7 +366,10 @@ Future<Map<String,dynamic>> commitGroupedSale({required bool owner, required Str
                   if ((!owner || (pending != null && pending['managerOffline']!=true)) && !managerReviewedPrice && sellerProfile?['canEditSalePrice']!=true && ((product['price'] as num?)?.toDouble() != e.basePrice || (e.price-e.basePrice*(1-e.discount/100)).abs()>0.000001)) {
                     throw Exception('سعر الصنف اتغير؛ افتح الفاتورة من جديد');
                   }
-                  final cost = (product['purchasePrice'] as num?)?.toDouble();
+                  final lotChoice=costLots[e.id];
+                  if(owner && pendingRef==null && hasCostLotState(product) && lotChoice==null)
+                    throw StateError('حدد دفعة الشراء للصنف ${product['name']}؛ المخزون مُتتبع بالدفعات');
+                  final cost = lotChoice?.lot.unitCost ?? (product['purchasePrice'] as num?)?.toDouble();
                   // Check the live cost inside the Firestore transaction.
                   // Never honor legacy allowBelowCost overrides, even on offline drafts.
                   final costError=belowCostSaleMessage(
@@ -374,6 +382,21 @@ Future<Map<String,dynamic>> commitGroupedSale({required bool owner, required Str
                   stockSnaps[e.id] = await tx.get(db.collection('stock').doc('main_${e.id}'));
                 }
 
+                final updatedLots=<String,CostLotState>{};
+                for(final e in entries) {
+                  final choice=costLots[e.id];if(choice==null)continue;
+                  final product=liveProducts[e.id]!, stock=stockSnaps[e.id]?.data();
+                  final state=CostLotState.parse(product['costLotState']);
+                  if(state==null||!state.matches(stock,product))throw StateError('تغير مخزون ${product['name']}؛ أعد تأكيد الدفعات');
+                  final next=state.sold(choice,e.qty,saleRef.id);
+                  if(next==null)throw StateError('تغيرت الدفعة أو الكمية؛ اخترها من جديد');
+                  final invoice=(await tx.get(db.collection('purchases').doc(choice.lot.purchaseId))).data();
+                  final source=invoice==null?null:_recordedCostLot(choice.lot.purchaseId,invoice,e.id,'${product['name']}');
+                  final liveLot=state.byId(choice.lot.purchaseId)!;
+                  if(source==null||source.unitCost!=liveLot.unitCost||source.originalQuantity!=liveLot.originalQuantity)
+                    throw StateError('تغيرت فاتورة شراء الدفعة؛ أعد تأكيد الجرد');
+                  updatedLots[e.id]=next;
+                }
                 DocumentSnapshot<Map<String, dynamic>>? customerSnap;
                 if (customerId.isNotEmpty) customerSnap = await tx.get(db.collection('customers').doc(customerId));
 
@@ -399,9 +422,12 @@ Future<Map<String,dynamic>> commitGroupedSale({required bool owner, required Str
                     'basePrice':e.basePrice,'discountPercent':e.discount,
                     if (owner) 'catalogPriceAtSale': (liveProducts[e.id]!['price'] as num?)?.toDouble() ?? e.basePrice,
                     'lineTotal': lineTotal,
-                    'purchasePriceAtSale': (liveProducts[e.id]!['purchasePrice'] as num?)?.toDouble() ?? 0,
+                    'purchasePriceAtSale': costLots[e.id]?.lot.unitCost ?? (liveProducts[e.id]!['purchasePrice'] as num?)?.toDouble() ?? 0,
+                    if(costLots.containsKey(e.id)) 'costLotPurchaseId':costLots[e.id]!.lot.purchaseId,
                   });
 
+                  if(updatedLots.containsKey(e.id)) tx.update(db.collection('products').doc(e.id),{'costLotState':updatedLots[e.id]!.toMap()});
+                  else if(owner && hasCostLotState(liveProducts[e.id])) tx.update(db.collection('products').doc(e.id),{'costLotState.invalidated':true});
                   tx.set(db.collection('stock').doc('main_${e.id}'), {
                     'branchId': 'main',
                     'productId': e.id,

@@ -47,6 +47,7 @@ import 'manager_invoice_discount.dart';
 import 'stock_reorder_data.dart';
 import 'catalog_invoice_details.dart';
 import 'recorded_profit_cost.dart';
+import 'cost_lot_data.dart';
 
 part 'cheques.dart';
 part 'chat_alerts.dart';
@@ -56,6 +57,7 @@ part 'manager_visit_push.dart';
 part 'invoice_editor.dart';
 part 'sale_cost_reconciliation.dart';
 part 'sale_fifo_costs.dart';
+part 'cost_lot_ui.dart';
 part 'customer_payment_sources.dart';
 part 'pending_sales.dart';
 part 'pending_receipts.dart';
@@ -2967,6 +2969,7 @@ class PurchaseDiscountDraft {
 
 class SaleLine {
   String? productId;
+  CostLotChoice? costLot;
   final quantity = TextEditingController(text: '1');
   final price = TextEditingController();
   // Purchase editing carries its own sale price; leave sale invoices unaffected.
@@ -3189,10 +3192,13 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
         final product=productDoc(row.productId!).data();
         final result=await showInvoiceLineEditor(c,name:'${product['name'] ?? ''}',price:row.price,quantity:row.quantity,
           discount:row.discount,priceEditable:owner || salePriceEditable.value,allowDelete:!adding,saleScreen:true,
-          unitCost:product['purchasePrice'] as num?,stockStream:invoiceMainStock(row.productId!),
+          unitCost:row.costLot?.lot.unitCost ?? product['purchasePrice'] as num?,stockStream:invoiceMainStock(row.productId!),
           salePriceLevels:owner ? catalogPriceLevels(product) : const []);
         if(!c.mounted) {if(adding) row.dispose();return;}
-        if(result==InvoiceLineEditAction.apply) update(() {if(adding) lines.add(row);});
+        if(result==InvoiceLineEditAction.apply) update(() {
+          if(row.costLot!=null && (int.tryParse(row.quantity.text.trim())??0)>row.costLot!.lot.remaining) row.costLot=null;
+          if(adding) lines.add(row);
+        });
         else if(result==InvoiceLineEditAction.delete) {update(()=>lines.remove(row));row.dispose();}
         else if(adding) row.dispose();
       }
@@ -3302,6 +3308,15 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
                 onEdit:saving || historyLoading ? null : ()=>editSelected(lines[i]),
                 onDelete:saving ? null : () => update(() { final removed=lines.removeAt(i); removed.dispose(); }),
               ),
+              if(owner) Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:2),child:OutlinedButton.icon(
+                key:ValueKey('choose-cost-lot-${lines[i].productId}'),icon:const Icon(Icons.inventory_2_outlined,size:16),
+                label:Text(lines[i].costLot==null?'اختيار دفعة الشراء':
+                  'دفعة ${lines[i].costLot!.lot.label} • تكلفة ${vibVoucherMoney(lines[i].costLot!.lot.unitCost)} ج'),
+                onPressed:saving||historyLoading?null:()async{
+                  final row=lines[i];
+                  final picked=await chooseSaleCostLot(c,row.productId!,int.tryParse(row.quantity.text.trim())??0);
+                  if(picked!=null && c.mounted && lines.contains(row))update(()=>row.costLot=picked);
+                })),
               if(customerPrices[lines[i].productId] != null) Padding(
                 padding:const EdgeInsets.symmetric(horizontal:12,vertical:3),
                 child:Text('آخر سعر للعميل: ${customerPrices[lines[i].productId]!.price.toStringAsFixed(2)} ج.م • ${DateFormat('dd/MM/yyyy').format(customerPrices[lines[i].productId]!.date)}',
@@ -3331,6 +3346,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
             }
             if (!checkout) {update(() => checkout=true);return;}
             final entries = <SaleEntry>[];
+            final lotSelections=<String,CostLotChoice>{};
             double total = 0;
 
             for (final row in lines) {
@@ -3342,7 +3358,17 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
                 return;
               }
               final p = productDoc(id).data();
-              final cost = (p['purchasePrice'] as num?)?.toDouble();
+              final choice=owner?row.costLot:null;
+              if(owner && hasCostLotState(p) && choice==null) {
+                await showInvoiceSaveProblem(c,'اختر دفعة الشراء للصنف ${p['name'] ?? id} من بنود الفاتورة');return;
+              }
+              if(choice!=null) {
+                if(qty>choice.lot.remaining) {
+                  await showInvoiceSaveProblem(c,'الكمية أكبر من المتبقي في دفعة ${choice.lot.label}');return;
+                }
+                lotSelections[id]=choice;
+              }
+              final cost = choice?.lot.unitCost ?? (p['purchasePrice'] as num?)?.toDouble();
               final costError = belowCostSaleMessage(
                 productName:'${p['name'] ?? id}',unitPrice:price,unitCost:cost);
               if (costError != null) {
@@ -3436,10 +3462,10 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
                 }
                 final commit=commitGroupedSale(owner:owner,branchId:branchId,entries:entries,
                   total:total,payment:payment,paymentBreakdown:paymentBreakdown,credit:credit,customerId:customerId,saleRef:saleRef,
-                  invoiceNote:savedNote,allowShortage:allowShortage,allowBelowCost:allowBelowCost,overrideReason:reason.text.trim());
+                  invoiceNote:savedNote,allowShortage:allowShortage,allowBelowCost:allowBelowCost,overrideReason:reason.text.trim(),costLots:lotSelections);
                 savedInvoice=await commit.timeout(Duration(seconds: owner ? 12 : 8));
               } catch(e) {
-                if(!owner||(!isTemporaryFirestoreOffline(e) && !isFirestoreQuotaExhausted(e))) rethrow;
+                if(lotSelections.isNotEmpty || !owner||(!isTemporaryFirestoreOffline(e) && !isFirestoreQuotaExhausted(e))) rethrow;
                 final localInvoice=await submitManagerOfflineSale(id:saleRef.id,branchId:branchId,entries:entries,customerId:customerId,
                   credit:credit,paid:payment,total:total,note:savedNote,allowShortage:allowShortage,
                   allowBelowCost:allowBelowCost,overrideReason:reason.text.trim());
@@ -3670,6 +3696,7 @@ Future<void> stockDialog(BuildContext context, String branchId) async {
       if (!product.exists || product.data()?['active'] != true) throw Exception('الصنف غير موجود أو غير نشط');
       final available = (main.data()?['quantity'] as num?)?.toInt() ?? 0;
       if (available < q) throw Exception('المخزون الرئيسي غير كافٍ');
+      if(hasCostLotState(product.data()))tx.update(product.reference,{'costLotState.invalidated':true});
       tx.set(mainRef, {'branchId': 'main', 'productId': p, 'quantity': available - q});
       tx.set(branchRef, {'branchId': branchId, 'productId': p, 'quantity': ((branch.data()?['quantity'] as num?)?.toInt() ?? 0) + q});
       final transferId = db.collection('stockMovements').doc().id;
@@ -4843,8 +4870,12 @@ Future<void> scannedPurchaseDialog(BuildContext context) async {
           if (!supplierSnap.exists) throw StateError('المورد غير موجود');
 
           final stocks = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+          final livePurchaseProducts=<String,Map<String,dynamic>>{};
           for (final e in entries) {
             stocks[e.id] = await tx.get(db.collection('stock').doc('main_${e.id}'));
+            final live=(await tx.get(db.collection('products').doc(e.id))).data();
+            if(live==null||live['active']!=true)throw StateError('الصنف غير متاح');
+            livePurchaseProducts[e.id]=live;
           }
 
           final before = (supplierSnap.data()?['balance'] as num?)?.toDouble() ?? 0;
@@ -4865,7 +4896,7 @@ Future<void> scannedPurchaseDialog(BuildContext context) async {
           tx.update(supplierRef, {'balance': before + due, 'updatedAt': FieldValue.serverTimestamp()});
 
           for (final e in entries) {
-            final p = products.docs.firstWhere((d) => d.id == e.id).data();
+            final p = livePurchaseProducts[e.id]!;
             final old = (stocks[e.id]?.data()?['quantity'] as num?)?.toInt() ?? 0;
             final lineTotal = e.qty * e.cost;
 
@@ -4880,11 +4911,12 @@ Future<void> scannedPurchaseDialog(BuildContext context) async {
             tx.set(db.collection('stock').doc('main_${e.id}'), {
               'branchId': 'main',
               'productId': e.id,
-              'quantity': old + e.qty,
+              'quantity': old + e.qty,'lastPurchaseId':purchaseRef.id,
             }, SetOptions(merge: true));
 
             tx.update(db.collection('products').doc(e.id), {
               'purchasePrice': e.cost,
+              ..._costLotAfterPurchase(p,stocks[e.id]?.data(),purchaseRef.id,'${invoiceSerial.data['internalNumber']}',e.qty,e.cost),
               'lastPurchaseId': purchaseRef.id,
               'lastPurchaseAt': FieldValue.serverTimestamp(),
               if (increase != null) 'price': double.parse((e.cost * (1 + increase / 100)).toStringAsFixed(2)),
@@ -5604,8 +5636,12 @@ Future<void> purchaseDialog(BuildContext context,{bool owner=true}) async {
                 if (!supplierSnap.exists) throw Exception('المورد غير موجود');
 
                 final stockSnaps = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+                final livePurchaseProducts=<String,Map<String,dynamic>>{};
                 for (final e in entries) {
                   stockSnaps[e.id] = await tx.get(db.collection('stock').doc('main_${e.id}'));
+                  final live=(await tx.get(db.collection('products').doc(e.id))).data();
+                  if(live==null||live['active']!=true)throw StateError('الصنف غير متاح');
+                  livePurchaseProducts[e.id]=live;
                 }
 
                 final beforeBalance = (supplierSnap.data()?['balance'] as num?)?.toDouble() ?? 0;
@@ -5626,8 +5662,7 @@ Future<void> purchaseDialog(BuildContext context,{bool owner=true}) async {
                 tx.update(supplierRef, {'balance': beforeBalance + due, 'updatedAt': FieldValue.serverTimestamp()});
 
                 for (final e in entries) {
-                  final productDoc = productDocs.firstWhere((d) => d.id == e.id);
-                  final product = productDoc.data()!;
+                  final product = livePurchaseProducts[e.id]!;
                   final oldQty = (stockSnaps[e.id]?.data()?['quantity'] as num?)?.toInt() ?? 0;
                   final lineTotal = e.qty * e.cost;
                   items.add({
@@ -5644,11 +5679,12 @@ Future<void> purchaseDialog(BuildContext context,{bool owner=true}) async {
                   tx.set(db.collection('stock').doc('main_${e.id}'), {
                     'branchId': 'main',
                     'productId': e.id,
-                    'quantity': oldQty + e.qty,
+                    'quantity': oldQty + e.qty,'lastPurchaseId':purchaseRef.id,
                   }, SetOptions(merge: true));
 
                   tx.update(db.collection('products').doc(e.id), {
                     'purchasePrice': e.cost,
+                    ..._costLotAfterPurchase(product,stockSnaps[e.id]?.data(),purchaseRef.id,'${invoiceSerial.data['internalNumber']}',e.qty,e.cost),
                     'lastPurchaseId': purchaseRef.id,
                     'lastPurchaseAt': FieldValue.serverTimestamp(),
                     if (e.changeSellingPrice) 'price': e.sellingPrice
@@ -5878,9 +5914,11 @@ Future<void> mainStockDialog(BuildContext context, String productId, String name
       try {
         await db.runTransaction((tx) async {
           final snapshot = await tx.get(stockRef);
+          final lotProduct=await tx.get(db.collection('products').doc(productId));
           final before = (snapshot.data()?['quantity'] as num?)?.toInt() ?? 0;
           if (before != original) throw Exception('الرصيد اتغير؛ افتح التسوية مرة تانية');
           if (before == target) throw Exception('الرصيد الجديد مطابق للحالي');
+          if(hasCostLotState(lotProduct.data()))tx.update(lotProduct.reference,{'costLotState.invalidated':true});
           tx.set(stockRef, {'branchId': 'main', 'productId': productId, 'quantity': target});
           tx.set(db.collection('stockAdjustments').doc(), {
             'productId': productId, 'productName': name, 'branchId': 'main',
@@ -7949,6 +7987,7 @@ Future<void> appendInvoiceLocally(String type, String id, int revision,
       throw Exception('هذه فاتورة قديمة تحتاج مراجعة أرصدتها قبل إضافة بنود');
     }
     final purchase = type == 'purchases';
+    if(!purchase && saleItems(old).any((item)=>item['costLotPurchaseId'] is String))throw StateError('لا تضف بنودًا لفاتورة مرتبطة بدفعة شراء؛ استخدم فاتورة جديدة');
     final stockBranch = purchase ? 'main' : '${old['stockBranchId'] ?? old['branchId'] ?? ''}';
     if (stockBranch.isEmpty) throw Exception('مخزون الفاتورة غير صحيح');
     final productSnaps = <DocumentSnapshot<Map<String, dynamic>>>[];
@@ -8022,6 +8061,7 @@ Future<void> appendInvoiceLocally(String type, String id, int revision,
       final row = added[i];
       final after = ((stockSnaps[i].data()?['quantity'] as num?)?.toInt() ?? 0) +
         (purchase ? row['quantity'] as int : -(row['quantity'] as int));
+      if(hasCostLotState(productSnaps[i].data()))tx.update(productSnaps[i].reference,{'costLotState.invalidated':true});
       tx.set(stockSnaps[i].reference, {'branchId': stockBranch, 'productId': row['productId'],
         'quantity': after, if (!purchase) 'lastSaleId': id}, SetOptions(merge: true));
       tx.set(db.collection('stockMovements').doc('${requestId}_item_$i'), {
@@ -8720,6 +8760,8 @@ Future<void> returnSalesInvoiceItem(String id, int sourceItemIndex, int quantity
     if (branchId.isEmpty || branchId == 'null') throw StateError('مخزون الفاتورة غير مسجل');
     final stockRef = db.collection('stock').doc('${branchId}_$productId');
     final stockSnap = await tx.get(stockRef);
+    final lotProductRef=db.collection('products').doc(productId);
+    final lotProduct=(await tx.get(lotProductRef)).data();
     final customerId = '${d['customerId'] ?? ''}';
     final customerRef = customerId.isEmpty ? null : db.collection('customers').doc(customerId);
     final customerSnap = customerRef == null ? null : await tx.get(customerRef);
@@ -8748,7 +8790,10 @@ Future<void> returnSalesInvoiceItem(String id, int sourceItemIndex, int quantity
     final stockBefore = (stockSnap.data()?['quantity'] as num?)?.toInt() ?? 0;
     final now = FieldValue.serverTimestamp();
     final returnRef = db.collection('salesReturns').doc();
-
+    if(branchId=='main') {
+      final lotUpdate=_costLotAfterSaleReturn(lotProduct,stockSnap.data(),item,quantity,returnRef.id);
+      if(lotUpdate.isNotEmpty)tx.update(lotProductRef,lotUpdate);
+    }
     tx.set(stockRef, {'branchId': branchId, 'productId': productId, 'quantity': stockBefore + quantity}, SetOptions(merge: true));
     tx.set(db.collection('stockMovements').doc(), {
       'productId': productId, 'productName': item['productName'], 'branchId': branchId,
@@ -8784,6 +8829,7 @@ Future<void> returnSalesInvoiceItem(String id, int sourceItemIndex, int quantity
         'unitPrice': item['unitPrice'] ?? 0,
         if (item['purchasePriceAtSale'] is num)
           'purchasePriceAtSale': item['purchasePriceAtSale'],
+        if(item['costLotPurchaseId'] is String) 'costLotPurchaseId':item['costLotPurchaseId'],
         'lineTotal': amountCents / 100}],
       'total': amountCents / 100, 'cashRefund': cashRefundCents / 100,
       'debtReduction': debtReductionCents / 100, 'branchId': branchId,
@@ -8866,6 +8912,7 @@ Future<void> returnPurchaseInvoiceItem(String id,int sourceItemIndex,int quantit
     final already=returnedByLine[sourceItemIndex]??0;if(qty<=0||quantity>qty-already)throw StateError('الكمية المطلوبة أكبر من المتبقي في الفاتورة');
     final productId='${item['productId']??''}';if(productId.isEmpty||productId=='null')throw StateError('الصنف لا يحتوي على رمز مخزون');
     final stockRef=db.collection('stock').doc('main_$productId'),stockSnap=await tx.get(stockRef),before=(stockSnap.data()?['quantity'] as num?)?.toInt()??0;
+    final lotProduct=await tx.get(db.collection('products').doc(productId));
     if(before<quantity)throw StateError('المخزون الرئيسي لا يكفي لإرجاع الصنف: ${item['productName']??''}');
     final supplierId='${d['supplierId']??''}';if(supplierId.isEmpty)throw StateError('الفاتورة لا تحتوي على حساب مورد');
     final supplierRef=db.collection('suppliers').doc(supplierId),supplierSnap=await tx.get(supplierRef);if(!supplierSnap.exists)throw StateError('حساب المورد غير موجود');
@@ -8880,6 +8927,7 @@ Future<void> returnPurchaseInvoiceItem(String id,int sourceItemIndex,int quantit
     final cashRefund=partialReturnCashCents(valueCents:amount,cashAvailableCents:cashAvailable,debtAvailableCents:debtAvailable),debtReduction=amount-cashRefund;
     if(amount<=0 || amount>cashAvailable+debtAvailable)throw StateError('قيمة المرتجع أكبر من المتبقي في تسوية الفاتورة');
     final returnRef=db.collection('purchaseReturns').doc(),now=FieldValue.serverTimestamp();
+    if(hasCostLotState(lotProduct.data()))tx.update(lotProduct.reference,{'costLotState.invalidated':true});
     tx.set(stockRef,{'branchId':'main','productId':productId,'quantity':before-quantity},SetOptions(merge:true));
     tx.set(db.collection('stockMovements').doc(),{'productId':productId,'productName':item['productName'],'branchId':'main','kind':'purchase_return','quantity':-quantity,'balanceAfter':before-quantity,'referenceId':returnRef.id,'actorId':actor,'createdAt':now});
     final supplierBefore=(supplierSnap.data()?['balance'] as num?)?.toDouble()??0,supplierAfter=((supplierBefore*100).round()-debtReduction)/100;
@@ -9067,9 +9115,11 @@ Future<void> returnInvoice(String type, String id,
       final branchId = '${d['stockBranchId'] ?? d['branchId']}';
       if (branchId.isEmpty || branchId == 'null') throw StateError('مخزون الفاتورة غير مسجل');
       final stockSnaps = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+      final lotProducts=<String,DocumentSnapshot<Map<String,dynamic>>>{};
       for (final item in items) {
         final productId = '${item['productId']}';
         stockSnaps[productId] = await tx.get(db.collection('stock').doc('${branchId}_$productId'));
+        if(branchId=='main')lotProducts[productId]=await tx.get(db.collection('products').doc(productId));
       }
 
       DocumentSnapshot<Map<String, dynamic>>? customerSnap;
@@ -9097,6 +9147,13 @@ Future<void> returnInvoice(String type, String id,
         final qty = (item['quantity'] as num?)?.toInt() ?? 0;
         final stockRef = db.collection('stock').doc('${branchId}_$productId');
         final before = (stockSnaps[productId]?.data()?['quantity'] as num?)?.toInt() ?? 0;
+        final lotProduct=lotProducts[productId];
+        if(lotProduct!=null) {
+          final sources=saleItems(d).where((row)=>row['productId']==productId).toList();
+          final lotUpdate=_costLotAfterSaleReturn(lotProduct.data(),stockSnaps[productId]?.data(),
+            sources.length==1?sources.first:<String,dynamic>{},qty,ret.id);
+          if(lotUpdate.isNotEmpty)tx.update(lotProduct.reference,lotUpdate);
+        }
         tx.set(stockRef, {'branchId': branchId, 'productId': productId, 'quantity': before + qty}, SetOptions(merge: true));
         tx.set(db.collection('stockMovements').doc(), {
           'productId': productId,
@@ -9177,9 +9234,11 @@ Future<void> returnInvoice(String type, String id,
       final cashAfter = ((cashBefore * 100).round() + (refund * 100).round()) / 100;
 
       final stockSnaps = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+      final lotProducts=<String,DocumentSnapshot<Map<String,dynamic>>>{};
       for (final item in items) {
         final productId = '${item['productId']}';
         stockSnaps[productId] = await tx.get(db.collection('stock').doc('main_$productId'));
+        lotProducts[productId]=await tx.get(db.collection('products').doc(productId));
       }
       for (final item in items) {
         final productId = '${item['productId']}';
@@ -9194,6 +9253,8 @@ Future<void> returnInvoice(String type, String id,
         final qty = (item['quantity'] as num?)?.toInt() ?? 0;
         final stockRef = db.collection('stock').doc('main_$productId');
         final before = (stockSnaps[productId]?.data()?['quantity'] as num?)?.toInt() ?? 0;
+        final lotProduct=lotProducts[productId]!;
+        if(hasCostLotState(lotProduct.data()))tx.update(lotProduct.reference,{'costLotState.invalidated':true});
         tx.set(stockRef, {'branchId': 'main', 'productId': productId, 'quantity': before - qty}, SetOptions(merge: true));
         tx.set(db.collection('stockMovements').doc(), {
           'productId': productId,
@@ -10065,6 +10126,7 @@ List<Map<String, dynamic>> saleItems(Map<String, dynamic> sale) =>
 Future<void> editSaleByNumber(BuildContext context) => findInvoiceForEdit(context, 'sales');
 
 Future<void> assertSaleEditable(Map<String, dynamic> data) async {
+  if(saleItems(data).any((item)=>item['costLotPurchaseId'] is String))throw StateError('فاتورة مرتبطة بدفعة شراء؛ ألغها أو أرجعها ثم أنشئ فاتورة صحيحة حتى لا تضيع تكلفة الدفعة');
   if(data['onlinePaymentEver']==true)throw StateError('الفاتورة لها سداد بالكارت؛ أنشئ فاتورة جديدة');
   if (invoiceHasLinkedVoucher(data)) throw Exception('الفاتورة مرتبطة بسند قبض ولا يمكن تعديلها');
   final customerId = '${data['customerId'] ?? ''}';
@@ -10110,6 +10172,7 @@ Future<void> replaceSaleLocally(String id, int revision, String requestId,
     final old = (await tx.get(ref)).data();
     if (old == null || old['status'] != 'completed' || (old['revision'] ?? 0) != revision) throw Exception('الفاتورة غير متاحة أو اتعدلت؛ افتحها من جديد');
     if(old['onlinePaymentEver']==true)throw StateError('الفاتورة لها سداد بالكارت؛ أنشئ فاتورة جديدة');
+    if(saleItems(old).any((item)=>item['costLotPurchaseId'] is String))throw StateError('لا تعدل فاتورة مرتبطة بدفعة شراء؛ استخدم الإلغاء وإعادة الإنشاء');
     if (invoiceHasLinkedVoucher(old)) throw Exception('الفاتورة مرتبطة بسند قبض');
     if (old['paid'] is! num || old['due'] is! num || cents(old['total']) - cents(old['paid']) != cents(old['due'])) throw Exception('الفاتورة القديمة تحتاج مراجعة المدفوع والباقي');
     final oldCustomerId = '${old['customerId'] ?? ''}';
@@ -10170,6 +10233,7 @@ Future<void> replaceSaleLocally(String id, int revision, String requestId,
       final delta = (oldQuantities[p] ?? 0) - (newQuantities[p] ?? 0), after = before + delta;
       if (delta < 0 && after < 0) throw Exception('المخزون غير كافٍ للصنف ${products[p]!.data()?['name']}');
       if (delta == 0) continue;
+      if(hasCostLotState(products[p]!.data()))tx.update(products[p]!.reference,{'costLotState.invalidated':true});
       tx.set(stocks[p]!.reference, {'branchId': stockBranch, 'productId': p, 'quantity': after, 'lastSaleId': id}, SetOptions(merge: true));
       tx.set(db.collection('stockMovements').doc('${requestId}_$p'), {'productId': p, 'productName': products[p]!.data()?['name'],
         'branchId': stockBranch, 'kind': 'saleCorrection', 'quantity': delta, 'balanceAfter': after,
