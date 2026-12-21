@@ -46,6 +46,7 @@ import 'sale_price_floor.dart';
 import 'manager_invoice_discount.dart';
 import 'stock_reorder_data.dart';
 import 'catalog_invoice_details.dart';
+import 'recorded_profit_cost.dart';
 
 part 'cheques.dart';
 part 'chat_alerts.dart';
@@ -1641,7 +1642,7 @@ class DashboardGrossProfitMetric extends StatefulWidget {
 }
 
 class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric> {
-  late Stream<QuerySnapshot<Map<String,dynamic>>> _salesStream, _returnsStream, _purchasesStream, _expensesStream;
+  late Stream<QuerySnapshot<Map<String,dynamic>>> _salesStream, _returnsStream, _expensesStream;
   @override void initState() { super.initState(); _subscribe(); }
   @override void didUpdateWidget(covariant DashboardGrossProfitMetric oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -1652,19 +1653,16 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
     final endDay = _dashboardStartOfDay(widget.to);
     final end = DateTime(endDay.year, endDay.month, endDay.day + 1);
     final startStamp = Timestamp.fromDate(start), endStamp=Timestamp.fromDate(end);
-    // Include earlier sales so already-sold purchase lots aren't reused.
     _salesStream = db.collection('sales')
+      .where('createdAt',isGreaterThanOrEqualTo:startStamp)
       .where('createdAt',isLessThan:endStamp).snapshots();
     _returnsStream = db.collection('salesReturns')
       .where('createdAt',isGreaterThanOrEqualTo:startStamp)
       .where('createdAt',isLessThan:endStamp).snapshots();
-    _purchasesStream = db.collection('purchases').snapshots();
     _expensesStream = db.collection('accountMovements').where('accountType', isEqualTo: 'expenses').snapshots();
   }
   @override Widget build(BuildContext context) {
     return Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _purchasesStream,
-      builder: (context, purchasesSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _salesStream,
       builder: (context, salesSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _returnsStream,
@@ -1674,59 +1672,23 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
           String value = '—';
           var hasMissingCost = false;
           var isLoss = false;
-          if (salesSnap.hasData && returnsSnap.hasData && purchasesSnap.hasData && expensesSnap.hasData) {
-            final purchaseRecords = purchasesSnap.data!.docs
-              .map((d)=><String,dynamic>{...d.data(),'id':d.id}).toList();
-            final fifoCosts = fifoSaleCostsFromPurchaseLots(
-              purchases:purchaseRecords,
-              sales:salesSnap.data!.docs.map((d)=><String,dynamic>{...d.data(),'id':d.id}));
-            double revenue = 0;
-            double cost = 0;
-            void includeInvoice(Map<String, dynamic> data, double sign, {String saleId = ''}) {
-              if (!visibleAfterReset(data)) return;
-              revenue += sign * ((data['total'] as num?)?.toDouble() ?? 0);
-              final allocated = sign > 0 ? (fifoCosts[saleId] ?? <String,double>{}) : <String,double>{};
-              final rawItems = data['items'];
-              if (rawItems is List && rawItems.isNotEmpty) {
-                for (final raw in rawItems) {
-                  if (raw is! Map) continue;
-                  final quantity = (raw['quantity'] as num?)?.toDouble() ?? 0;
-                  final atSaleCost = allocated['${raw['productId'] ?? ''}'] ??
-                    (raw['purchasePriceAtSale'] as num?)?.toDouble();
-                  if (atSaleCost == null || !atSaleCost.isFinite || atSaleCost < 0) {
-                    hasMissingCost = true;
-                  } else {
-                    cost += sign * quantity * atSaleCost;
-                  }
-                }
-              } else {
-                final quantity = (data['quantity'] as num?)?.toDouble() ?? 0;
-                final atSaleCost = allocated['${data['productId'] ?? ''}'] ??
-                  (data['purchasePriceAtSale'] as num?)?.toDouble();
-                if (atSaleCost == null || !atSaleCost.isFinite || atSaleCost < 0) {
-                  hasMissingCost = true;
-                } else {
-                  cost += sign * quantity * atSaleCost;
-                }
-              }
+          if (salesSnap.hasData && returnsSnap.hasData && expensesSnap.hasData &&
+              !salesSnap.hasError && !returnsSnap.hasError && !expensesSnap.hasError) {
+            try {
+              final firstDay = _dashboardStartOfDay(widget.from);
+              final endDay = _dashboardStartOfDay(widget.to);
+              final until = DateTime(endDay.year, endDay.month, endDay.day + 1);
+              // Use the exact same cent-based calculation as all profit views and PDFs.
+              final result = _buildProfitData(salesSnap.data!.docs,
+                returnsSnap.data!.docs, expensesSnap.data!.docs, firstDay, until);
+              hasMissingCost = result.missingCost > 0;
+              final net = result.net;
+              isLoss = net != null && net < 0;
+              value = net == null ? 'غير مكتمل' : (net / 100).toStringAsFixed(2);
+            } catch (error) {
+              hasMissingCost = true;
+              value = 'غير مكتمل';
             }
-            for (final doc in salesSnap.data!.docs) {
-              final at = _purchaseCostTimestamp(doc.data()['createdAt']);
-              if(at != null && at >= _dashboardStartOfDay(widget.from).millisecondsSinceEpoch) {
-                includeInvoice(doc.data(), 1, saleId:doc.id);
-              }
-            }
-            for (final doc in returnsSnap.data!.docs) {
-              includeInvoice(doc.data(), -1);
-            }
-            final firstDay = _dashboardStartOfDay(widget.from);
-            final endDay = _dashboardStartOfDay(widget.to);
-            final until = DateTime(endDay.year, endDay.month, endDay.day + 1);
-            final expenses = profitExpensesForPeriod(
-              expensesSnap.data!.docs.map((d) => d.data()), firstDay, until);
-            final net = netProfitAfterExpenses(revenue, cost, expenses);
-            isLoss = net < 0;
-            value = hasMissingCost ? 'غير مكتمل' : net.toStringAsFixed(2);
           }
           return Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1738,19 +1700,19 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
               const SizedBox(height: 4),
               Tooltip(
                 message: hasMissingCost ? 'بعض الفواتير لا تحتوي على تكلفة الشراء وقت البيع' :
-                  'صافي الربح حسب دفعات الشراء (الوارد أولًا يُصرف أولًا)، بعد المرتجعات والمصروفات',
+                  'صافي الربح حسب التكلفة المثبتة في فاتورة البيع، بعد المرتجعات والمصروفات',
                 child: FittedBox(fit: BoxFit.scaleDown, child: Text(value,
                   style: TextStyle(color: isLoss && !hasMissingCost ? Colors.redAccent : const Color(0xFFFFC857),
                     fontSize: 17, fontWeight: FontWeight.w800))),
               ),
-              if (salesSnap.hasError || returnsSnap.hasError || purchasesSnap.hasError || expensesSnap.hasError)
+              if (salesSnap.hasError || returnsSnap.hasError || expensesSnap.hasError)
                 const Icon(Icons.info_outline, color: Colors.orangeAccent, size: 12),
             ]),
           );
           },
         ),
       ),
-    )));
+    ));
   }
 }
 
@@ -4602,93 +4564,46 @@ class _ProfitReportState extends State<ProfitReport> {
       ])),
       Text(validRange ? 'الفترة: ${profitDateTime(start)} إلى ${period == 'custom' ? profitDateTime(end) : '${DateFormat('dd/MM/yyyy').format(end)} نهاية اليوم'}' : 'وقت النهاية لازم يكون بعد وقت البداية',
         textAlign:TextAlign.center,style:TextStyle(color:validRange ? vibBlue : Colors.redAccent)),
-      if(!validRange) const Expanded(child:SizedBox.shrink()) else Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: db.collection('purchases').snapshots(),
-        builder: (context, productsSnap) {
-          if (productsSnap.hasError) return const Center(child: Text('تعذر تحميل فواتير المشتريات لمراجعة التكلفة'));
-          if (!productsSnap.hasData) return const Center(child: CircularProgressIndicator());
-          final purchaseRecords = productsSnap.data!.docs
-            .map((d)=><String,dynamic>{...d.data(),'id':d.id}).toList();
-          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            // Include historic sales before the report window so FIFO can
-            // account for units already sold in an earlier period.
-            stream: db.collection('sales')
-              .where('createdAt', isLessThan: Timestamp.fromDate(queryEnd)).snapshots(),
-            builder: (context, salesSnap) {
-              if (salesSnap.hasError) return const Center(child: Text('تعذر تحميل المبيعات'));
-              if (!salesSnap.hasData) return const Center(child: CircularProgressIndicator());
-              final historicalSales = salesSnap.data!.docs
-                .where((d) => visibleAfterReset(d.data())).toList();
-              final sales = historicalSales.where((d) {
-                final at=_purchaseCostTimestamp(d.data()['createdAt']);
-                return at!=null && at >= start.millisecondsSinceEpoch;
-              }).toList();
-              final fifoCosts = fifoSaleCostsFromPurchaseLots(
-                purchases:purchaseRecords,
-                sales:historicalSales.map((d)=><String,dynamic>{...d.data(),'id':d.id}));
-              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: db.collection('salesReturns').where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start)).where('createdAt', isLessThan: Timestamp.fromDate(queryEnd)).snapshots(),
-                builder: (context, returnsSnap) {
-                  if (returnsSnap.hasError) return const Center(child: Text('تعذر تحميل المرتجعات'));
-                  if (!returnsSnap.hasData) return const Center(child: CircularProgressIndicator());
-                  final returns = returnsSnap.data!.docs.where((d) => visibleAfterReset(d.data())).toList();
-              double revenue = 0, knownCost = 0;
-              int missingCost = 0;
-              for (final event in [...sales.map((d) => (data: d.data(), sign: 1, id:d.id)), ...returns.map((d) => (data: d.data(), sign: -1, id:d.id))]) {
-                final sale = event.data;
-                revenue += event.sign * ((sale['total'] as num?)?.toDouble() ?? 0);
-                final allocated = event.sign > 0
-                  ? (fifoCosts[event.id] ?? <String,double>{}) : <String,double>{};
-                final rawItems = (sale['items'] as List?) ?? const [];
-                if (rawItems.isNotEmpty) {
-                  for (final raw in rawItems) {
-                    if (raw is! Map) continue;
-                    final qty = (raw['quantity'] as num?)?.toDouble() ?? 0;
-                    final cost = allocated['${raw['productId'] ?? ''}'] ??
-                      (raw['purchasePriceAtSale'] as num?)?.toDouble();
-                    // Use only a matching purchase before the sale, never today's product cost.
-                    if (cost != null && cost.isFinite && cost >= 0) {
-                      knownCost += event.sign * qty * cost;
-                    } else {
-                      missingCost++;
-                    }
+      if(!validRange) const Expanded(child:SizedBox.shrink()) else Expanded(child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+        stream:db.collection('sales').where('createdAt',isGreaterThanOrEqualTo:Timestamp.fromDate(start))
+          .where('createdAt',isLessThan:Timestamp.fromDate(queryEnd)).snapshots(),
+        builder:(context,salesSnap) {
+          if(salesSnap.hasError) return const Center(child:Text('تعذر تحميل المبيعات'));
+          if(!salesSnap.hasData) return const Center(child:CircularProgressIndicator());
+          return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+            stream:db.collection('salesReturns').where('createdAt',isGreaterThanOrEqualTo:Timestamp.fromDate(start))
+              .where('createdAt',isLessThan:Timestamp.fromDate(queryEnd)).snapshots(),
+            builder:(context,returnsSnap) {
+              if(returnsSnap.hasError) return const Center(child:Text('تعذر تحميل المرتجعات'));
+              if(!returnsSnap.hasData) return const Center(child:CircularProgressIndicator());
+              return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                stream:db.collection('accountMovements').where('accountType',isEqualTo:'expenses').snapshots(),
+                builder:(context,expensesSnap) {
+                  if(expensesSnap.hasError) return const Center(child:Text('تعذر تحميل المصروفات'));
+                  if(!expensesSnap.hasData) return const Center(child:CircularProgressIndicator());
+                  try {
+                    final result = _buildProfitData(salesSnap.data!.docs, returnsSnap.data!.docs,
+                      expensesSnap.data!.docs,start,queryEnd);
+                    Widget metric(String label,String value,{bool loss=false}) => ListTile(
+                      title:Text(label,style:TextStyle(color:vibBlue)),
+                      trailing:Text(value,style:TextStyle(color:loss ? Colors.redAccent : vibNeon,fontWeight:FontWeight.bold)));
+                    return ListView(padding:const EdgeInsets.all(16),children:[
+                      metric('عدد فواتير البيع','${result.salesCount}'),
+                      metric('عدد المرتجعات خلال الفترة','${result.returnsCount}'),
+                      metric('صافي المبيعات بعد المرتجعات',_prMoney(result.revenue)),
+                      metric('تكلفة الأصناف المعروفة',_prMoney(result.knownCost)),
+                      metric('المصروفات',_prMoney(result.expenses)),
+                      metric('الربح الإجمالي',_profitLabel(result.gross)),
+                      metric('صافي الربح/الخسارة بعد المصروفات',_profitLabel(result.net),loss:(result.net ?? 0)<0),
+                      if(result.missingCost>0) Text('تنبيه: تكلفة الشراء وقت البيع غير محفوظة في ${result.missingCost} بند. الربح غير مكتمل.'),
+                      const SizedBox(height:16),
+                      const Text('التقرير يحسب التكلفة المثبتة في فاتورة البيع، ولا يغير الفواتير أو المخزون أو الأرصدة.'),
+                    ]);
+                  } catch (error) {
+                    return const Center(child:Text('تعذر حساب الربح: توجد بيانات غير مكتملة أو غير صحيحة'));
                   }
-                } else {
-                  final qty = (sale['quantity'] as num?)?.toDouble() ?? 0;
-                  final cost = allocated['${sale['productId'] ?? ''}'] ??
-                    (sale['purchasePriceAtSale'] as num?)?.toDouble();
-                  if (cost != null && cost.isFinite && cost >= 0) {
-                    knownCost += event.sign * qty * cost;
-                  } else {
-                    missingCost++;
-                  }
-                }
-              }
-              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: db.collection('accountMovements').where('accountType', isEqualTo: 'expenses').snapshots(), builder: (context, expensesSnap) {
-                if (expensesSnap.hasError) return const Center(child: Text('تعذر تحميل المصروفات'));
-                if (!expensesSnap.hasData) return const Center(child: CircularProgressIndicator());
-                final expenses = profitExpensesForPeriod(expensesSnap.data!.docs.map((d) => d.data()), start, queryEnd);
-              final completeProfit = missingCost == 0;
-              return ListView(padding: const EdgeInsets.all(16), children: [
-                ListTile(title: const Text('عدد فواتير البيع',style:TextStyle(color:vibBlue)), trailing: Text('${sales.length}',style:const TextStyle(color:vibNeon,fontWeight:FontWeight.bold))),
-                ListTile(title: const Text('عدد المرتجعات خلال الفترة',style:TextStyle(color:vibBlue)), trailing: Text('${returns.length}',style:const TextStyle(color:vibNeon,fontWeight:FontWeight.bold))),
-                ListTile(title: const Text('صافي المبيعات بعد المرتجعات',style:TextStyle(color:vibBlue)), trailing: Text('${revenue.toStringAsFixed(2)} ج.م',style:const TextStyle(color:vibNeon,fontWeight:FontWeight.bold))),
-                ListTile(title: const Text('تكلفة الأصناف المعروفة',style:TextStyle(color:vibBlue)), trailing: Text('${knownCost.toStringAsFixed(2)} ج.م',style:const TextStyle(color:vibNeon,fontWeight:FontWeight.bold))),
-                ListTile(title: const Text('المصروفات',style:TextStyle(color:vibBlue)), trailing: Text('${expenses.toStringAsFixed(2)} ج.م',style:const TextStyle(color:vibNeon,fontWeight:FontWeight.bold))),
-                ListTile(title: const Text('الربح الإجمالي',style:TextStyle(color:vibBlue)),
-                  trailing: Text(completeProfit ? '${(revenue - knownCost).toStringAsFixed(2)} ج.م' : 'غير مكتمل',
-                    style: const TextStyle(color: vibNeon, fontWeight: FontWeight.bold))),
-                ListTile(title: const Text('صافي الربح/الخسارة بعد المصروفات',style:TextStyle(color:vibBlue)),
-                  trailing: Text(completeProfit ? '${netProfitAfterExpenses(revenue, knownCost, expenses).toStringAsFixed(2)} ج.م' : 'غير مكتمل',
-                    style:TextStyle(color:completeProfit && netProfitAfterExpenses(revenue, knownCost, expenses) < 0 ? Colors.redAccent : vibNeon,fontWeight:FontWeight.bold))),
-                if (missingCost > 0) Text('تحذير: تكلفة الشراء وقت البيع غير محفوظة في $missingCost بند/سجل. لا يمكن حساب ربح دقيق؛ لن نستبدلها بسعر الشراء الحالي لأن ده يغيّر أرباح الماضي.'),
-                const SizedBox(height: 16),
-                const Text('تُحسب تكلفة البيع من دفعات الشراء الفعلية بطريقة الوارد أولًا يُصرف أولًا (FIFO)، بعد استبعاد الكميات المباعة سابقًا. عند نقص بيانات المشتريات نحتفظ بتكلفة البيع المسجلة بدل التخمين. التقرير لا يعدّل الفواتير أو أرصدة العملاء والمخزون.'),
-              ]);
-              });
-              });
-            },
-          );
+                });
+            });
         },
       )),
     ]);

@@ -160,7 +160,7 @@ jobs:
       - name: Verify invoice PDF rendering
         if: matrix.app == 'manager'
         working-directory: VIB-SALES-INDEPENDENT
-        run: flutter test test/catalog_invoice_details_test.dart test/stock_reorder_data_test.dart test/money_display_test.dart test/sales_invoice_exit_guard_test.dart test/purchase_invoice_exit_guard_test.dart test/purchase_draft_test.dart test/purchase_sale_price_popup_test.dart test/purchase_invoice_cancellations_test.dart test/customer_payment_sources_test.dart test/sale_cost_reconciliation_test.dart test/store_movement_test.dart test/receipt_voucher_test.dart test/accounting_test.dart test/invoice_pdf_test.dart test/cheques_test.dart test/chat_alerts_test.dart test/approval_alerts_test.dart test/archived_purchase_view_test.dart test/return_quota_message_test.dart test/dashboard_metric_icons_test.dart test/product_import_test.dart test/inventory_tools_test.dart test/inventory_rows_test.dart test/invoice_serial_core_test.dart test/invoice_parties_test.dart test/reports_test.dart test/pending_sale_data_test.dart test/pending_sale_review_test.dart test/sale_price_floor_test.dart test/customer_repeat_sale_price_test.dart test/customer_sales_report_test.dart test/sales_invoice_cancellations_test.dart test/product_invoice_movement_test.dart test/product_movement_layout_test.dart test/payment_receipt_scope_test.dart test/legacy_purchase_groups_test.dart test/return_invoice_test.dart
+        run: flutter test test/recorded_profit_cost_test.dart test/catalog_invoice_details_test.dart test/stock_reorder_data_test.dart test/money_display_test.dart test/sales_invoice_exit_guard_test.dart test/purchase_invoice_exit_guard_test.dart test/purchase_draft_test.dart test/purchase_sale_price_popup_test.dart test/purchase_invoice_cancellations_test.dart test/customer_payment_sources_test.dart test/sale_cost_reconciliation_test.dart test/store_movement_test.dart test/receipt_voucher_test.dart test/accounting_test.dart test/invoice_pdf_test.dart test/cheques_test.dart test/chat_alerts_test.dart test/approval_alerts_test.dart test/archived_purchase_view_test.dart test/return_quota_message_test.dart test/dashboard_metric_icons_test.dart test/product_import_test.dart test/inventory_tools_test.dart test/inventory_rows_test.dart test/invoice_serial_core_test.dart test/invoice_parties_test.dart test/reports_test.dart test/pending_sale_data_test.dart test/pending_sale_review_test.dart test/sale_price_floor_test.dart test/customer_repeat_sale_price_test.dart test/customer_sales_report_test.dart test/sales_invoice_cancellations_test.dart test/product_invoice_movement_test.dart test/product_movement_layout_test.dart test/payment_receipt_scope_test.dart test/legacy_purchase_groups_test.dart test/return_invoice_test.dart
 
       - name: Upload invoice PDF previews
         if: matrix.app == 'manager'
@@ -177,10 +177,10 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          sed -i -E 's/versionCode = .*/versionCode = 24109/; s/versionName = .*/versionName = "0.2.109"/' android/app/build.gradle.kts
-          grep -q 'versionCode = 24109' android/app/build.gradle.kts
-          grep -q 'versionName = "0.2.109"' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=24109 --build-name=0.2.109
+          sed -i -E 's/versionCode = .*/versionCode = 24110/; s/versionName = .*/versionName = "0.2.110"/' android/app/build.gradle.kts
+          grep -q 'versionCode = 24110' android/app/build.gradle.kts
+          grep -q 'versionName = "0.2.110"' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=24110 --build-name=0.2.110
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -189,8 +189,8 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            grep -F "versionCode='26109'" <<< "$BADGING"
-            grep -F "versionName='0.2.109'" <<< "$BADGING"
+            grep -F "versionCode='26110'" <<< "$BADGING"
+            grep -F "versionName='0.2.110'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -1581,7 +1581,7 @@ jobs:
 
   publish-manager-reference-workflow-verified:
     needs: build
-    if: github.ref == 'refs/heads/feature/vib-reference-inventory-0-2-109-20261221'
+    if: github.ref == 'refs/heads/fix/manager-recorded-profit-0-2-110-20261221'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -1593,7 +1593,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download vib-manager-0.2.107-gold-invoice-receipt-20261214 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.109-reference-inventory-20261221 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           NEW=verified/VIB-SALES-MANAGER.apk
@@ -1604,7 +1604,7 @@ jobs:
           echo "$OLD_INFO"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$NEW_INFO"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$OLD_INFO"
-          grep -F "versionName='0.2.109'" <<< "$NEW_INFO"
+          grep -F "versionName='0.2.110'" <<< "$NEW_INFO"
           NEW_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$NEW_INFO")"
           OLD_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$OLD_INFO")"
           test "$NEW_CODE" -gt "$OLD_CODE"
@@ -1617,12 +1617,12 @@ jobs:
       - name: Publish verified test update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.109-reference-inventory-20261221
-          name: VIB manager 0.2.109 - Catalog and invoice workflow
+          tag_name: vib-manager-0.2.110-recorded-profit-20261221
+          name: VIB manager 0.2.110 - Recorded invoice profit
           target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
-          body: "Test update: catalog code/barcode search, manager-only sale price tiers, product details, and read-only weighted cost preview, reorder limits, optional product expiry and inventory status filters. Existing accounting and employee permissions retained. Not tested on actual device or production customer data."
+          body: "Test update: dashboard and all profit report views use one read-only cent-based calculation using the purchase cost saved with each sale item. Missing historical costs are flagged, not substituted. Existing invoice, stock and customer records are not rewritten. Not tested on the actual device."
           files: |
             verified/VIB-SALES-MANAGER.apk
             verified/SHA256SUMS.txt

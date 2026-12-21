@@ -116,6 +116,11 @@ checks = [
          "money_display_test.dart",
          "purchase_invoice_cancellations_test.dart"
      )) and 0 <= workflow.find("flutter test") < workflow.find("flutter build apk")),
+    ("dashboard, legacy report and detail reports share recorded-cost calculation",
+     main.count("_buildProfitData(") >= 2 and
+     "recordedProfitLineCostCents(item['quantity'], item['purchasePriceAtSale'])" in load("overrides/lib/profit_reports.dart") and
+     "fifoSaleCostsFromPurchaseLots(" not in load("overrides/lib/profit_reports.dart") and
+     "test/recorded_profit_cost_test.dart" in workflow),
     ("manager app ID and signing guard remain",
      "com.alaa.vibsales.managerscan" in workflow and
      "apksigner" in workflow and

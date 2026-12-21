@@ -80,7 +80,6 @@ class _ProfitData {
 // Sales remain included when marked returned; matching return documents are
 // deducted on the return date, avoiding the same return being removed twice.
 _ProfitData _buildProfitData(
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> purchases,
   List<QueryDocumentSnapshot<Map<String, dynamic>>> allSales,
   List<QueryDocumentSnapshot<Map<String, dynamic>>> returns,
   List<QueryDocumentSnapshot<Map<String, dynamic>>> expenseRows,
@@ -89,11 +88,6 @@ _ProfitData _buildProfitData(
 ) {
   final lines = <_ProfitEntry>[];
   var salesCount = 0, returnsCount = 0;
-  final fifoCosts = fifoSaleCostsFromPurchaseLots(
-    purchases: purchases.map((d) => <String, dynamic>{...d.data(), 'id': d.id}),
-    sales: allSales.where((d) => visibleAfterReset(d.data()))
-      .map((d) => <String, dynamic>{...d.data(), 'id': d.id}),
-  );
 
   void addInvoice(QueryDocumentSnapshot<Map<String, dynamic>> doc, bool returned) {
     final d = doc.data();
@@ -142,14 +136,13 @@ _ProfitData _buildProfitData(
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
       final qty = (item['quantity'] as num?)?.toDouble() ?? 0;
-      final validQty = qty.isFinite && qty >= 0;
       final share = i == items.length - 1
         ? total - used
         : (total * (sumWeights > 0 ? weights[i] / sumWeights : 1 / items.length)).round();
       used += share;
-      final rawCost = fifoCosts[sourceId]?[_prText(item['productId'], '')] ?? item['purchasePriceAtSale'];
-      final hasCost = validQty && rawCost is num && rawCost.isFinite && rawCost >= 0;
-      final cost = hasCost ? (qty * (rawCost as num).toDouble() * 100).round() : 0;
+      final savedCost = recordedProfitLineCostCents(item['quantity'], item['purchasePriceAtSale']);
+      final hasCost = savedCost != null;
+      final cost = savedCost ?? 0;
       final productName = _prText(item['productName'], 'صنف غير مسمى');
       final productId = _prText(item['productId'], '');
       lines.add(_ProfitEntry(
@@ -181,8 +174,8 @@ Future<_ProfitData> _loadProfitBreakdown(DateTime start, DateTime end, String pe
   final until = profitPeriodQueryEnd(end, custom: period == 'custom');
   if (!until.isAfter(start)) throw StateError('وقت النهاية لازم يكون بعد وقت البداية');
   final shots = await Future.wait<QuerySnapshot<Map<String, dynamic>>>([
-    db.collection('purchases').get(const GetOptions(source: Source.server)),
     db.collection('sales')
+      .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
       .where('createdAt', isLessThan: Timestamp.fromDate(until))
       .get(const GetOptions(source: Source.server)),
     db.collection('salesReturns')
@@ -194,7 +187,7 @@ Future<_ProfitData> _loadProfitBreakdown(DateTime start, DateTime end, String pe
       .get(const GetOptions(source: Source.server)),
   ]);
   return _buildProfitData(shots[0].docs, shots[1].docs,
-    shots[2].docs, shots[3].docs, start, until);
+    shots[2].docs, start, until);
 }
 
 const _profitViews = <String, String>{
@@ -294,7 +287,7 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
     ];
     if (view == 'summary') {
       rows.add(const Padding(padding: EdgeInsets.all(8),
-        child: Text('الأرباح محسوبة من تكلفة وقت البيع، والمرتجعات محسوبة بتاريخ إرجاعها.')));
+        child: Text('الأرباح محسوبة من تكلفة الشراء المثبتة في فاتورة البيع، والمرتجعات بتاريخ إرجاعها. لا يعاد تقييم الفواتير بتكاليف المشتريات اللاحقة.')));
     } else if (view == 'detail') {
       for (final e in data.lines) {
         rows.add(Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -444,6 +437,7 @@ Future<Uint8List> _profitPdf(
       pw.SizedBox(height: 8),
       pw.Text('من ${DateFormat('dd/MM/yyyy HH:mm').format(from)} إلى ${DateFormat('dd/MM/yyyy HH:mm').format(to)}'),
       pw.Text('فواتير: ${report.salesCount} • مرتجعات: ${report.returnsCount}'),
+      pw.Text('أساس الحساب: تكلفة الشراء المثبتة في فاتورة البيع.'),
       pw.SizedBox(height: 6),
       pw.Text('صافي المبيعات: ${_prMoney(report.revenue)} • تكلفة البضاعة المعروفة: ${_prMoney(report.knownCost)}'),
       pw.Text('الربح قبل المصروفات: ${_profitLabel(report.gross)} • المصروفات: ${_prMoney(report.expenses)}'),
