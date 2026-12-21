@@ -160,7 +160,7 @@ jobs:
       - name: Verify invoice PDF rendering
         if: matrix.app == 'manager'
         working-directory: VIB-SALES-INDEPENDENT
-        run: flutter test test/moving_weighted_average_test.dart test/recorded_profit_cost_test.dart test/catalog_invoice_details_test.dart test/stock_reorder_data_test.dart test/money_display_test.dart test/sales_invoice_exit_guard_test.dart test/purchase_invoice_exit_guard_test.dart test/purchase_draft_test.dart test/purchase_sale_price_popup_test.dart test/purchase_invoice_cancellations_test.dart test/customer_payment_sources_test.dart test/sale_cost_reconciliation_test.dart test/store_movement_test.dart test/receipt_voucher_test.dart test/accounting_test.dart test/invoice_pdf_test.dart test/cheques_test.dart test/chat_alerts_test.dart test/approval_alerts_test.dart test/archived_purchase_view_test.dart test/return_quota_message_test.dart test/dashboard_metric_icons_test.dart test/product_import_test.dart test/inventory_tools_test.dart test/inventory_rows_test.dart test/invoice_serial_core_test.dart test/invoice_parties_test.dart test/reports_test.dart test/pending_sale_data_test.dart test/pending_sale_review_test.dart test/sale_price_floor_test.dart test/customer_repeat_sale_price_test.dart test/customer_sales_report_test.dart test/sales_invoice_cancellations_test.dart test/product_invoice_movement_test.dart test/product_movement_layout_test.dart test/payment_receipt_scope_test.dart test/legacy_purchase_groups_test.dart test/return_invoice_test.dart
+        run: flutter test test/manager_integrity_data_test.dart test/moving_weighted_average_test.dart test/recorded_profit_cost_test.dart test/catalog_invoice_details_test.dart test/stock_reorder_data_test.dart test/money_display_test.dart test/sales_invoice_exit_guard_test.dart test/purchase_invoice_exit_guard_test.dart test/purchase_draft_test.dart test/purchase_sale_price_popup_test.dart test/purchase_invoice_cancellations_test.dart test/customer_payment_sources_test.dart test/sale_cost_reconciliation_test.dart test/store_movement_test.dart test/receipt_voucher_test.dart test/accounting_test.dart test/invoice_pdf_test.dart test/cheques_test.dart test/chat_alerts_test.dart test/approval_alerts_test.dart test/archived_purchase_view_test.dart test/return_quota_message_test.dart test/dashboard_metric_icons_test.dart test/product_import_test.dart test/inventory_tools_test.dart test/inventory_rows_test.dart test/invoice_serial_core_test.dart test/invoice_parties_test.dart test/reports_test.dart test/pending_sale_data_test.dart test/pending_sale_review_test.dart test/sale_price_floor_test.dart test/customer_repeat_sale_price_test.dart test/customer_sales_report_test.dart test/sales_invoice_cancellations_test.dart test/product_invoice_movement_test.dart test/product_movement_layout_test.dart test/payment_receipt_scope_test.dart test/legacy_purchase_groups_test.dart test/return_invoice_test.dart
 
       - name: Upload invoice PDF previews
         if: matrix.app == 'manager'
@@ -177,10 +177,10 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          sed -i -E 's/versionCode = .*/versionCode = 24112/; s/versionName = .*/versionName = "0.2.112"/' android/app/build.gradle.kts
-          grep -q 'versionCode = 24112' android/app/build.gradle.kts
-          grep -q 'versionName = "0.2.112"' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=24112 --build-name=0.2.112
+          sed -i -E 's/versionCode = .*/versionCode = 24113/; s/versionName = .*/versionName = "0.2.113"/' android/app/build.gradle.kts
+          grep -q 'versionCode = 24113' android/app/build.gradle.kts
+          grep -q 'versionName = "0.2.113"' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=24113 --build-name=0.2.113
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -189,8 +189,8 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            grep -F "versionCode='26112'" <<< "$BADGING"
-            grep -F "versionName='0.2.112'" <<< "$BADGING"
+            grep -F "versionCode='26113'" <<< "$BADGING"
+            grep -F "versionName='0.2.113'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -285,7 +285,7 @@ jobs:
   # package/version/signature checks all succeed.
   publish-manager-login-fix:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/feat/manager-return-invoices-20261125'
+    if: github.ref == 'refs/heads/feat/manager-return-invoices-20261135'
     runs-on: ubuntu-latest
     steps:
       - name: Download current manager build
@@ -300,7 +300,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.63-login-recovery-20261125 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.63-login-recovery-20261135 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW"
@@ -326,7 +326,7 @@ jobs:
       - name: Publish standalone direct APK update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.64-stable-dashboard-20261125
+          tag_name: vib-manager-0.2.64-stable-dashboard-20261135
           name: VIB Manager 0.2.64 — Stable dashboard on launch
           target_commitish: ${{ github.sha }}
           body: |
@@ -340,7 +340,7 @@ jobs:
 
   publish-manager-profit-cost-update:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/fix/vib-manager-0-2-65-cost-profit-delete-20261129'
+    if: github.ref == 'refs/heads/fix/vib-manager-0-2-65-cost-profit-delete-20261139'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested manager APK
@@ -355,7 +355,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.64-stable-dashboard-20261125 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.64-stable-dashboard-20261135 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW"
@@ -379,7 +379,7 @@ jobs:
       - name: Publish direct 0.2.65 manager APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.65-profit-cost-delete-20261129
+          tag_name: vib-manager-0.2.65-profit-cost-delete-20261139
           name: VIB Manager 0.2.65 — Historic profit cost and invoice line delete
           target_commitish: ${{ github.sha }}
           body: |
@@ -396,7 +396,7 @@ jobs:
 
   publish-manager-all-customer-payments:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/fix/vib-manager-0-2-66-all-customer-payments-20261129'
+    if: github.ref == 'refs/heads/fix/vib-manager-0-2-66-all-customer-payments-20261139'
     runs-on: ubuntu-latest
     steps:
       - name: Download verified manager APK
@@ -411,7 +411,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.65-profit-cost-delete-20261129 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.65-profit-cost-delete-20261139 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -438,7 +438,7 @@ jobs:
       - name: Publish direct update installer
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.67-complete-customer-payments-20261129
+          tag_name: vib-manager-0.2.67-complete-customer-payments-20261139
           name: VIB Manager 0.2.67 — Invoice payments and customer receipts
           target_commitish: ${{ github.sha }}
           body: |
@@ -470,7 +470,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.66-complete-customer-payments-20261129 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.66-complete-customer-payments-20261139 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -977,7 +977,7 @@ jobs:
 
   publish-manager-invoice-delete-0-2-84:
     needs: build
-    if: github.ref == 'refs/heads/fix/manager-invoice-delete-buttons-0-2-84-20261121'
+    if: github.ref == 'refs/heads/fix/manager-invoice-delete-buttons-0-2-84-20261131'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested manager 0.2.84
@@ -991,7 +991,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.83-purchase-popup-sale-price-20261121 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.83-purchase-popup-sale-price-20261131 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -1017,7 +1017,7 @@ jobs:
       - name: Release verified VIB Manager 0.2.84
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.84-delete-invoices-20261121
+          tag_name: vib-manager-0.2.84-delete-invoices-20261131
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.84 - Clear Delete buttons for sales and purchases
           body: |
@@ -1037,7 +1037,7 @@ jobs:
 
   publish-manager-purchase-delete-visible-0-2-85:
     needs: build
-    if: github.ref == 'refs/heads/fix/manager-purchase-invoice-delete-visible-0-2-85-20261121'
+    if: github.ref == 'refs/heads/fix/manager-purchase-invoice-delete-visible-0-2-85-20261131'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested manager 0.2.85
@@ -1051,7 +1051,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.84-delete-invoices-20261121 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.84-delete-invoices-20261131 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -1077,7 +1077,7 @@ jobs:
       - name: Release verified VIB Manager 0.2.85
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.85-visible-purchase-delete-20261121
+          tag_name: vib-manager-0.2.85-visible-purchase-delete-20261131
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.85 - Visible Purchase Delete
           body: |
@@ -1097,7 +1097,7 @@ jobs:
 
   publish-manager-money-display-0-2-86:
     needs: build
-    if: github.ref == 'refs/heads/fix/manager-money-display-invoices-receipts-0-2-86-20261121'
+    if: github.ref == 'refs/heads/fix/manager-money-display-invoices-receipts-0-2-86-20261131'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested manager 0.2.86
@@ -1111,7 +1111,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.84-delete-invoices-20261121 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.84-delete-invoices-20261131 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -1137,7 +1137,7 @@ jobs:
       - name: Release verified VIB Manager 0.2.86
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.86-money-format-purchase-delete-20261121
+          tag_name: vib-manager-0.2.86-money-format-purchase-delete-20261131
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.86 - Fixed Invoice and Receipt Money Display
           body: |
@@ -1157,7 +1157,7 @@ jobs:
 
   publish-manager-sale-price-stable-0-2-87:
     needs: build
-    if: github.ref == 'refs/heads/fix/manager-purchase-sale-field-stable-0-2-87-20261121'
+    if: github.ref == 'refs/heads/fix/manager-purchase-sale-field-stable-0-2-87-20261131'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested manager 0.2.87
@@ -1171,7 +1171,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.84-delete-invoices-20261121 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.84-delete-invoices-20261131 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -1197,7 +1197,7 @@ jobs:
       - name: Release verified VIB Manager 0.2.87
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.87-stable-purchase-sale-price-20261121
+          tag_name: vib-manager-0.2.87-stable-purchase-sale-price-20261131
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.87 - Stable Purchase Sale-Price Field
           body: |
@@ -1217,7 +1217,7 @@ jobs:
 
   publish-manager-receipt-cents-purchase-edit-0-2-89:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/fix/manager-receipt-cents-purchase-edit-0-2-89-20261122'
+    if: github.ref == 'refs/heads/fix/manager-receipt-cents-purchase-edit-0-2-89-20261132'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested manager 0.2.89
@@ -1231,7 +1231,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.88-receipt-money-two-decimals-20261121 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.88-receipt-money-two-decimals-20261131 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -1256,7 +1256,7 @@ jobs:
       - name: Publish manager 0.2.89 only after all safety checks pass
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.89-piastres-purchase-edits-20261122
+          tag_name: vib-manager-0.2.89-piastres-purchase-edits-20261132
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.89 — Receipt Piastres and Purchase Edit Sale Price
           body: |
@@ -1274,7 +1274,7 @@ jobs:
 
   publish-manager-outer-purchase-sale-price-0-2-90:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/fix/manager-purchase-outer-sale-column-0-2-90-20261122'
+    if: github.ref == 'refs/heads/fix/manager-purchase-outer-sale-column-0-2-90-20261132'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested Manager 0.2.90 APK
@@ -1288,7 +1288,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.89-piastres-purchase-edits-20261122 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.89-piastres-purchase-edits-20261132 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -1313,7 +1313,7 @@ jobs:
       - name: Release verified Manager 0.2.90
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.90-purchase-outer-sale-column-20261122
+          tag_name: vib-manager-0.2.90-purchase-outer-sale-column-20261132
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.90 - Fourth Selling Price Column
           body: |
@@ -1329,7 +1329,7 @@ jobs:
 
   publish-manager-product-ledger-0-2-91:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/fix/manager-product-ledger-micropos-layout-0-2-91-20261123'
+    if: github.ref == 'refs/heads/fix/manager-product-ledger-micropos-layout-0-2-91-20261133'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested Manager 0.2.91 APK
@@ -1343,7 +1343,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.90-purchase-outer-sale-column-20261122 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.90-purchase-outer-sale-column-20261132 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=previous/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -1368,7 +1368,7 @@ jobs:
       - name: Publish read-only product movement report 0.2.91
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.91-product-ledger-micropos-20261123
+          tag_name: vib-manager-0.2.91-product-ledger-micropos-20261133
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.91 - Product Movement Ledger
           body: |
@@ -1386,7 +1386,7 @@ jobs:
 
   publish-manager-profit-five-0-2-95:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/feature/manager-profit-five-0-2-95-20261123'
+    if: github.ref == 'refs/heads/feature/manager-profit-five-0-2-95-20261133'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested manager update
@@ -1401,7 +1401,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p previous
-          gh release download vib-manager-0.2.91-product-ledger-micropos-20261123 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.91-product-ledger-micropos-20261133 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           OLD=previous/VIB-SALES-MANAGER.apk
           NEW=manager/VIB-SALES-MANAGER.apk
           test -s "$OLD" && test -s "$NEW"
@@ -1426,7 +1426,7 @@ jobs:
       - name: Publish signed Manager 0.2.95 profit reports APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.95-five-profit-reports-20261123
+          tag_name: vib-manager-0.2.95-five-profit-reports-20261133
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.95 - Five Profit Report Views
           body: |
@@ -1444,7 +1444,7 @@ jobs:
 
   publish-manager-background-visits-0-2-96:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/feature/manager-background-visit-push-0-2-96-20261123'
+    if: github.ref == 'refs/heads/feature/manager-background-visit-push-0-2-96-20261133'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested manager 0.2.96
@@ -1458,7 +1458,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p prior
-          gh release download vib-manager-0.2.95-five-profit-reports-20261123 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir prior
+          gh release download vib-manager-0.2.95-five-profit-reports-20261133 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir prior
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=prior/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -1481,7 +1481,7 @@ jobs:
       - name: Release manager background visit alerts update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.96-background-visit-push-20261123
+          tag_name: vib-manager-0.2.96-background-visit-push-20261133
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.96 - Customer visit background notifications
           body: |
@@ -1497,7 +1497,7 @@ jobs:
 
   deploy-pending-sale-edit-rules:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/fix/manager-pending-sale-edit-0-2-101-20261126'
+    if: github.ref == 'refs/heads/fix/manager-pending-sale-edit-0-2-101-20261136'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -1526,7 +1526,7 @@ jobs:
 
   publish-manager-pending-sale-edit-0-2-101:
     needs: [verify-rules, build, deploy-pending-sale-edit-rules]
-    if: github.ref == 'refs/heads/fix/manager-pending-sale-edit-0-2-101-20261126'
+    if: github.ref == 'refs/heads/fix/manager-pending-sale-edit-0-2-101-20261136'
     runs-on: ubuntu-latest
     steps:
       - name: Download tested manager 0.2.101
@@ -1540,7 +1540,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p prior
-          gh release download vib-manager-0.2.100-offline-sale-pdf-20261126 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir prior
+          gh release download vib-manager-0.2.100-offline-sale-pdf-20261136 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir prior
           NEW=manager/VIB-SALES-MANAGER.apk
           OLD=prior/VIB-SALES-MANAGER.apk
           test -s "$NEW" && test -s "$OLD"
@@ -1564,7 +1564,7 @@ jobs:
       - name: Release manager offline sale edit candidate
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.101-pending-sale-edit-20261126
+          tag_name: vib-manager-0.2.101-pending-sale-edit-20261136
           target_commitish: ${{ github.sha }}
           name: VIB Manager 0.2.101 - Pending employee sale editor (test release)
           body: |
@@ -1581,7 +1581,7 @@ jobs:
 
   publish-manager-reference-workflow-verified:
     needs: build
-    if: github.ref == 'refs/heads/feature/manager-weighted-average-0-2-112-20261221'
+    if: github.ref == 'refs/heads/fix/manager-integrity-review-0-2-113-20261221'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -1593,7 +1593,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download vib-manager-0.2.111-cost-lots-20261221 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.112-weighted-average-20261221 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           NEW=verified/VIB-SALES-MANAGER.apk
@@ -1604,7 +1604,7 @@ jobs:
           echo "$OLD_INFO"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$NEW_INFO"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$OLD_INFO"
-          grep -F "versionName='0.2.112'" <<< "$NEW_INFO"
+          grep -F "versionName='0.2.113'" <<< "$NEW_INFO"
           NEW_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$NEW_INFO")"
           OLD_CODE="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$OLD_INFO")"
           test "$NEW_CODE" -gt "$OLD_CODE"
@@ -1617,12 +1617,12 @@ jobs:
       - name: Publish verified test update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.112-weighted-average-20261221
-          name: VIB manager 0.2.112 - Automatic moving weighted average
+          tag_name: vib-manager-0.2.113-integrity-review-20261221
+          name: VIB manager 0.2.113 - Integrity review and cost corrections
           target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
-          body: "Manager test update: purchase transactions compute moving weighted average using live remaining stock and actual invoice purchase cost. Actual supplier prices and recorded historical sale costs are retained. Review costs after a correction or legacy employee purchase. Existing records are not migrated. Not tested on the actual device."
+          body: "Manager test update: read-only accounting integrity review, corrected weighted average calculations for sale edits and purchase returns, safer catalog writes, protection after partial returns, and cash refund guard. Existing records are not migrated. Employee purchase workflow needs separate backend coordination. Not tested on the actual device."
           files: |
             verified/VIB-SALES-MANAGER.apk
             verified/SHA256SUMS.txt

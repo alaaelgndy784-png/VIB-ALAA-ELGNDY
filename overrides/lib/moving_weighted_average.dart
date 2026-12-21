@@ -70,3 +70,43 @@ double? weightedReturnedUnitCost(Iterable<Map<String,dynamic>> items) {
   }
   return units>0 && total.isFinite ? total/units : null;
 }
+
+
+num? validRecordedCost(Object? cost) =>
+    cost is num && cost.isFinite && cost >= 0 ? cost : null;
+
+/// Preserve recorded cost for units already sold. Extra units use live cost.
+/// Unknown historical cost remains unknown.
+double? editedSaleUnitCost({required int oldQuantity,required num? oldCost,
+    required int newQuantity,required num? currentCost}) {
+  if(newQuantity<=0 || oldQuantity<0) return null;
+  if(oldQuantity==0) return validRecordedCost(currentCost)?.toDouble();
+  if(validRecordedCost(oldCost)==null) return null;
+  if(newQuantity<=oldQuantity) return oldCost!.toDouble();
+  return movingWeightedAverage(oldQuantity:oldQuantity,oldCost:oldCost,
+      newQuantity:newQuantity-oldQuantity,newCost:currentCost);
+}
+
+/// Reverse actual purchase value; never silently create a negative stock value.
+Map<String,dynamic> weightedPurchaseReturnFields(Map<String,dynamic> product,
+    int available,int quantity,Object? actualUnitCost) {
+  if(!usesMovingAverage(product)) return {};
+  if(quantity<=0 || available<quantity) return {'averageCostNeedsReview':true};
+  if(available==quantity) return {}; // Next receipt establishes a fresh cost.
+  final prior=validRecordedCost(product['purchasePrice']);
+  final removed=validRecordedCost(actualUnitCost);
+  if(weightedCostNeedsReview(product) || prior==null || removed==null) {
+    return {'averageCostNeedsReview':true};
+  }
+  final remainingValue=available*prior-quantity*removed;
+  final next=remainingValue/(available-quantity);
+  if(!next.isFinite || next < -0.0000001) return {'averageCostNeedsReview':true};
+  return {'purchasePrice':next<0 ? 0.0 : next};
+}
+double? weightedPurchaseReturnUnitCost(Iterable<Map<String,dynamic>> items) =>
+    weightedReturnedUnitCost(items.map((row)=>{...row,'purchasePriceAtSale':row['unitCost']}));
+
+bool hasPostedPartialReturn(Map<String,dynamic> invoice) {
+  final total=invoice['partialReturnTotal'], quantities=invoice['partialReturnQuantities'];
+  return (total is num && total>0) || (quantities is Map && quantities.isNotEmpty);
+}

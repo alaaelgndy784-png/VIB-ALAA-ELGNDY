@@ -360,6 +360,7 @@ Future<void> replacePurchaseLocally(String id, int revision, String requestId,
     final old = (await tx.get(ref)).data();
     if (old == null || old['status'] != 'completed' || (old['revision'] ?? 0) != revision) throw Exception('الفاتورة غير متاحة أو اتعدلت؛ افتحها من جديد');
     if(invoiceHasLinkedVoucher(old)) throw StateError('الفاتورة مرتبطة بسند ولا يمكن تعديلها');
+    if(hasPostedPartialReturn(old))throw StateError('الفاتورة عليها مرتجع جزئي؛ أنشئ فاتورة جديدة بدل تعديل البنود');
     if (old['paid'] is! num || old['due'] is! num || cents(old['total']) - cents(old['paid']) != cents(old['due'])) throw Exception('الفاتورة القديمة تحتاج مراجعة المدفوع والباقي');
     final customerId = '${old['supplierId'] ?? ''}';
     final customerRef = customerId.isEmpty ? null : db.collection('suppliers').doc(customerId);

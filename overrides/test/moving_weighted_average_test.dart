@@ -37,4 +37,23 @@ void main() {
     expect(weightedCostNeedsReview({...next,'averageCostNeedsReview':true}),true);
     expect(()=>requireMovingWeightedAverage({...next,'averageCostNeedsReview':true},1,1,100),throwsStateError);
   });
+
+  test('edited sale values only incremental units at current cost', () {
+    expect(editedSaleUnitCost(oldQuantity:5,oldCost:1730,newQuantity:10,currentCost:1250),1490);
+    expect(editedSaleUnitCost(oldQuantity:5,oldCost:1730,newQuantity:3,currentCost:1250),1730);
+    expect(editedSaleUnitCost(oldQuantity:5,oldCost:null,newQuantity:8,currentCost:1250),isNull);
+    expect(editedSaleUnitCost(oldQuantity:0,oldCost:null,newQuantity:2,currentCost:1250),1250);
+  });
+  test('supplier return reverses real purchase value with safe review fallback', () {
+    final p=<String,dynamic>{'purchasePrice':1490,'purchaseCostMethod':'weightedAverage','lastPurchaseId':'P','averageCostPurchaseId':'P'};
+    expect(weightedPurchaseReturnFields(p,10,5,1250)['purchasePrice'],1730);
+    expect(weightedPurchaseReturnFields(p,10,9,2000)['averageCostNeedsReview'],true);
+    expect(weightedPurchaseReturnFields(p,10,10,1250),isEmpty);
+    expect(weightedPurchaseReturnUnitCost([{'quantity':2,'unitCost':100},{'quantity':3,'unitCost':200}]),160);
+  });
+  test('partial posted returns are protected from later edits', () {
+    expect(hasPostedPartialReturn({'partialReturnQuantities':{'0':1}}),true);
+    expect(hasPostedPartialReturn({'partialReturnTotal':1}),true);
+    expect(hasPostedPartialReturn({'partialReturnQuantities':{}}),false);
+  });
 }
