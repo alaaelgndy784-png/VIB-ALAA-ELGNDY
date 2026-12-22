@@ -7,8 +7,24 @@ String normalizeCatalogSearch(Object? value) {
   }).join();
 }
 
+// Keep leading zeroes and use the normalized value only for deduplication.
+List<String> catalogParseBarcodes(Object? value, {Object? primary}) {
+  final parts = value is Iterable ? value : (value ?? '').toString().split(RegExp(r'[\r\n,،;]+'));
+  final seen = <String>{normalizeCatalogSearch(primary)};
+  final result = <String>[];
+  for (final part in parts) {
+    final code = (part ?? '').toString().trim();
+    if (code.isNotEmpty && seen.add(normalizeCatalogSearch(code))) {
+      result.add(code);
+    }
+  }
+  return result;
+}
+List<String> catalogExtraBarcodes(Map<String, dynamic>? data) =>
+    catalogParseBarcodes(data?['additionalBarcodes'], primary: data?['barcode']);
+
 String catalogProductCodes(Map<String, dynamic>? data) =>
-    [data?['code'], data?['sku'], data?['barcode']]
+    [data?['code'], data?['sku'], data?['barcode'], ...catalogExtraBarcodes(data)]
         .where((v) => v != null).join(' ');
 
 bool catalogProductMatches(String name, String id, String codes, String query) {

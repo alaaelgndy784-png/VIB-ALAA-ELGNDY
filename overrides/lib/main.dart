@@ -50,6 +50,7 @@ import 'recorded_profit_cost.dart';
 import 'moving_weighted_average.dart';
 import 'manager_integrity_data.dart';
 part 'manager_integrity_page.dart';
+part 'manager_sections.dart';
 
 part 'cheques.dart';
 part 'chat_alerts.dart';
@@ -2218,8 +2219,6 @@ class OwnerDashboard extends StatelessWidget {
   final String uid, branchId, managerName;
   final void Function(String title, Widget child) openPage;
   const OwnerDashboard({super.key, required this.uid, required this.branchId, required this.openPage, this.managerName = ''});
-  Widget tile(String title, IconData icon, VoidCallback onTap, {Color accent = gold}) =>
-    DashboardActionTile(title: title, icon: icon, accent: accent, onTap: onTap);
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.only(bottom: 16),
@@ -2231,49 +2230,20 @@ class OwnerDashboard extends StatelessWidget {
       ),
       const DashboardSummaryCard(owner: true),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: GridView(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          // The delegate supports fixed main-axis extents on Flutter 3.38.
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            mainAxisExtent: 90,
-          ),
-          children: [
-            tile('المبيعات', dashboardSalesIcon, () => openPage('المبيعات', Sales(owner: true, branchId: branchId)), accent: const Color(0xFF31E59A)),
-            tile('المشتريات', dashboardPurchasesIcon, () => openPage('المشتريات', const Purchases()), accent: const Color(0xFFFF922E)),
-            tile('المصروفات', Icons.payments_outlined, () => openPage('المصروفات', const Expenses()), accent: const Color(0xFFFF6B6B)),
-            tile('العملاء', Icons.groups, () => openPage('العملاء', const Accounts()), accent: const Color(0xFF38A9FF)),
-            tile('الموردين', Icons.local_shipping, () => openPage('الموردين', const Accounts(startWithSuppliers: true)), accent: const Color(0xFFFFC857)),
-            tile('المحادثة', Icons.forum, () => openStaffChat(context, owner: true), accent: const Color(0xFFB866FF)),
-            tile('حركة السداد', Icons.volunteer_activism, () => openPage('حركة السداد', const CustomerPaymentReport(owner: true)), accent: const Color(0xFF31E59A)),
-            tile('زيارات الموظفين', Icons.location_on, () => openPage('زيارات الموظفين', const EmployeeVisitReport()), accent: const Color(0xFF38A9FF)),
-            tile('تجميع النواقص', Icons.inventory_2_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EmployeeVisitShortagesPage())), accent: const Color(0xFFFFC857)),
-            tile('مواعيد الشيكات', Icons.event_note, () => openPage('مواعيد الشيكات', ChequeAgenda(uid: uid)), accent: const Color(0xFFFFC857)),
-            PendingApprovalDashboardTile(sales: true,
-              onTap: () => openPage('اعتماد فواتير المبيعات',
-                const PendingSalesPage(owner: true))),
-            PendingApprovalDashboardTile(sales: false,
-              onTap: () => openPage('اعتماد سندات القبض',
-                const PendingReceiptPage(owner: true))),
-            tile('سندات القبض', Icons.receipt_long,
-              () => openPage('سندات القبض', ReceiptVouchers(owner: true, branchId: branchId)),
-              accent: const Color(0xFF45D483)),
-            tile('سندات صرف الموردين', Icons.receipt,
-              () => openPage('سندات صرف الموردين', const SupplierPaymentVouchers()),
-              accent: const Color(0xFFFFC857)),
-            tile('حركة المنتجات', Icons.sync_alt,
-              () => openPage('حركة المنتجات', const ItemMovementReport()),
-              accent: const Color(0xFF51F2B0)),
-          ],
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: SizedBox(height: 90, child: Row(children: [
+          Expanded(child: PendingApprovalDashboardTile(sales: true, onTap: () =>
+            openPage('اعتماد فواتير المبيعات', const PendingSalesPage(owner: true)))),
+          const SizedBox(width: 8),
+          Expanded(child: PendingApprovalDashboardTile(sales: false, onTap: () =>
+            openPage('اعتماد سندات القبض', const PendingReceiptPage(owner: true)))),
+        ])),
       ),
+      VibManagerModuleHub(uid: uid, branchId: branchId, openPage: openPage),
     ],
   );
 }
+
 
 // Compares only ACTIVE product ids. Zero stock is still a visible item.
 ({List<String> newlyAvailable, List<String> noLongerActive})
@@ -2499,6 +2469,7 @@ Future<void> productDialog(BuildContext context, {String? id, Map<String, dynami
   final category = TextEditingController(text: '${data?['category'] ?? ''}');
   final code = TextEditingController(text: '${data?['code'] ?? ''}');
   final barcode = TextEditingController(text: '${data?['barcode'] ?? ''}');
+  final extraBarcodes = TextEditingController(text: catalogExtraBarcodes(data).join('\n'));
   final description = TextEditingController(text: '${data?['description'] ?? ''}');
   final price2 = TextEditingController(text: '${data?['price2'] ?? ''}');
   final price3 = TextEditingController(text: '${data?['price3'] ?? ''}');
@@ -2508,7 +2479,9 @@ Future<void> productDialog(BuildContext context, {String? id, Map<String, dynami
     TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المنتج')),
     TextField(controller: category, decoration: const InputDecoration(labelText: 'الفئة')),
     TextField(controller: code, decoration: const InputDecoration(labelText: 'كود الصنف')),
-    TextField(controller: barcode, decoration: const InputDecoration(labelText: 'الباركود')),
+    TextField(controller: barcode, decoration: const InputDecoration(labelText: 'الباركود الأساسي')),
+    TextField(controller: extraBarcodes, minLines: 1, maxLines: 4,
+      decoration: const InputDecoration(labelText: 'باركودات إضافية (اختياري)', hintText: 'كل باركود في سطر مستقل')),
     TextField(controller: description, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف الصنف')),
     TextField(controller: reorderLevel, keyboardType:TextInputType.number,
       decoration: const InputDecoration(labelText: 'حد إعادة الطلب (اختياري)')),
@@ -2544,11 +2517,17 @@ Future<void> productDialog(BuildContext context, {String? id, Map<String, dynami
         return;
       }
       final ref = id == null ? db.collection('products').doc() : db.collection('products').doc(id);
+      final newBarcodes = catalogParseBarcodes(extraBarcodes.text, primary: barcode.text);
+      final originalBarcodes = catalogExtraBarcodes(data);
+      final barcodesChanged = newBarcodes.join('\n') != originalBarcodes.join('\n');
       final originalCost=validRecordedCost(data?['purchasePrice']);
       final changedCost=unitCost!=null && (id==null || originalCost==null || (unitCost-originalCost).abs()>0.0000001);
       try { await db.runTransaction((tx) async {
         final live=id==null ? null : (await tx.get(ref)).data();
         if(id!=null && live==null) throw StateError('الصنف غير متاح');
+        if (barcodesChanged && live != null && catalogExtraBarcodes(live).join('\n') != originalBarcodes.join('\n')) {
+          throw StateError('الباركودات اتغيرت أثناء التعديل؛ أعد فتح الصنف');
+        }
         if(changedCost && live!=null && validRecordedCost(live['purchasePrice'])!=originalCost) {
           throw StateError('التكلفة اتغيرت أثناء التعديل؛ أعد فتح الصنف');
         }
@@ -2558,6 +2537,7 @@ Future<void> productDialog(BuildContext context, {String? id, Map<String, dynami
         if (changedCost && live!=null && usesMovingAverage(live)) 'averageCostPurchaseId':live['lastPurchaseId'],
         if (changedCost && live!=null && usesMovingAverage(live)) 'averageCostNeedsReview':false,
         'code':code.text.trim(), 'barcode':barcode.text.trim(), 'description':description.text.trim(),
+        if (barcodesChanged || id == null) 'additionalBarcodes': newBarcodes,
         if(tier2 != null) 'price2':tier2 else if(id != null) 'price2':FieldValue.delete(),
         if(tier3 != null) 'price3':tier3 else if(id != null) 'price3':FieldValue.delete(),
         if(reorder != null) 'reorderLevel':reorder else if(id != null) 'reorderLevel':FieldValue.delete(),

@@ -37,4 +37,13 @@ void main() {
     expect(catalogWeightedCost(oldQuantity:100,oldCost:null,newQuantity:20,newCost:120), isNull);
     expect(catalogWeightedCost(oldQuantity:-1,oldCost:135,newQuantity:20,newCost:120), isNull);
   });
+  test('multiple barcode aliases preserve leading zeroes and deduplicate normalized codes', () {
+    final parsed = catalogParseBarcodes('00123\n٠٠١٢٣،0456\n00099', primary: '0456');
+    expect(parsed, ['00123', '00099']);
+    final product = {'barcode': '0456', 'additionalBarcodes': parsed};
+    expect(catalogExtraBarcodes(product), ['00123', '00099']);
+    expect(catalogProductMatches('صنف', 'id', catalogProductCodes(product), '٠٠٠٩٩'), isTrue);
+    expect(catalogExtraBarcodes({'barcode':'01'}), isEmpty);
+    expect(catalogExtraBarcodes({'barcode':'01','additionalBarcodes':['01','٢٢','22']}), ['٢٢']);
+  });
 }
