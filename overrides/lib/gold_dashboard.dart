@@ -44,11 +44,59 @@ class VibStaffAccessGate extends StatelessWidget {
     });
 }
 
+// Reuse the approved artwork at its exact aspect ratio; replace only the
+// misspelled name with live text and keep the original metallic title.
+class VibGoldManagerName extends StatelessWidget {
+  final double scale;
+  const VibGoldManagerName({super.key,required this.scale});
+  @override Widget build(BuildContext context)=>ColoredBox(color:Colors.black,
+    child:Center(child:ShaderMask(
+      shaderCallback:(rect)=>const LinearGradient(
+        begin:Alignment.topCenter,end:Alignment.bottomCenter,
+        colors:[Color(0xFFFFF7C7),Color(0xFFFFD755),Color(0xFFA36300),Color(0xFFFFE990)]
+      ).createShader(rect),
+      child:Text('علاء الجندي',textAlign:TextAlign.center,
+        style:TextStyle(color:Colors.white,fontSize:54*scale,fontWeight:FontWeight.bold,height:1.1)),
+    )));
+}
+
+class VibGoldHeader extends StatelessWidget {
+  const VibGoldHeader({super.key});
+  @override Widget build(BuildContext context)=>ColoredBox(color:Colors.black,
+    child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(
+      constraints:const BoxConstraints(maxWidth:620),
+      child:LayoutBuilder(builder:(context,box){
+        final scale=box.maxWidth/940;
+        return SizedBox(width:box.maxWidth,height:330*scale,
+          child:Stack(clipBehavior:Clip.hardEdge,children:[
+            Positioned(left:0,right:0,top:0,height:1672*scale,
+              child:Image.asset('assets/vib-gold-dashboard.webp',fit:BoxFit.fill,
+                excludeFromSemantics:true,filterQuality:FilterQuality.high)),
+            Positioned(left:0,right:0,top:215*scale,height:115*scale,
+              child:VibGoldManagerName(scale:scale)),
+          ]));
+      }),
+    )));
+}
+
+// The layout is independent of Firestore so its order is widget-testable.
+class VibGoldManagerHomeLayout extends StatelessWidget {
+  final Widget summary, approvals, tiles;
+  const VibGoldManagerHomeLayout({super.key,required this.summary,required this.approvals,required this.tiles});
+  @override Widget build(BuildContext context)=>ColoredBox(color:Colors.black,
+    child:ListView(padding:const EdgeInsets.only(bottom:16),children:[
+      const VibGoldHeader(key:ValueKey('vib-gold-manager-header')),
+      summary,
+      approvals,
+      tiles,
+    ]));
+}
+
 class VibGoldDashboard extends StatelessWidget {
-  final bool staff;
+  final bool staff, showHeader;
   final List<VibManagerSection> sections;
   final void Function(VibManagerSection) onOpen;
-  const VibGoldDashboard({super.key,this.staff=false,required this.sections,required this.onOpen});
+  const VibGoldDashboard({super.key,this.staff=false,this.showHeader=true,required this.sections,required this.onOpen});
   static const _artWidth=940.0, _artHeight=1672.0;
   static const _left=<double>[481,14];
   static const _tops=<double>[346,599,856,1112,1367];
@@ -59,12 +107,15 @@ class VibGoldDashboard extends StatelessWidget {
       constraints:const BoxConstraints(maxWidth:620),
       child:LayoutBuilder(builder:(context,box){
         final scale=box.maxWidth/_artWidth;
-        return SizedBox(width:box.maxWidth,height:_artHeight*scale,child:Stack(
-          textDirection:TextDirection.ltr,
+        final offset=showHeader?0.0:330.0;
+        return SizedBox(width:box.maxWidth,height:(_artHeight-offset)*scale,child:Stack(
+          clipBehavior:Clip.hardEdge,textDirection:TextDirection.ltr,
           children:[
-            Positioned.fill(child:Image.asset('assets/vib-gold-dashboard.webp',
+            Positioned(left:0,right:0,top:-offset*scale,height:_artHeight*scale,child:Image.asset('assets/vib-gold-dashboard.webp',
               fit:BoxFit.fill,excludeFromSemantics:true,filterQuality:FilterQuality.high)),
-            if(staff) Positioned(left:0,right:0,top:0,height:330*scale,child:ColoredBox(
+            if(showHeader && !staff) Positioned(left:0,right:0,top:215*scale,height:115*scale,
+              child:VibGoldManagerName(scale:scale)),
+            if(showHeader && staff) Positioned(left:0,right:0,top:0,height:330*scale,child:ColoredBox(
               color:Colors.black,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
                 ShaderMask(
                   shaderCallback:(rect)=>const LinearGradient(
@@ -77,11 +128,11 @@ class VibGoldDashboard extends StatelessWidget {
                 Container(width:660*scale,height:4*scale,decoration:const BoxDecoration(
                   gradient:LinearGradient(colors:[Colors.black,Color(0xFFFFD94C),Colors.black]))),
                 SizedBox(height:15*scale),
-                Text('على الجندى',style:TextStyle(color:const Color(0xFFFFD655),fontSize:54*scale,fontWeight:FontWeight.bold)),
+                Text('علاء الجندي',style:TextStyle(color:const Color(0xFFFFD655),fontSize:54*scale,fontWeight:FontWeight.bold)),
               ]),
             )),
             for(var i=0;i<sections.length && i<10;i++)
-              Positioned(left:_left[i%2]*scale,top:_tops[i~/2]*scale,
+              Positioned(left:_left[i%2]*scale,top:(_tops[i~/2]-offset)*scale,
                 width:445*scale,height:226*scale,
                 child:Semantics(label:sections[i].title,button:true,
                   child:Material(color:Colors.transparent,child:InkWell(

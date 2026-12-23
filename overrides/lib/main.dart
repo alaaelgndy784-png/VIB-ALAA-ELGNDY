@@ -1087,6 +1087,22 @@ class _LoginPageState extends State<LoginPage> {
   );
 }
 
+const homeGold = Color(0xFFFFD66E);
+const homeGoldLabel = Color(0xFFFFE6AB);
+const homeGoldSurface = LinearGradient(
+  begin:Alignment.topLeft,end:Alignment.bottomRight,
+  colors:[Color(0xFF242015),Colors.black,Color(0xFF100E08)],
+);
+const homeGoldMetal = LinearGradient(
+  begin:Alignment.topCenter,end:Alignment.bottomCenter,
+  colors:[Color(0xFFFFF5C3),Color(0xFFFFD45A),Color(0xFFAE7418),Color(0xFFFFE69A)],
+);
+Widget homeGoldIcon(IconData icon,{double size=24})=>ShaderMask(
+  shaderCallback:(rect)=>homeGoldMetal.createShader(rect),
+  child:Icon(icon,color:Colors.white,size:size));
+final homeGoldButtonStyle=OutlinedButton.styleFrom(
+  foregroundColor:homeGold,side:const BorderSide(color:homeGold),
+  backgroundColor:const Color(0xFF100E08));
 const managerNavy = Color(0xFF030B17);
 const managerSurface = Color(0xFF091726);
 const managerBorder = Color(0xFF263B56);
@@ -1110,7 +1126,7 @@ class OfflineCacheNotice extends StatelessWidget {
             snapshot.hasError ? 'تعذر التأكد من حالة المزامنة'
               : !snapshot.hasData ? 'جاري التحقق من المزامنة'
               : 'المزامنة متصلة',
-            style: const TextStyle(color: Color(0xFF8D9FB5), fontSize: 11))));
+            style: const TextStyle(color: homeGoldLabel, fontSize: 11))));
         final pending=snapshot.data?.metadata.hasPendingWrites??false;
         return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
           stream:pendingSalesQuery(true).where('status',isEqualTo:'pending').snapshots(includeMetadataChanges:true),
@@ -1261,19 +1277,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final owner = widget.role == 'owner';
     if (owner) {
       return Theme(
-        data: managerTheme(context),
+        data: managerTheme(context).copyWith(colorScheme:managerTheme(context).colorScheme.copyWith(
+          primary:homeGold,secondary:homeGold,surface:Colors.black)),
         child: Scaffold(
-          body: Column(children: [
+          backgroundColor:Colors.black,
+          body: SafeArea(bottom:false,child: Column(children: [
             const OfflineCacheNotice(),
             const ManagerSaleEditQueueNotice(),
-            Expanded(child: SafeArea(bottom:false,child: OwnerDashboard(
+            Expanded(child: OwnerDashboard(
               uid: widget.uid,
               branchId: widget.branchId,
               managerName: widget.name,
               openPage: openPage,
-            ))),
-          ]),
-          bottomNavigationBar: NavigationBar(
+            )),
+          ])),
+          bottomNavigationBar: NavigationBarTheme(
+            data:NavigationBarThemeData(labelTextStyle:WidgetStateProperty.resolveWith((states)=>
+              TextStyle(color:states.contains(WidgetState.selected)?homeGold:homeGoldLabel,fontSize:11))),
+            child:NavigationBar(
             backgroundColor:Colors.black,
             indicatorColor:const Color(0xFF544100),
             selectedIndex: 0,
@@ -1290,7 +1311,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               NavigationDestination(icon: Icon(Icons.settings_outlined,color:gold), label: 'الإعدادات'),
               NavigationDestination(icon: Icon(Icons.person_outline,color:gold), label: 'حسابي'),
             ],
-          ),
+          )),
         ),
       );
     }
@@ -1338,13 +1359,9 @@ class DashboardActionTile extends StatelessWidget {
       onTap: onTap,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF111D2E), Color(0xFF071321)],
-          ),
+          gradient: homeGoldSurface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: accent.withValues(alpha: .58), width: 1),
+          border: Border.all(color: accent.withValues(alpha: .9), width: 1),
           boxShadow: [BoxShadow(color: accent.withValues(alpha: .07), blurRadius: 10, spreadRadius: 0)],
         ),
         child: ConstrainedBox(
@@ -1359,13 +1376,13 @@ class DashboardActionTile extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [accent.withValues(alpha: .19), accent.withValues(alpha: .06)],
+                colors: [const Color(0xFF48330A), const Color(0xFF110B02)],
               ),
               borderRadius: BorderRadius.circular(13),
               border: Border.all(color: accent.withValues(alpha: .68), width: 1),
               boxShadow: [BoxShadow(color: accent.withValues(alpha: .10), blurRadius: 8)],
             ),
-            child: Icon(icon, color: accent, size: 24),
+            child: homeGoldIcon(icon, size: 28),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -1429,7 +1446,7 @@ class _PendingApprovalDashboardTileState extends State<PendingApprovalDashboardT
           Positioned.fill(child: DashboardActionTile(
             title: widget.sales ? 'اعتماد فواتير المبيعات' : 'اعتماد سندات القبض',
             icon: widget.sales ? Icons.fact_check_outlined : Icons.approval_outlined,
-            accent: widget.sales ? const Color(0xFFFFC857) : const Color(0xFF32E69B),
+            accent: homeGold,
             onTap: widget.onTap)),
           if (count > 0) Positioned(
             top: -5, right: -2,
@@ -1439,7 +1456,7 @@ class _PendingApprovalDashboardTileState extends State<PendingApprovalDashboardT
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(color: const Color(0xFFDD4141),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF071321), width: 2)),
+                border: Border.all(color: Colors.black, width: 2)),
               child: Text(count > 99 ? '99+' : '$count',
                 style: const TextStyle(color: Colors.white, fontSize: 12,
                   fontWeight: FontWeight.bold))))),
@@ -1464,11 +1481,11 @@ Widget vibDashboardMetricIcon(IconData symbol, Color accent) => Container(
   width: 34, height: 34,
   alignment: Alignment.center,
   decoration: BoxDecoration(
-    color: accent.withValues(alpha: .14),
+    gradient: homeGoldSurface,
     borderRadius: BorderRadius.circular(10),
     border: Border.all(color: accent.withValues(alpha: .65), width: 1),
   ),
-  child: Icon(symbol, color: accent, size: 23),
+  child: homeGoldIcon(symbol, size: 23),
 );
 
 class DashboardMetric extends StatefulWidget {
@@ -1546,7 +1563,7 @@ class _DashboardMetricState extends State<DashboardMetric> {
             const SizedBox(height: 4),
             SizedBox(height: 24, child: Center(child: Text(label, textAlign: TextAlign.center,
               maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFFB8C5D9), fontSize: 11)))),
+              style: const TextStyle(color: homeGoldLabel, fontSize: 11)))),
             const SizedBox(height: 4),
             FittedBox(fit: BoxFit.scaleDown, child: Text(value,
               style: TextStyle(color: accent, fontSize: 17, fontWeight: FontWeight.w800))),
@@ -1622,14 +1639,14 @@ class _DashboardCustomerPaymentsMetricState extends State<DashboardCustomerPayme
             }
             return Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                vibDashboardMetricIcon(dashboardPaymentsIcon, const Color(0xFF45D483)),
+                vibDashboardMetricIcon(dashboardPaymentsIcon, homeGold),
                 const SizedBox(height: 4),
                 const SizedBox(height: 24, child: Center(child: Text('السداد',
                   maxLines: 1, textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFFB8C5D9), fontSize: 11)))),
+                  style: TextStyle(color: homeGoldLabel, fontSize: 11)))),
                 const SizedBox(height: 4),
                 FittedBox(fit: BoxFit.scaleDown, child: Text(amount,
-                  style: const TextStyle(color: Color(0xFF45D483),
+                  style: const TextStyle(color: homeGold,
                     fontSize: 17, fontWeight: FontWeight.w800))),
                 // Reserve warning space to stop the entire action grid jumping
                 // when Firestore switches from cached to server data.
@@ -1703,17 +1720,17 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
           }
           return Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              vibDashboardMetricIcon(dashboardProfitsIcon, const Color(0xFFFFC857)),
+              vibDashboardMetricIcon(dashboardProfitsIcon, homeGold),
               const SizedBox(height: 4),
               SizedBox(height: 24, child: Center(child: Text(isLoss ? 'صافي الخسارة' : 'صافي الربح',
                 textAlign: TextAlign.center, maxLines: 1,
-                style: TextStyle(color: isLoss ? Colors.redAccent : const Color(0xFFB8C5D9), fontSize: 11)))),
+                style: TextStyle(color: isLoss ? Colors.redAccent : homeGoldLabel, fontSize: 11)))),
               const SizedBox(height: 4),
               Tooltip(
                 message: hasMissingCost ? 'بعض الفواتير لا تحتوي على تكلفة الشراء وقت البيع' :
                   'صافي الربح حسب التكلفة المثبتة في فاتورة البيع، بعد المرتجعات والمصروفات',
                 child: FittedBox(fit: BoxFit.scaleDown, child: Text(value,
-                  style: TextStyle(color: isLoss && !hasMissingCost ? Colors.redAccent : const Color(0xFFFFC857),
+                  style: TextStyle(color: isLoss && !hasMissingCost ? Colors.redAccent : homeGold,
                     fontSize: 17, fontWeight: FontWeight.w800))),
               ),
               if (salesSnap.hasError || returnsSnap.hasError || expensesSnap.hasError)
@@ -1730,8 +1747,9 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
 class DashboardSummaryCard extends StatefulWidget {
   final bool owner;
   final String? actorId;
+  final VoidCallback? onOpenNotice;
   final void Function(DateTime from, DateTime to)? onOpenProfit;
-  const DashboardSummaryCard({super.key, required this.owner, this.actorId, this.onOpenProfit});
+  const DashboardSummaryCard({super.key, required this.owner, this.actorId, this.onOpenProfit,this.onOpenNotice});
 
   @override
   State<DashboardSummaryCard> createState() => _DashboardSummaryCardState();
@@ -1774,10 +1792,10 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
         ? <Widget>[
             DashboardMetric(label: 'المبيعات', collection: 'sales', valueField: 'total', selectedDay: metricDay,
               fromDate: selectedFrom, toDate: selectedTo,
-              accent: const Color(0xFF31E59A), icon: dashboardSalesIcon),
+              accent: homeGold, icon: dashboardSalesIcon),
             DashboardMetric(label: 'المشتريات', collection: 'purchases', valueField: 'total', selectedDay: metricDay,
               fromDate: selectedFrom, toDate: selectedTo,
-              accent: const Color(0xFF55B8FF), icon: dashboardPurchasesIcon),
+              accent: homeGold, icon: dashboardPurchasesIcon),
             DashboardCustomerPaymentsMetric(from: selectedFrom, to: selectedTo),
             DashboardGrossProfitMetric(from: selectedFrom, to: selectedTo),
           ]
@@ -1792,26 +1810,29 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
     final title = owner ? 'ملخص الفواتير' : 'ملخص اليوم';
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      decoration: BoxDecoration(color: const Color(0xFF081526), borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF31445E))),
+      decoration: BoxDecoration(gradient:homeGoldSurface,borderRadius:BorderRadius.circular(20),
+        border: Border.all(color:homeGold.withValues(alpha:.88),width:1.2),
+        boxShadow:[BoxShadow(color:homeGold.withValues(alpha:.08),blurRadius:10)]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 0),
           child: Row(children: [
             Container(width: 31, height: 31,
-              decoration: BoxDecoration(color: const Color(0xFF0D1C30), borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: const Color(0xFF35435A))),
-              child: const Icon(Icons.calendar_month_outlined, color: gold, size: 19)),
+              decoration: BoxDecoration(gradient:homeGoldSurface,borderRadius:BorderRadius.circular(9),
+                border: Border.all(color:homeGold)),
+              child: homeGoldIcon(Icons.calendar_month_outlined,size:19)),
             const SizedBox(width: 8),
-            Expanded(child: Text(title, style: TextStyle(color: owner ? gold : Colors.white,
+            Expanded(child: Text(title, style: TextStyle(color: owner ? homeGold : Colors.white,
               fontWeight: FontWeight.bold, fontSize: 16))),
-            if (owner) TextButton(onPressed: () => setState(() {
+            if (owner) TextButton(style:TextButton.styleFrom(foregroundColor:homeGold),onPressed: () => setState(() {
               selectedFrom = selectedTo = _dashboardStartOfDay();
             }), child: const Text('اليوم')),
+            if(widget.onOpenNotice!=null) DashboardNoticeButton(onTap:widget.onOpenNotice!),
           ])),
         if (owner) Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 2),
           child: Row(children: [
             Expanded(child: OutlinedButton.icon(
+              style:homeGoldButtonStyle,
               onPressed: () => _selectDate(from: true),
               icon: const Icon(Icons.event, size: 16),
               label: FittedBox(fit: BoxFit.scaleDown,
@@ -1819,6 +1840,7 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(
+              style:homeGoldButtonStyle,
               onPressed: () => _selectDate(from: false),
               icon: const Icon(Icons.event_available, size: 16),
               label: FittedBox(fit: BoxFit.scaleDown,
@@ -1835,8 +1857,9 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: OutlinedButton.icon(
             key: const ValueKey('dashboard-open-profit-loss'),
+            style:homeGoldButtonStyle,
             onPressed: () => widget.onOpenProfit!(selectedFrom, selectedTo),
-            icon: const Icon(Icons.analytics_outlined, color: gold),
+            icon: const Icon(Icons.analytics_outlined, color: homeGold),
             label: const Text('قائمة الأرباح والخسائر بالتفصيل'),
           ),
         ),
@@ -1850,23 +1873,23 @@ class DashboardNoticeButton extends StatelessWidget {
   const DashboardNoticeButton({super.key, required this.onTap});
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 50, height: 50,
+    width: 42, height: 42,
     child: Stack(clipBehavior: Clip.none, children: [
       Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF101D31), shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF314562)),
+          gradient:homeGoldSurface, shape: BoxShape.circle,
+          border: Border.all(color:homeGold),
         ),
         child: IconButton(
           tooltip: 'الإشعارات',
           onPressed: onTap,
-          icon: const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 24),
+          icon: homeGoldIcon(Icons.notifications_none_rounded,size:24),
         ),
       ),
       Positioned(right: 6, top: 5, child: Container(
         width: 9, height: 9,
         decoration: BoxDecoration(color: const Color(0xFFFFD477), shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF101D31), width: 1)),
+          border: Border.all(color: Colors.black, width: 1)),
       )),
     ]),
   );
@@ -2275,14 +2298,10 @@ class OwnerDashboard extends StatelessWidget {
   final void Function(String title, Widget child) openPage;
   const OwnerDashboard({super.key, required this.uid, required this.branchId, required this.openPage, this.managerName = ''});
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.only(bottom: 16),
-    children: [
-      VibManagerModuleHub(uid: uid, branchId: branchId, openPage: openPage),
-      Align(alignment:Alignment.center,child:DashboardNoticeButton(onTap: () => openStaffChat(context, owner: true))),
-      DashboardSummaryCard(owner: true, onOpenProfit: (from, to) =>
+  Widget build(BuildContext context) => VibGoldManagerHomeLayout(
+      summary:DashboardSummaryCard(owner: true,onOpenNotice:()=>openStaffChat(context,owner:true), onOpenProfit: (from, to) =>
         openPage('الأرباح والخسائر', ProfitBreakdownReport(initialFrom: from, initialTo: to))),
-      Padding(
+      approvals:Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: SizedBox(height: 90, child: Row(children: [
           Expanded(child: PendingApprovalDashboardTile(sales: true, onTap: () =>
@@ -2292,7 +2311,7 @@ class OwnerDashboard extends StatelessWidget {
             openPage('اعتماد سندات القبض', const PendingReceiptPage(owner: true)))),
         ])),
       ),
-    ],
+      tiles:VibManagerModuleHub(uid:uid,branchId:branchId,openPage:openPage,showHeader:false),
   );
 }
 

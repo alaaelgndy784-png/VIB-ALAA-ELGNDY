@@ -27,4 +27,30 @@ void main(){
     expect(tapped,sections.map((s)=>s.id).toList());
     expect(tester.takeException(),isNull);
   });
+  testWidgets('manager summary and approvals precede the original ten tiles',(tester)async{
+    tester.view.physicalSize=const Size(360,940); tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final tapped=<String>[];
+    final sections=vibManagerSections('manager','main',(_,__){});
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:
+      VibGoldManagerHomeLayout(
+        summary:const SizedBox(key:ValueKey('summary'),height:240),
+        approvals:const SizedBox(key:ValueKey('approval'),height:90),
+        tiles:VibGoldDashboard(showHeader:false,sections:sections,onOpen:(s)=>tapped.add(s.id)),
+      ))));
+    await tester.pump();
+    expect(find.text('علاء الجندي'),findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('vib-gold-manager-header'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('summary'))).dy));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('summary'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('approval'))).dy));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('approval'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('vib-section-sales'))).dy));
+    for(final section in sections){
+      final tile=find.byKey(ValueKey('vib-section-${section.id}'));
+      await tester.ensureVisible(tile); await tester.tap(tile);
+    }
+    expect(tapped,sections.map((s)=>s.id).toList());
+    expect(tester.takeException(),isNull);
+  });
 }

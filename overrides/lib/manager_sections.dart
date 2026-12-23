@@ -123,12 +123,13 @@ List<VibManagerSection> vibManagerSections(String uid, String branchId,
 class VibManagerModuleHub extends StatelessWidget {
   final String uid, branchId;
   final void Function(String, Widget) openPage;
-  const VibManagerModuleHub({super.key, required this.uid, required this.branchId, required this.openPage});
+  final bool showHeader;
+  const VibManagerModuleHub({super.key, required this.uid, required this.branchId, required this.openPage,this.showHeader=true});
 
   @override
   Widget build(BuildContext context) {
     final sections = vibManagerSections(uid, branchId, openPage);
-    return VibGoldDashboard(sections:sections,
+    return VibGoldDashboard(sections:sections,showHeader:showHeader,
       onOpen:(section)=>openPage(section.title,VibManagerSectionPage(section:section)));
   }
 }
