@@ -1274,6 +1274,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ))),
           ]),
           bottomNavigationBar: NavigationBar(
+            backgroundColor:Colors.black,
+            indicatorColor:const Color(0xFF544100),
             selectedIndex: 0,
             onDestinationSelected: (index) {
               if (index == 1) openPage('الأرباح والخسائر', const ProfitBreakdownReport());
@@ -1282,11 +1284,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               if (index == 4) openPage('حسابي', ManagerProfilePage(name: widget.name, onSignOut: _signOut));
             },
             destinations: const [
-              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
-              NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'التقارير'),
-              NavigationDestination(icon: Icon(Icons.groups_outlined), label: 'اعتماد الموظفين'),
-              NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
-              NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
+              NavigationDestination(icon: Icon(Icons.home_outlined,color:gold), selectedIcon: Icon(Icons.home,color:gold), label: 'الرئيسية'),
+              NavigationDestination(icon: Icon(Icons.bar_chart_outlined,color:gold), label: 'التقارير'),
+              NavigationDestination(icon: Icon(Icons.groups_outlined,color:gold), label: 'اعتماد الموظفين'),
+              NavigationDestination(icon: Icon(Icons.settings_outlined,color:gold), label: 'الإعدادات'),
+              NavigationDestination(icon: Icon(Icons.person_outline,color:gold), label: 'حسابي'),
             ],
           ),
         ),
