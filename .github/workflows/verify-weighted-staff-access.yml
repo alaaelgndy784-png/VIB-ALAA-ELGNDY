@@ -1,0 +1,35 @@
+name: Verify production-weighted staff section rules in isolated emulator
+on:
+  push:
+    branches: ['test/live-weighted-section-rules-20261223']
+    paths: 
+      - 'security/weighted-staff-access/**'
+      - '.github/workflows/verify-weighted-staff-access.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Use candidate in emulator only
+        run: |
+          cp security/weighted-staff-access/firestore.rules overrides/firebase/firestore.rules
+          cp security/weighted-staff-access/transactions.test.cjs overrides/firebase/rules-tests/weighted-access.test.cjs
+          sha256sum overrides/firebase/firestore.rules
+      - name: Install existing locked test dependencies
+        working-directory: overrides/firebase/rules-tests
+        run: npm ci
+      - name: Test permission enforcement and weighted accounting
+        working-directory: overrides/firebase/rules-tests
+        run: |
+          npx --no-install firebase --config ../firebase.json emulators:exec --only firestore --project demo-vib 'node --test --test-name-pattern="section permissions default|expense read grant|staff can list only|staff reads main stock|employee customer creation|customer-add permission|employee presence|employee visits|^[1-4] lines paid|cash sale without customer|missing .* rejects atomically|inactive employee denied|maximum mixed invoice|first mixed sale|five staff lines|orphan stock movement|staff sends message|other employee cannot read|inactive and signed out cannot access chats|messages are immutable|staff reads print branding|permitted employee purchases|employee purchase missing|purchase permission defaults denied|employee purchase rejects|employee purchase permission cannot|owner stock edits still work|permitted employee price|unpermitted price|revoked price permission|employee submits a receipt request|five and fifty item drafts|only submitting staff or owner|weighted grant|weighted stale cost|closed employee cannot" weighted-access.test.cjs'
