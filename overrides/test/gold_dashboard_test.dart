@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vib_sales/main.dart';
 
 void main(){
@@ -84,5 +85,44 @@ void main(){
     await tester.tap(find.text('اعتماد\nالسندات'));
     expect(tapped,['invoice','receipt']);
     expect(tester.takeException(),isNull);
+  });
+  test('font preferences persist only on the device and are bounded',()async{
+    SharedPreferences.setMockInitialValues({VibFontSizeController.storageKey:115});
+    final controller=VibFontSizeController();
+    await controller.restore();
+    expect(controller.value,115);
+    controller.select(999);expect(controller.value,125);
+    await controller.persist();
+    final reopened=VibFontSizeController();await reopened.restore();
+    expect(reopened.value,125);
+    reopened.select(0);expect(reopened.value,80);
+    expect(VibRelativeTextScaler(TextScaler.linear(1.2),1.25).scale(20),30);
+    controller.dispose();reopened.dispose();
+  });
+  testWidgets('font settings adjust actual text scaling live and restore default',(tester)async{
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize=const Size(320,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final controller=VibFontSizeController();
+    await controller.restore();
+    await tester.pumpWidget(MaterialApp(
+      builder:(context,child)=>VibFontSizeScope(controller:controller,child:child!),
+      home:Scaffold(body:Directionality(textDirection:TextDirection.rtl,
+        child:VibFontSizePage(controller:controller))),
+    ));
+    double previewScale()=>MediaQuery.textScalerOf(tester.element(find.text('معاينة الخط'))).scale(20);
+    expect(previewScale(),20);
+    for(var i=0;i<5;i++){
+      await tester.tap(find.byTooltip('تكبير الخط'));await tester.pumpAndSettle();
+    }
+    expect(controller.value,125);expect(previewScale(),25);
+    expect((await SharedPreferences.getInstance()).getInt(VibFontSizeController.storageKey),125);
+    await tester.tap(find.byTooltip('تصغير الخط'));await tester.pumpAndSettle();
+    expect(controller.value,120);
+    await tester.ensureVisible(find.text('الحجم الافتراضي'));
+    await tester.tap(find.text('الحجم الافتراضي'));await tester.pumpAndSettle();
+    expect(controller.value,100);expect(previewScale(),20);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());controller.dispose();
   });
 }

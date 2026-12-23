@@ -55,7 +55,7 @@ class VibGoldManagerName extends StatelessWidget {
         begin:Alignment.topCenter,end:Alignment.bottomCenter,
         colors:[Color(0xFFFFF7C7),Color(0xFFFFD755),Color(0xFFA36300),Color(0xFFFFE990)]
       ).createShader(rect),
-      child:Text('علاء الجندي',textAlign:TextAlign.center,
+      child:Text('علاء الجندي',textAlign:TextAlign.center,textScaler:TextScaler.noScaling,
         style:TextStyle(color:Colors.white,fontSize:54*scale,fontWeight:FontWeight.bold,height:1.1)),
     )));
 }
@@ -122,13 +122,13 @@ class VibGoldDashboard extends StatelessWidget {
                     begin:Alignment.topCenter,end:Alignment.bottomCenter,
                     colors:[Color(0xFFFFF7C7),Color(0xFFFFD755),Color(0xFFA36300),Color(0xFFFFE990)]
                   ).createShader(rect),
-                  child:Text('VIB Staff',style:TextStyle(color:Colors.white,fontSize:95*scale,
+                  child:Text('VIB Staff',textScaler:TextScaler.noScaling,style:TextStyle(color:Colors.white,fontSize:95*scale,
                     fontWeight:FontWeight.w800,fontFamily:'serif',height:1.1)),
                 ),
                 Container(width:660*scale,height:4*scale,decoration:const BoxDecoration(
                   gradient:LinearGradient(colors:[Colors.black,Color(0xFFFFD94C),Colors.black]))),
                 SizedBox(height:15*scale),
-                Text('علاء الجندي',style:TextStyle(color:const Color(0xFFFFD655),fontSize:54*scale,fontWeight:FontWeight.bold)),
+                Text('علاء الجندي',textScaler:TextScaler.noScaling,style:TextStyle(color:const Color(0xFFFFD655),fontSize:54*scale,fontWeight:FontWeight.bold)),
               ]),
             )),
             for(var i=0;i<sections.length && i<10;i++)

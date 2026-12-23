@@ -164,6 +164,7 @@ Future<FirebaseOptions> _firebaseOptionsForThisApp() async {
 }
 
 Future<FirebaseApp> _initializeVibFirebase() async {
+  await vibFontSizeController.restore();
   final options = await _firebaseOptionsForThisApp();
   final app = await Firebase.initializeApp(options: options);
   // Keep Firestore's Android cache enabled so previously loaded business data
@@ -409,6 +410,121 @@ TextTheme vibReadableTextTheme(TextTheme source) {
   );
 }
 
+// Font size is a local preference, not a business setting or a permission.
+class VibFontSizeController extends ValueNotifier<int> {
+  static const storageKey='vib.ui.font.percent';
+  static const minimum=80,maximum=125,defaultPercent=100,step=5;
+  VibFontSizeController():super(defaultPercent);
+  Future<void> restore() async {
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      select(prefs.getInt(storageKey)??defaultPercent);
+    } catch (_) {
+      // A missing/unavailable preference must never block sign-in.
+      select(defaultPercent);
+    }
+  }
+  void select(int percent) {
+    value=percent.clamp(minimum,maximum).toInt();
+  }
+  Future<void> persist() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!await prefs.setInt(storageKey,value))throw StateError('تعذر حفظ حجم الخط');
+  }
+}
+final vibFontSizeController=VibFontSizeController();
+
+// Retain the device's accessibility text scaler at 100%. At other settings,
+// compose the app preference with each size the device would have rendered.
+class VibRelativeTextScaler extends TextScaler {
+  final TextScaler base;
+  final double factor;
+  const VibRelativeTextScaler(this.base,this.factor);
+  @override double scale(double fontSize)=>base.scale(fontSize)*factor;
+  @override double get textScaleFactor=>scale(14)/14;
+  @override bool operator ==(Object other)=>other is VibRelativeTextScaler &&
+    other.base==base && other.factor==factor;
+  @override int get hashCode=>Object.hash(base,factor);
+}
+class VibFontSizeScope extends StatelessWidget {
+  final VibFontSizeController controller;
+  final Widget child;
+  const VibFontSizeScope({super.key,required this.controller,required this.child});
+  @override Widget build(BuildContext context)=>ValueListenableBuilder<int>(
+    valueListenable:controller,child:child,
+    builder:(context,percent,child){
+      final media=MediaQuery.of(context);
+      final scaler=percent==VibFontSizeController.defaultPercent?media.textScaler:
+        VibRelativeTextScaler(media.textScaler,percent/100);
+      return MediaQuery(data:media.copyWith(textScaler:scaler),child:child!);
+    },
+  );
+}
+class VibFontSizePage extends StatelessWidget {
+  final VibFontSizeController? controller;
+  const VibFontSizePage({super.key,this.controller});
+  Future<void> _save(BuildContext context,VibFontSizeController settings) async {
+    try { await settings.persist(); }
+    catch (_) {
+      if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('تم تغيير الحجم مؤقتًا، لكن تعذر حفظه على الجهاز. حاول مرة أخرى.')));
+    }
+  }
+  @override Widget build(BuildContext context) {
+    final settings=controller??vibFontSizeController;
+    return ColoredBox(color:Colors.black,child:ValueListenableBuilder<int>(
+      valueListenable:settings,builder:(context,percent,_){
+        void change(int next){settings.select(next);unawaited(_save(context,settings));}
+        return ListView(padding:const EdgeInsets.all(16),children:[
+          VibGoldPanel(radius:22,thickness:3,
+            child:Padding(padding:const EdgeInsets.all(16),child:Column(
+              crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                const Icon(Icons.format_size_rounded,color:homeGold,size:38),
+                const SizedBox(height:12),
+                const Text('حجم الخط',textAlign:TextAlign.center,
+                  style:TextStyle(color:homeGold,fontSize:22,fontWeight:FontWeight.w900)),
+                const SizedBox(height:8),
+                const Text('غيّر حجم الكتابة على هذا الجهاز. يظهر التغيير فورًا ويُحفظ تلقائيًا.',
+                  textAlign:TextAlign.center,style:TextStyle(color:homeGoldLabel)),
+                const SizedBox(height:14),
+                Text('$percent%',textAlign:TextAlign.center,style:const TextStyle(
+                  color:homeGold,fontSize:30,fontWeight:FontWeight.w900)),
+                Row(children:[
+                  IconButton(tooltip:'تصغير الخط',icon:const Icon(Icons.remove_circle_outline,color:homeGold,size:28),
+                    onPressed:percent>VibFontSizeController.minimum?()=>change(percent-VibFontSizeController.step):null),
+                  Expanded(child:Slider(
+                    key:const ValueKey('vib-font-size-slider'),
+                    value:percent.toDouble(),min:VibFontSizeController.minimum.toDouble(),
+                    max:VibFontSizeController.maximum.toDouble(),
+                    divisions:9,label:'$percent%',activeColor:homeGold,
+                    onChanged:(next)=>settings.select(next.round()),
+                    onChangeEnd:(_)=>unawaited(_save(context,settings)),
+                  )),
+                  IconButton(tooltip:'تكبير الخط',icon:const Icon(Icons.add_circle_outline,color:homeGold,size:28),
+                    onPressed:percent<VibFontSizeController.maximum?()=>change(percent+VibFontSizeController.step):null),
+                ]),
+                FilledButton.icon(onPressed:()=>change(VibFontSizeController.defaultPercent),
+                  style:FilledButton.styleFrom(backgroundColor:homeGold,foregroundColor:Colors.black),
+                  icon:const Icon(Icons.restart_alt),label:const Text('الحجم الافتراضي')),
+              ],
+            )),
+          ),
+          const SizedBox(height:16),
+          VibGoldPanel(radius:18,child:Padding(padding:const EdgeInsets.all(16),child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('معاينة الخط',style:TextStyle(color:homeGold,fontSize:20,fontWeight:FontWeight.w800)),
+              const SizedBox(height:8),
+              const Text('المبيعات والمشتريات',style:TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w700)),
+              const SizedBox(height:8),
+              const FittedBox(fit:BoxFit.scaleDown,child:Text('12,345.67 ج.م',
+                style:TextStyle(color:homeGold,fontSize:24,fontWeight:FontWeight.w900))),
+            ],
+          ))),
+        ]);
+      },
+    ));
+  }
+}
 class VibApp extends StatelessWidget {
   const VibApp({super.key});
   @override
@@ -444,6 +560,7 @@ class VibApp extends StatelessWidget {
         )),
       ),
     ),
+    builder:(context,child)=>VibFontSizeScope(controller:vibFontSizeController,child:child!),
     home: const Directionality(textDirection: TextDirection.rtl, child: Gate()),
   );
 }
@@ -1880,7 +1997,7 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
           ]),
         ),
         // Keep the four owner totals side by side; calculations and filters are unchanged.
-        SizedBox(height: 146, child: Row(
+        SizedBox(height:146.0+(MediaQuery.textScalerOf(context).scale(23)-23).clamp(0.0,60.0).toDouble()*1.5, child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: metrics,
         )),
@@ -2296,6 +2413,7 @@ class StaffDashboard extends StatelessWidget {
         action('staff','محادثة المدير',Icons.forum,()=>StaffChatPage(employeeId:uid,owner:false,title:'محادثة المدير')),
       ]),
       VibManagerSection('settings','الإعدادات',Icons.settings,[
+        action('settings','حجم الخط',Icons.format_size_rounded,()=>const VibFontSizePage()),
         action('settings','حسابي',Icons.person,()=>ManagerProfilePage(name:employeeName,onSignOut:onSignOut)),
       ]),
     ];
@@ -2311,14 +2429,17 @@ class ManagerProfilePage extends StatelessWidget {
   final Future<void> Function() onSignOut;
   const ManagerProfilePage({super.key, required this.name, required this.onSignOut});
   @override
-  Widget build(BuildContext context) => Center(child: Padding(
-    padding: const EdgeInsets.all(24),
+  Widget build(BuildContext context) => Center(child: SingleChildScrollView(padding:const EdgeInsets.all(24),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       const CircleAvatar(radius: 38, backgroundColor: Color(0xFF17283E),
         child: Icon(Icons.person_outline, color: gold, size: 42)),
       const SizedBox(height: 14),
       Text(name.isEmpty ? 'المدير' : name, style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20)),
       const SizedBox(height: 20),
+      OutlinedButton.icon(icon:const Icon(Icons.format_size_rounded),label:const Text('حجم الخط'),
+        onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Directionality(
+          textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('حجم الخط')),body:const VibFontSizePage()))))),
+      const SizedBox(height:12),
       FilledButton.icon(onPressed: onSignOut, icon: const Icon(Icons.logout), label: const Text('تسجيل الخروج')),
     ]),
   ));
@@ -3851,6 +3972,7 @@ class Management extends StatelessWidget {
   );
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+    option(context, 'حجم الخط', Icons.format_size_rounded, const VibFontSizePage(), highlight: true),
     option(context, 'الموظفون والصلاحيات', Icons.groups_outlined, const Staff(), highlight: true),
     option(context, 'تحصيلات الموظفين', Icons.account_balance_wallet_outlined, const EmployeeCollections(), highlight: true),
     option(context, 'الفروع والمخزون', Icons.storefront_outlined, const Branches()),

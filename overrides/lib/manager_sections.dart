@@ -110,6 +110,7 @@ List<VibManagerSection> vibManagerSections(String uid, String branchId,
       VibManagerAction('المحادثة مع الموظفين', Icons.forum_outlined, (c) => openStaffChat(c, owner: true)),
     ]),
     VibManagerSection('settings', 'الإعدادات والإدارة', Icons.settings_outlined, [
+      page('حجم الخط', Icons.format_size_rounded, () => const VibFontSizePage()),
       page('الإعدادات والطباعة والنسخ الاحتياطي', Icons.settings_outlined, () => const AppSettings()),
       page('الموظفون والصلاحيات', Icons.groups_outlined, () => const Staff()),
       page('الفروع', Icons.storefront_outlined, () => const Branches()),

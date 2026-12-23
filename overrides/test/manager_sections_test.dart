@@ -11,7 +11,7 @@ void main() {
       'cash', 'expenses', 'reports', 'staff', 'settings',
     ]);
     expect(sections.every((section) => section.actions.isNotEmpty), isTrue);
-    expect(sections.expand((section) => section.actions).length, 75);
+    expect(sections.expand((section) => section.actions).length, 76);
   });
 
   testWidgets('hub opens a section and its existing invoice page', (tester) async {
