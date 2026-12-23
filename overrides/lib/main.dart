@@ -47,6 +47,7 @@ import 'manager_invoice_discount.dart';
 import 'stock_reorder_data.dart';
 import 'catalog_invoice_details.dart';
 import 'recorded_profit_cost.dart';
+import 'profit_loss_totals.dart';
 import 'moving_weighted_average.dart';
 import 'manager_integrity_data.dart';
 part 'manager_integrity_page.dart';
@@ -1252,7 +1253,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           bottomNavigationBar: NavigationBar(
             selectedIndex: 0,
             onDestinationSelected: (index) {
-              if (index == 1) openPage('التقارير', const ProfitBreakdownReport());
+              if (index == 1) openPage('الأرباح والخسائر', const ProfitBreakdownReport());
               if (index == 2) openPage('اعتماد الموظفين', const Staff());
               if (index == 3) openPage('الضبط', const Management());
               if (index == 4) openPage('حسابي', ManagerProfilePage(name: widget.name, onSignOut: _signOut));
@@ -1698,9 +1699,9 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               vibDashboardMetricIcon(dashboardProfitsIcon, const Color(0xFFFFC857)),
               const SizedBox(height: 4),
-              const SizedBox(height: 24, child: Center(child: Text('صافي الربح',
+              SizedBox(height: 24, child: Center(child: Text(isLoss ? 'صافي الخسارة' : 'صافي الربح',
                 textAlign: TextAlign.center, maxLines: 1,
-                style: TextStyle(color: Color(0xFFB8C5D9), fontSize: 11)))),
+                style: TextStyle(color: isLoss ? Colors.redAccent : const Color(0xFFB8C5D9), fontSize: 11)))),
               const SizedBox(height: 4),
               Tooltip(
                 message: hasMissingCost ? 'بعض الفواتير لا تحتوي على تكلفة الشراء وقت البيع' :
@@ -1723,7 +1724,8 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
 class DashboardSummaryCard extends StatefulWidget {
   final bool owner;
   final String? actorId;
-  const DashboardSummaryCard({super.key, required this.owner, this.actorId});
+  final void Function(DateTime from, DateTime to)? onOpenProfit;
+  const DashboardSummaryCard({super.key, required this.owner, this.actorId, this.onOpenProfit});
 
   @override
   State<DashboardSummaryCard> createState() => _DashboardSummaryCardState();
@@ -1823,6 +1825,15 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: metrics,
         )),
+        if (owner && widget.onOpenProfit != null) Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: OutlinedButton.icon(
+            key: const ValueKey('dashboard-open-profit-loss'),
+            onPressed: () => widget.onOpenProfit!(selectedFrom, selectedTo),
+            icon: const Icon(Icons.analytics_outlined, color: gold),
+            label: const Text('قائمة الأرباح والخسائر بالتفصيل'),
+          ),
+        ),
       ]),
     );
   }
@@ -1861,7 +1872,9 @@ class DashboardWelcome extends StatelessWidget {
   final Widget? actions;
   const DashboardWelcome({super.key, required this.name, required this.owner, this.actions});
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    if (owner) return VibManagerBrandBanner(actions: actions);
+    return Padding(
     padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 14, 6),
     child: Row(
       textDirection: TextDirection.ltr,
@@ -1907,6 +1920,56 @@ class DashboardWelcome extends StatelessWidget {
       ],
     ),
   );
+  }
+}
+
+// Owner-only, responsive black and gold identity. No network or data reads.
+class VibManagerBrandBanner extends StatelessWidget {
+  final Widget? actions;
+  const VibManagerBrandBanner({super.key, this.actions});
+  @override Widget build(BuildContext context) {
+    const warmGold = Color(0xFFFFD477);
+    final brand = Text('VIB Manager', key: const ValueKey('vib-manager-brand'),
+      textDirection: TextDirection.ltr, textAlign: TextAlign.left,
+      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 24,
+        color: warmGold, letterSpacing: .1));
+    final ownerName = Text('علاء الجندي', key: const ValueKey('vib-manager-owner-name'),
+      textDirection: TextDirection.rtl, textAlign: TextAlign.left,
+      style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900));
+    return Container(
+      key: const ValueKey('vib-manager-brand-banner'),
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color(0xFF2C2112), Color(0xFF111111), Color(0xFF070707)]),
+        border: Border.all(color: warmGold.withValues(alpha: .8)),
+        boxShadow: [BoxShadow(color: warmGold.withValues(alpha: .1), blurRadius: 16, offset: const Offset(0, 4))],
+      ),
+      child: Row(textDirection: TextDirection.ltr, crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Container(width: 49, height: 58, alignment: Alignment.center,
+          decoration: BoxDecoration(color: const Color(0xFF16120C), borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: warmGold.withValues(alpha: .65))),
+          child: const Text('VIB', textDirection: TextDirection.ltr, style: TextStyle(
+            color: warmGold, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.6))),
+        const SizedBox(width: 10),
+        Expanded(child: LayoutBuilder(builder: (context, limits) {
+          Widget fit(Widget child) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: child);
+          return limits.maxWidth >= 365
+            ? Row(textDirection: TextDirection.ltr, children: [
+                Expanded(child: fit(brand)), const SizedBox(width: 12),
+                Container(height: 30, width: 1, color: warmGold.withValues(alpha: .5)),
+                const SizedBox(width: 12), Expanded(child: fit(ownerName)),
+              ])
+            : Column(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [fit(brand), const SizedBox(height: 2), fit(ownerName)]);
+        })),
+        if (actions != null) ...[const SizedBox(width: 8), actions!],
+      ]),
+    );
+  }
 }
 
 class DashboardRecentSales extends StatelessWidget {
@@ -2228,7 +2291,8 @@ class OwnerDashboard extends StatelessWidget {
         owner: true,
         actions: DashboardNoticeButton(onTap: () => openStaffChat(context, owner: true)),
       ),
-      const DashboardSummaryCard(owner: true),
+      DashboardSummaryCard(owner: true, onOpenProfit: (from, to) =>
+        openPage('الأرباح والخسائر', ProfitBreakdownReport(initialFrom: from, initialTo: to))),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: SizedBox(height: 90, child: Row(children: [

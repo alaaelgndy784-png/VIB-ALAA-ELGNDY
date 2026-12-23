@@ -80,10 +80,10 @@ List<VibManagerSection> vibManagerSections(String uid, String branchId,
     ]),
     VibManagerSection('expenses', 'المصروفات', Icons.payments_outlined, [
       page('المصروفات وتسجيلها', Icons.receipt_long, () => const Expenses()),
-      page('الأرباح والمصروفات', Icons.bar_chart, () => const ProfitBreakdownReport()),
+      page('الأرباح والخسائر', Icons.bar_chart, () => const ProfitBreakdownReport()),
     ]),
     VibManagerSection('reports', 'التقارير والاستعلامات', Icons.analytics_outlined, [
-      page('تقارير الأرباح', Icons.bar_chart, () => const ProfitBreakdownReport()),
+      page('الأرباح والخسائر', Icons.bar_chart, () => const ProfitBreakdownReport()),
       page('حركة المبيعات', Icons.point_of_sale, () => const InvoiceMovementReportPage(type: 'sales')),
       page('حركة المشتريات', Icons.shopping_basket_outlined, () => const InvoiceMovementReportPage(type: 'purchases')),
       page('حركة المنتجات', Icons.sync_alt, () => const ItemMovementReport()),

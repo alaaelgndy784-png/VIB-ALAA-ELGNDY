@@ -46,12 +46,15 @@ class _ProfitGroup {
 class _ProfitData {
   final List<_ProfitEntry> lines;
   final int expenses, salesCount, returnsCount;
-  const _ProfitData(this.lines, this.expenses, this.salesCount, this.returnsCount);
-  int get revenue => lines.fold<int>(0, (sum, e) => sum + e.revenue);
-  int get knownCost => lines.fold<int>(0, (sum, e) => sum + e.cost);
-  int get missingCost => lines.where((e) => !e.hasCost).length;
-  int? get gross => missingCost == 0 ? revenue - knownCost : null;
-  int? get net => gross == null ? null : gross! - expenses;
+  late final ProfitLossTotals statement = ProfitLossTotals.calculate(
+    lines.map((e) => ProfitLossLine(isReturn: e.isReturn, hasCost: e.hasCost,
+      revenueCents: e.revenue, knownCostCents: e.cost)), expenses);
+  _ProfitData(this.lines, this.expenses, this.salesCount, this.returnsCount);
+  int get revenue => statement.netSalesCents;
+  int get knownCost => statement.knownNetCostCents;
+  int get missingCost => statement.missingCostCount;
+  int? get gross => statement.grossProfitCents;
+  int? get net => statement.netProfitCents;
 
   List<_ProfitGroup> grouped(String by) {
     final groups = <String, _ProfitGroup>{};
@@ -200,8 +203,10 @@ const _profitViews = <String, String>{
 String _profitLabel(int? cents) =>
   cents == null ? 'غير مكتمل' : _prMoney(cents);
 
+
 class ProfitBreakdownReport extends StatefulWidget {
-  const ProfitBreakdownReport({super.key});
+  final DateTime? initialFrom, initialTo;
+  const ProfitBreakdownReport({super.key, this.initialFrom, this.initialTo});
   @override State<ProfitBreakdownReport> createState() => _ProfitBreakdownReportState();
 }
 
@@ -214,14 +219,22 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
   @override void initState() {
     super.initState();
     final now = DateTime.now();
-    start = DateTime(now.year, now.month, now.day);
-    end = now;
+    final from = widget.initialFrom;
+    final to = widget.initialTo;
+    if (from != null && to != null) {
+      start = DateTime(from.year, from.month, from.day);
+      end = profitFullDayLastMinute(to);
+      period = 'custom';
+    } else {
+      start = DateTime(now.year, now.month, now.day);
+      end = profitFullDayLastMinute(now);
+    }
     _reportFuture = _loadProfitBreakdown(start, end, period);
   }
 
   void choosePeriod(String choice) {
     final range = profitPresetRange(choice, DateTime.now());
-    setState(() { period = choice; start = range.start; end = range.end;
+    setState(() { period = choice; start = range.start; end = profitFullDayLastMinute(range.end);
       _reportFuture = _loadProfitBreakdown(start, end, period); });
   }
 
@@ -247,12 +260,13 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
     if (exporting || !profitPeriodQueryEnd(end, custom: period == 'custom').isAfter(start)) return;
     setState(() => exporting = true);
     try {
-      final from = start, selectedView = view;
-      final report = await _loadProfitBreakdown(from, end, period);
+      final from = start, to = end, selectedPeriod = period, selectedView = view;
+      // Use a single selection snapshot; date changes during export must not alter the PDF range.
+      final report = await _loadProfitBreakdown(from, to, selectedPeriod);
       final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
-      final pdf = await _profitPdf(report, selectedView, from, end, font);
+      final pdf = await _profitPdf(report, selectedView, from, to, font);
       await Printing.sharePdf(bytes: pdf, filename:
-        'VIB-PROFIT-$selectedView-${DateFormat('yyyyMMdd').format(from)}-${DateFormat('yyyyMMdd').format(end)}.pdf');
+        'VIB-PROFIT-$selectedView-${DateFormat('yyyyMMdd').format(from)}-${DateFormat('yyyyMMdd').format(to)}.pdf');
     } catch (e) {
       if (mounted) await showInvoiceSaveProblem(context, '$e',
         title: 'تعذر إرسال تقرير الأرباح', button: 'رجوع للتقرير');
@@ -261,24 +275,34 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
     }
   }
 
-  Widget amount(String label, String value, {bool strong = false}) =>
-    Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  Widget amount(String label, String value, {bool strong = false, bool negative = false}) =>
+    Container(margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+      decoration: strong ? BoxDecoration(color: const Color(0xFF141B25),
+        border: Border.all(color: gold.withValues(alpha: .45)),
+        borderRadius: BorderRadius.circular(9)) : null,
       child: Row(children: [
-        Expanded(child: Text(label, style: TextStyle(color: vibBlue,
+        Expanded(child: Text(label, style: TextStyle(color: strong ? gold : Colors.white70,
           fontWeight: strong ? FontWeight.bold : FontWeight.normal))),
-        Text(value, style: TextStyle(color: vibNeon,
-          fontWeight: strong ? FontWeight.bold : FontWeight.normal)),
+        const SizedBox(width: 8),
+        Flexible(child: Text(value, textAlign: TextAlign.end,
+          style: TextStyle(color: negative ? Colors.redAccent : vibNeon,
+            fontWeight: strong ? FontWeight.w900 : FontWeight.normal))),
       ]));
 
   Widget content(_ProfitData data) {
     final rows = <Widget>[
-      amount('صافي المبيعات بعد المرتجعات', _prMoney(data.revenue)),
-      amount('تكلفة البضاعة المعروفة', _prMoney(data.knownCost)),
-      amount('إجمالي الربح قبل المصروفات', _profitLabel(data.gross)),
-      if (view == 'summary') amount('المصروفات', _prMoney(data.expenses)),
-      if (view == 'summary') amount('صافي الربح بعد المصروفات', _profitLabel(data.net), strong: true),
-      if (view == 'summary') amount('فواتير البيع / المرتجعات',
-        '${data.salesCount} / ${data.returnsCount}'),
+      if (view == 'summary') ...[
+        for (final row in profitLossStatementRows(data.statement))
+          amount(row.label, _profitLabel(row.cents), strong: row.strong,
+            negative: (row.cents ?? 0) < 0),
+        amount('عدد فواتير البيع / المرتجعات', '${data.salesCount} / ${data.returnsCount}'),
+      ] else ...[
+        amount('صافي المبيعات بعد المرتجعات', _prMoney(data.revenue)),
+        amount('تكلفة البضاعة المعروفة', _prMoney(data.knownCost)),
+        amount('مجمل الربح / الخسارة قبل المصروفات', _profitLabel(data.gross),
+          strong: true, negative: (data.gross ?? 0) < 0),
+      ],
       if (data.missingCost > 0)
         Padding(padding: const EdgeInsets.all(8),
           child: Text('تنبيه: ${data.missingCost} بند تكلفة شرائه وقت البيع غير مسجلة. الأرباح المرتبطة به غير مكتملة، ولن تُستخدم تكلفة اليوم بدلًا منها.',
@@ -287,7 +311,7 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
     ];
     if (view == 'summary') {
       rows.add(const Padding(padding: EdgeInsets.all(8),
-        child: Text('الأرباح محسوبة من تكلفة الشراء المثبتة في فاتورة البيع، والمرتجعات بتاريخ إرجاعها. لا يعاد تقييم الفواتير بتكاليف المشتريات اللاحقة.')));
+        child: Text('الربح محسوب من تكلفة الصنف المثبتة وقت البيع، والمرتجع بتاريخ إرجاعه. المشتريات والتحصيلات والسداد ليست مصروفات إضافية في هذا التقرير؛ الصندوق منفصل عن الربح.')));
     } else if (view == 'detail') {
       for (final e in data.lines) {
         rows.add(Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -353,7 +377,10 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
           ],
           onChanged: (v) { if (v == null) return;
             if (v != 'custom') { choosePeriod(v); }
-            else { setState(() => period = 'custom'); } })),
+            else { setState(() {
+              period = 'custom';
+              _reportFuture = _loadProfitBreakdown(start, end, period);
+            }); } })),
       Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 3),
         child: Row(children: [
           Expanded(child: OutlinedButton(
@@ -432,17 +459,29 @@ Future<Uint8List> _profitPdf(
     build: (_) => [
       pw.Center(child: pw.Text('VIB للتجارة والتوزيع',
         style: pw.TextStyle(fontSize: 20, color: navy, fontWeight: pw.FontWeight.bold))),
-      pw.Center(child: pw.Text('تقرير الأرباح — ${_profitViews[view] ?? 'إجمالي'}',
+      pw.Center(child: pw.Text('تقرير الأرباح والخسائر — ${_profitViews[view] ?? 'إجمالي'}',
         style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold))),
       pw.SizedBox(height: 8),
       pw.Text('من ${DateFormat('dd/MM/yyyy HH:mm').format(from)} إلى ${DateFormat('dd/MM/yyyy HH:mm').format(to)}'),
       pw.Text('فواتير: ${report.salesCount} • مرتجعات: ${report.returnsCount}'),
       pw.Text('أساس الحساب: تكلفة الشراء المثبتة في فاتورة البيع.'),
       pw.SizedBox(height: 6),
-      pw.Text('صافي المبيعات: ${_prMoney(report.revenue)} • تكلفة البضاعة المعروفة: ${_prMoney(report.knownCost)}'),
-      pw.Text('الربح قبل المصروفات: ${_profitLabel(report.gross)} • المصروفات: ${_prMoney(report.expenses)}'),
-      pw.Text('صافي الربح بعد المصروفات: ${_profitLabel(report.net)}',
-        style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+      if (view == 'summary') pw.Table(
+        border: pw.TableBorder.all(color: goldPdf, width: .55),
+        columnWidths: {0: const pw.FlexColumnWidth(1), 1: const pw.FlexColumnWidth(2.6)},
+        children: [
+          pw.TableRow(decoration: const pw.BoxDecoration(color: navy),
+            children: [cell('المبلغ', heading: true), cell('البيان', heading: true)]),
+          for (final row in profitLossStatementRows(report.statement))
+            pw.TableRow(
+              decoration: row.strong ? const pw.BoxDecoration(color: PdfColors.grey200) : null,
+              children: [cell(_profitLabel(row.cents)), cell(row.label)]),
+        ]) else ...[
+          pw.Text('صافي المبيعات: ${_prMoney(report.revenue)} • تكلفة البضاعة المعروفة: ${_prMoney(report.knownCost)}'),
+          pw.Text('مجمل الربح / الخسارة: ${_profitLabel(report.gross)} • المصروفات: ${_prMoney(report.expenses)}'),
+          pw.Text('${report.statement.resultLabel}: ${_profitLabel(report.net)}',
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+        ],
       if (report.missingCost > 0) pw.Text('تنبيه: ${report.missingCost} بند تكلفة وقت البيع غير معروفة؛ الأرباح غير مكتملة.'),
       pw.SizedBox(height: 12),
       if (view != 'summary') pw.Table(
@@ -455,7 +494,7 @@ Future<Uint8List> _profitPdf(
             pw.TableRow(children: values.map((v) => cell(v)).toList()),
         ]),
       if (view != 'summary') pw.SizedBox(height: 8),
-      pw.Text('المصروفات تُخصم من الإجمالي، ولا تُوزّع على الفواتير أو الأصناف أو العملاء.',
+      pw.Text('المصروفات تُخصم مرة واحدة من مجمل الربح. المشتريات والتحصيلات والسداد لا تُخصم مرة ثانية. هذا تقرير تشغيلي وليس كشف حركة الصندوق.',
         style: const pw.TextStyle(fontSize: 9)),
     ],
   ));
