@@ -444,7 +444,7 @@ test('inactive target and staff cannot reassign customer',async()=>{
  await assertFails(transferSale(owner));
 });
 
-async function enablePurchasing(enabled=true){await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'users/staff'),{canPurchase:enabled},{merge:true}));}
+async function enablePurchasing(enabled=true){await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'users/staff'),{canPurchase:enabled,allowStaffPurchases:enabled,sectionPermissions:{purchases:enabled}},{merge:true}));}
 function employeePurchase(db,{n=1,paid=10,omit='',mutate=()=>{}}={}){
  const id='ep',items=Array.from({length:n},(_,i)=>({productId:'p'+i,productName:'Product'+i,quantity:2,unitCost:6,lineTotal:12}));
  const total=n*12,due=total-paid,ts=serverTimestamp();
@@ -500,9 +500,9 @@ for(const [name,mutate] of [['forged actor',s=>s.actorId='owner'],['forged suppl
  await enablePurchasing();await assertFails(employeePurchase(env.authenticatedContext('staff').firestore(),{n:2,mutate}));
 });
 test('employee purchase permission cannot be self granted and other employee invoices cannot be read',async()=>{
- const staff=env.authenticatedContext('staff').firestore();await assertFails(setDoc(doc(staff,'users/staff'),{canPurchase:true},{merge:true}));
+ const staff=env.authenticatedContext('staff').firestore();await assertFails(setDoc(doc(staff,'users/staff'),{canPurchase:true,allowStaffPurchases:true},{merge:true}));
  await enablePurchasing();await employeePurchase(staff);
- await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'users/other'),{role:'employee',active:true,canPurchase:true,branchId:'staffbranch'}));
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'users/other'),{role:'employee',active:true,canPurchase:true,allowStaffPurchases:true,sectionPermissions:{purchases:true},branchId:'staffbranch'}));
  await assertFails(getDoc(doc(env.authenticatedContext('other').firestore(),'purchases/ep')));
  await assertSucceeds(getDocs(query(collection(staff,'purchases'),require('firebase/firestore').where('actorId','==','staff'))));
 });

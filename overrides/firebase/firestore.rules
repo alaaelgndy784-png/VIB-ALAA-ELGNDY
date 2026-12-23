@@ -248,9 +248,11 @@ service cloud.firestore {
         && m.createdAt == request.time && m.productName == x.productName;
     }
 
+    // Denormalized, owner-written grant: this must stay a single flag so a
+    // valid four-line atomic purchase remains below Firestore's expression limit.
     function purchasingStaff() {
       let user = profile();
-      return signed() && user.role == 'employee' && user.active == true && user.get('canPurchase', false) == true;
+      return signed() && user.role == 'employee' && user.active == true && user.get('allowStaffPurchases', false) == true;
     }
     function purchase(id) { return getAfter(/databases/$(database)/documents/purchases/$(id)).data; }
     function newStaffPurchase(id) {
@@ -286,7 +288,7 @@ service cloud.firestore {
     }
     function validStaffPurchase(id) {
       let s = request.resource.data;
-      return purchasingStaff() && profile().get('sectionPermissions', {}).get('purchases', false) == true && s.keys().hasOnly(['id','actorId','actorName','branchId','supplierId','supplierName',
+      return purchasingStaff() && s.keys().hasOnly(['id','actorId','actorName','branchId','supplierId','supplierName',
         'invoiceNumber','note','items','itemCount','stockIndex','total','paid','due','cashPosted','cashBefore','cashAfter',
         'supplierPreviousBalance','supplierBalanceAfter','paymentStatus','status','source','requestKey','createdAt'])
         && s.id == id && s.actorId == request.auth.uid && s.actorName == profile().get('name', '') && s.branchId == branch()

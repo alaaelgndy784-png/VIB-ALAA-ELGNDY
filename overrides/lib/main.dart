@@ -483,7 +483,7 @@ class Gate extends StatelessWidget {
           if(saleCostVisible.value!=showCost)WidgetsBinding.instance.addPostFrameCallback((_)=>saleCostVisible.value=showCost);
           final editPrice=data['role']=='owner' || data['canEditSalePrice']==true;
           if(salePriceEditable.value!=editPrice)WidgetsBinding.instance.addPostFrameCallback((_)=>salePriceEditable.value=editPrice);
-          final home = Home(canPurchase:data['canPurchase']==true,
+          final home = Home(canPurchase:data['allowStaffPurchases']==true,
             sectionPermissions:vibSectionPermissions(data),
             permissionsConfirmed:!user.data!.metadata.isFromCache && !user.data!.metadata.hasPendingWrites,
             canViewCustomerBalance:data['canViewCustomerBalance']==true,
@@ -5910,6 +5910,7 @@ Future<void> assignEmployee(BuildContext context, String uid, Map<String, dynami
             await db.collection('users').doc(uid).update({
               'name': name.text.trim(), 'role': 'employee', 'branchId': selected,
               'active': enabled, 'canPrint': canPrint, 'canPurchase':sectionPermissions['purchases']==true,
+              'allowStaffPurchases':sectionPermissions['purchases']==true,
               'sectionPermissions':sectionPermissions,
               'showSaleCost':showSaleCost, 'canEditSalePrice':canEditSalePrice,
               'canViewCustomerBalance':canViewCustomerBalance,
