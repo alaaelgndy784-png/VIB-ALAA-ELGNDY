@@ -1933,7 +1933,7 @@ class VibManagerBrandBanner extends StatelessWidget {
       textDirection: TextDirection.ltr, textAlign: TextAlign.left,
       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 24,
         color: warmGold, letterSpacing: .1));
-    final ownerName = Text('علاء الجندي', key: const ValueKey('vib-manager-owner-name'),
+    final ownerName = Text('على الجندى', key: const ValueKey('vib-manager-owner-name'),
       textDirection: TextDirection.rtl, textAlign: TextAlign.left,
       style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900));
     return Container(

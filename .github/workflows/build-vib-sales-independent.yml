@@ -1623,7 +1623,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
-          body: "Manager test update: responsive VIB Manager / Alaa Elgndy banner, detailed period profit/loss statement shared with PDF and dashboard, return and recorded cost breakdown, expense-only loss, missing-cost guard, same dashboard dates and protected export selection. No existing records or Firebase rules changed. Not physically tested on owner device."
+          body: "Manager test update: responsive VIB Manager / على الجندى banner, detailed period profit/loss statement shared with PDF and dashboard, return and recorded cost breakdown, expense-only loss, missing-cost guard, same dashboard dates and protected export selection. No existing records or Firebase rules changed. Not physically tested on owner device."
           files: |
             verified/VIB-SALES-MANAGER.apk
             verified/SHA256SUMS.txt

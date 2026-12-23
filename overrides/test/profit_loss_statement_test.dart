@@ -63,7 +63,7 @@ void main() {
           IconButton(icon: const Icon(Icons.notifications), onPressed: () => taps++))))));
       await tester.pump();
       expect(find.text('VIB Manager'), findsOneWidget);
-      expect(find.text('علاء الجندي'), findsOneWidget);
+      expect(find.text('على الجندى'), findsOneWidget);
       expect(find.byKey(const ValueKey('vib-manager-brand-banner')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byIcon(Icons.notifications));
