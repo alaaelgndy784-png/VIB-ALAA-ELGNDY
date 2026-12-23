@@ -53,4 +53,36 @@ void main(){
     expect(tapped,sections.map((s)=>s.id).toList());
     expect(tester.takeException(),isNull);
   });
+  test('application body, labels and titles have clear heavy weights',(){
+    final theme=vibReadableTextTheme(ThemeData.dark().textTheme);
+    expect(theme.bodyLarge!.fontWeight,FontWeight.w700);
+    expect(theme.bodyMedium!.fontWeight,FontWeight.w700);
+    expect(theme.labelLarge!.fontWeight,FontWeight.w700);
+    expect(theme.titleLarge!.fontWeight,FontWeight.w800);
+  });
+  testWidgets('ornate approval cards and thick financial captions fit narrow phones',(tester)async{
+    tester.view.physicalSize=const Size(320,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final tapped=<String>[];
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Directionality(textDirection:TextDirection.rtl,
+      child:Column(children:[
+        SizedBox(height:108,child:Row(children:[
+          Expanded(child:DashboardActionTile(title:'اعتماد فواتير المبيعات',icon:Icons.fact_check,
+            accent:Colors.amber,onTap:()=>tapped.add('invoice'))),
+          const SizedBox(width:8),
+          Expanded(child:DashboardActionTile(title:'اعتماد سندات القبض',icon:Icons.approval_outlined,
+            accent:Colors.amber,onTap:()=>tapped.add('receipt'))),
+        ])),
+        VibGoldPanel(child:Row(children:[
+          for(final label in ['المبيعات','المشتريات','السداد','صافي الخسارة'])
+            Expanded(child:Column(children:[vibDashboardMetricLabel(label),vibDashboardMetricAmount('-1234567.89',Colors.amber)])),
+        ])),
+      ])))));
+    expect(tester.widget<Text>(find.text('المبيعات')).style!.fontWeight,FontWeight.w800);
+    expect(tester.widget<Text>(find.text('اعتماد\nالفواتير')).style!.fontWeight,FontWeight.w900);
+    await tester.tap(find.text('اعتماد\nالفواتير'));
+    await tester.tap(find.text('اعتماد\nالسندات'));
+    expect(tapped,['invoice','receipt']);
+    expect(tester.takeException(),isNull);
+  });
 }

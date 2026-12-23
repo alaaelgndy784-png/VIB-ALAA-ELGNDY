@@ -388,6 +388,27 @@ class EmployeeOfflineSaleNotice extends StatelessWidget {
   );
 }
 
+// Use strong weights throughout the app without globally increasing font sizes.
+TextTheme vibReadableTextTheme(TextTheme source) {
+  TextStyle? strong(TextStyle? value,{FontWeight weight=FontWeight.w700}) {
+    if(value==null)return null;
+    return value.copyWith(fontWeight:(value.fontWeight?.index??0)>weight.index?value.fontWeight:weight);
+  }
+  return source.copyWith(
+    displayLarge:strong(source.displayLarge,weight:FontWeight.w800),
+    displayMedium:strong(source.displayMedium,weight:FontWeight.w800),
+    displaySmall:strong(source.displaySmall,weight:FontWeight.w800),
+    headlineLarge:strong(source.headlineLarge,weight:FontWeight.w800),
+    headlineMedium:strong(source.headlineMedium,weight:FontWeight.w800),
+    headlineSmall:strong(source.headlineSmall,weight:FontWeight.w800),
+    titleLarge:strong(source.titleLarge,weight:FontWeight.w800),
+    titleMedium:strong(source.titleMedium,weight:FontWeight.w800),
+    titleSmall:strong(source.titleSmall),
+    bodyLarge:strong(source.bodyLarge),bodyMedium:strong(source.bodyMedium),bodySmall:strong(source.bodySmall),
+    labelLarge:strong(source.labelLarge),labelMedium:strong(source.labelMedium),labelSmall:strong(source.labelSmall),
+  );
+}
+
 class VibApp extends StatelessWidget {
   const VibApp({super.key});
   @override
@@ -398,9 +419,14 @@ class VibApp extends StatelessWidget {
       scaffoldBackgroundColor: const Color(0xFF030B17),
       colorScheme: ColorScheme.fromSeed(seedColor: gold, brightness: Brightness.dark),
       appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF171717), foregroundColor: gold),
-      textTheme: ThemeData.dark().textTheme.apply(bodyColor: vibBlue, displayColor: vibBlue),
+      textTheme: vibReadableTextTheme(ThemeData.dark().textTheme.apply(bodyColor:vibBlue,displayColor:vibBlue)),
+      primaryTextTheme:vibReadableTextTheme(ThemeData.dark().primaryTextTheme),
+      textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(textStyle:const TextStyle(fontWeight:FontWeight.w700))),
+      outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(textStyle:const TextStyle(fontWeight:FontWeight.w700))),
+      filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(textStyle:const TextStyle(fontWeight:FontWeight.w700))),
+      elevatedButtonTheme:ElevatedButtonThemeData(style:ElevatedButton.styleFrom(textStyle:const TextStyle(fontWeight:FontWeight.w700))),
       iconTheme: const IconThemeData(color: gold),
-      inputDecorationTheme: const InputDecorationTheme(labelStyle: TextStyle(color: vibBlue), errorStyle: TextStyle(color: vibRed)),
+      inputDecorationTheme: const InputDecorationTheme(labelStyle: TextStyle(color:vibBlue,fontWeight:FontWeight.w700),hintStyle:TextStyle(fontWeight:FontWeight.w700),errorStyle:TextStyle(color:vibRed,fontWeight:FontWeight.w700)),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: const Color(0xFF050D19),
         indicatorColor: const Color(0xFF102D67),
@@ -414,7 +440,7 @@ class VibApp extends StatelessWidget {
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
           color: states.contains(WidgetState.selected) ? const Color(0xFF66B8FF) : const Color(0xFF8795AA),
           fontSize: 9,
-          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w700,
         )),
       ),
     ),
@@ -1100,9 +1126,36 @@ const homeGoldMetal = LinearGradient(
 Widget homeGoldIcon(IconData icon,{double size=24})=>ShaderMask(
   shaderCallback:(rect)=>homeGoldMetal.createShader(rect),
   child:Icon(icon,color:Colors.white,size:size));
+// The outer bevel recreates the metallic highlights of the original gold artwork.
+const homeGoldBevel=LinearGradient(
+  begin:Alignment.topLeft,end:Alignment.bottomRight,
+  colors:[Color(0xFFFFF3B8),Color(0xFFB67A17),Color(0xFFFFDD78),Color(0xFF76500D),Color(0xFFFFDE7C)],
+  stops:[0,.26,.49,.73,1],
+);
+class VibGoldPanel extends StatelessWidget {
+  final Widget child;
+  final double radius, thickness;
+  const VibGoldPanel({super.key,required this.child,this.radius=20,this.thickness=3});
+  @override Widget build(BuildContext context)=>Container(
+    padding:EdgeInsets.all(thickness),
+    decoration:BoxDecoration(
+      gradient:homeGoldBevel,borderRadius:BorderRadius.circular(radius),
+      boxShadow:const [BoxShadow(color:Color(0x555E4008),blurRadius:10,offset:Offset(0,3))],
+    ),
+    child:Container(
+      decoration:BoxDecoration(
+        gradient:homeGoldSurface,borderRadius:BorderRadius.circular(radius-thickness),
+        border:Border.all(color:const Color(0xFF573C12),width:.7),
+      ),
+      child:child,
+    ),
+  );
+}
 final homeGoldButtonStyle=OutlinedButton.styleFrom(
-  foregroundColor:homeGold,side:const BorderSide(color:homeGold),
-  backgroundColor:const Color(0xFF100E08));
+  foregroundColor:homeGold,side:const BorderSide(color:homeGold,width:2),
+  backgroundColor:const Color(0xFF100E08),
+  minimumSize:const Size(0,48),padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
+  textStyle:const TextStyle(fontWeight:FontWeight.w800,fontSize:15));
 const managerNavy = Color(0xFF030B17);
 const managerSurface = Color(0xFF091726);
 const managerBorder = Color(0xFF263B56);
@@ -1293,7 +1346,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ])),
           bottomNavigationBar: NavigationBarTheme(
             data:NavigationBarThemeData(labelTextStyle:WidgetStateProperty.resolveWith((states)=>
-              TextStyle(color:states.contains(WidgetState.selected)?homeGold:homeGoldLabel,fontSize:11))),
+              TextStyle(color:states.contains(WidgetState.selected)?homeGold:homeGoldLabel,fontSize:11,fontWeight:FontWeight.w700))),
             child:NavigationBar(
             backgroundColor:Colors.black,
             indicatorColor:const Color(0xFF544100),
@@ -1351,58 +1404,38 @@ class DashboardActionTile extends StatelessWidget {
   final VoidCallback onTap;
   const DashboardActionTile({super.key, required this.title, required this.icon, required this.accent, required this.onTap});
   @override
-  Widget build(BuildContext context) => RepaintBoundary(child: Material(
-    color: Colors.transparent,
-    borderRadius: BorderRadius.circular(16),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: homeGoldSurface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: accent.withValues(alpha: .9), width: 1),
-          boxShadow: [BoxShadow(color: accent.withValues(alpha: .07), blurRadius: 10, spreadRadius: 0)],
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 66),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-            child: Row(children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [const Color(0xFF48330A), const Color(0xFF110B02)],
+  Widget build(BuildContext context) {
+    final shortTitle=title=='اعتماد فواتير المبيعات'?'اعتماد\nالفواتير':
+      title=='اعتماد سندات القبض'?'اعتماد\nالسندات':title;
+    return RepaintBoundary(child:Semantics(label:title,button:true,
+      child:Tooltip(message:title,child:VibGoldPanel(
+        radius:18,thickness:3,
+        child:Material(type:MaterialType.transparency,child:InkWell(
+          borderRadius:BorderRadius.circular(15),onTap:onTap,
+          child:Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:9),
+            child:Row(children:[
+              Container(width:46,height:50,
+                decoration:BoxDecoration(
+                  gradient: const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+                    colors:[Color(0xFF54380A),Color(0xFF0B0803)]),
+                  borderRadius:BorderRadius.circular(12),
+                  border:Border.all(color:homeGold,width:2),
+                  boxShadow:const [BoxShadow(color:Color(0x55785311),blurRadius:6)],
+                ),
+                child:homeGoldIcon(icon,size:34),
               ),
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: accent.withValues(alpha: .68), width: 1),
-              boxShadow: [BoxShadow(color: accent.withValues(alpha: .10), blurRadius: 8)],
-            ),
-            child: homeGoldIcon(icon, size: 28),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              softWrap: true,
-              overflow: TextOverflow.clip,
-              style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.12, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(width: 2),
-          Icon(Icons.chevron_left, color: const Color(0xFFFFD477), size: 20),
-            ]),
-          ),
-        ),
-      ),
-    )),
-  );
+              const SizedBox(width:7),
+              Expanded(child:Center(child:FittedBox(fit:BoxFit.scaleDown,
+                child:Text(shortTitle,textAlign:TextAlign.center,
+                  maxLines:2,style:const TextStyle(color:Colors.white,fontSize:21,
+                    height:1.15,fontWeight:FontWeight.w900,
+                    shadows:[Shadow(color:Color(0xFF9B741E),blurRadius:2,offset:Offset(0,1))])),
+              ))),
+            ])),
+        )),
+      )),
+    ));
+  }
 }
 
 // Badges show requests awaiting review; approved, rejected and hidden
@@ -1477,15 +1510,20 @@ const dashboardPurchasesIcon = Icons.shopping_cart_rounded;
 const dashboardPaymentsIcon = Icons.payments_rounded;
 const dashboardProfitsIcon = Icons.trending_up_rounded;
 
-Widget vibDashboardMetricIcon(IconData symbol, Color accent) => Container(
-  width: 34, height: 34,
-  alignment: Alignment.center,
-  decoration: BoxDecoration(
-    gradient: homeGoldSurface,
-    borderRadius: BorderRadius.circular(10),
-    border: Border.all(color: accent.withValues(alpha: .65), width: 1),
-  ),
-  child: homeGoldIcon(symbol, size: 23),
+Widget vibDashboardMetricIcon(IconData symbol, Color accent) => SizedBox(
+  width:42,height:42,
+  child:VibGoldPanel(radius:12,thickness:2.2,
+    child:Center(child:homeGoldIcon(symbol,size:28))),
+);
+
+// Shared readout style for all four real financial streams.
+Widget vibDashboardMetricLabel(String label,{Color color=homeGoldLabel})=>SizedBox(
+  height:28,child:Center(child:FittedBox(fit:BoxFit.scaleDown,
+    child:Text(label,textAlign:TextAlign.center,maxLines:1,
+      style:TextStyle(color:color,fontWeight:FontWeight.w800,fontSize:15)))),
+);
+Widget vibDashboardMetricAmount(String value,Color color)=>FittedBox(fit:BoxFit.scaleDown,
+  child:Text(value,maxLines:1,style:TextStyle(color:color,fontSize:23,fontWeight:FontWeight.w900)),
 );
 
 class DashboardMetric extends StatefulWidget {
@@ -1561,12 +1599,9 @@ class _DashboardMetricState extends State<DashboardMetric> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             vibDashboardMetricIcon(icon, accent),
             const SizedBox(height: 4),
-            SizedBox(height: 24, child: Center(child: Text(label, textAlign: TextAlign.center,
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: homeGoldLabel, fontSize: 11)))),
+            vibDashboardMetricLabel(label),
             const SizedBox(height: 4),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(value,
-              style: TextStyle(color: accent, fontSize: 17, fontWeight: FontWeight.w800))),
+            vibDashboardMetricAmount(value,accent),
           ])));
       },
     );
@@ -1641,13 +1676,9 @@ class _DashboardCustomerPaymentsMetricState extends State<DashboardCustomerPayme
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 vibDashboardMetricIcon(dashboardPaymentsIcon, homeGold),
                 const SizedBox(height: 4),
-                const SizedBox(height: 24, child: Center(child: Text('السداد',
-                  maxLines: 1, textAlign: TextAlign.center,
-                  style: TextStyle(color: homeGoldLabel, fontSize: 11)))),
+                vibDashboardMetricLabel('السداد'),
                 const SizedBox(height: 4),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(amount,
-                  style: const TextStyle(color: homeGold,
-                    fontSize: 17, fontWeight: FontWeight.w800))),
+                vibDashboardMetricAmount(amount,homeGold),
                 // Reserve warning space to stop the entire action grid jumping
                 // when Firestore switches from cached to server data.
                 SizedBox(height: 12, child: warning == null ? const SizedBox.shrink() :
@@ -1722,16 +1753,12 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               vibDashboardMetricIcon(dashboardProfitsIcon, homeGold),
               const SizedBox(height: 4),
-              SizedBox(height: 24, child: Center(child: Text(isLoss ? 'صافي الخسارة' : 'صافي الربح',
-                textAlign: TextAlign.center, maxLines: 1,
-                style: TextStyle(color: isLoss ? Colors.redAccent : homeGoldLabel, fontSize: 11)))),
+              vibDashboardMetricLabel(isLoss?'صافي الخسارة':'صافي الربح',color:isLoss?Colors.redAccent:homeGoldLabel),
               const SizedBox(height: 4),
               Tooltip(
                 message: hasMissingCost ? 'بعض الفواتير لا تحتوي على تكلفة الشراء وقت البيع' :
                   'صافي الربح حسب التكلفة المثبتة في فاتورة البيع، بعد المرتجعات والمصروفات',
-                child: FittedBox(fit: BoxFit.scaleDown, child: Text(value,
-                  style: TextStyle(color: isLoss && !hasMissingCost ? Colors.redAccent : homeGold,
-                    fontSize: 17, fontWeight: FontWeight.w800))),
+                child:vibDashboardMetricAmount(value,isLoss && !hasMissingCost?Colors.redAccent:homeGold),
               ),
               if (salesSnap.hasError || returnsSnap.hasError || expensesSnap.hasError)
                 const Icon(Icons.info_outline, color: Colors.orangeAccent, size: 12),
@@ -1810,9 +1837,7 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
     final title = owner ? 'ملخص الفواتير' : 'ملخص اليوم';
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      decoration: BoxDecoration(gradient:homeGoldSurface,borderRadius:BorderRadius.circular(20),
-        border: Border.all(color:homeGold.withValues(alpha:.88),width:1.2),
-        boxShadow:[BoxShadow(color:homeGold.withValues(alpha:.08),blurRadius:10)]),
+      child:VibGoldPanel(radius:21,thickness:3.2,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 0),
           child: Row(children: [
@@ -1821,9 +1846,11 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
                 border: Border.all(color:homeGold)),
               child: homeGoldIcon(Icons.calendar_month_outlined,size:19)),
             const SizedBox(width: 8),
-            Expanded(child: Text(title, style: TextStyle(color: owner ? homeGold : Colors.white,
-              fontWeight: FontWeight.bold, fontSize: 16))),
-            if (owner) TextButton(style:TextButton.styleFrom(foregroundColor:homeGold),onPressed: () => setState(() {
+            Expanded(child:Align(alignment:AlignmentDirectional.centerStart,
+              child:FittedBox(fit:BoxFit.scaleDown,child:Text(title,style:TextStyle(
+                color:owner?homeGold:Colors.white,fontWeight:FontWeight.w900,fontSize:21,
+                shadows:const [Shadow(color:Color(0xFF9C6A17),blurRadius:2,offset:Offset(0,1))]))))),
+            if (owner) TextButton(style:TextButton.styleFrom(foregroundColor:homeGold,textStyle:const TextStyle(fontWeight:FontWeight.w800,fontSize:15),padding:const EdgeInsets.symmetric(horizontal:4)),onPressed: () => setState(() {
               selectedFrom = selectedTo = _dashboardStartOfDay();
             }), child: const Text('اليوم')),
             if(widget.onOpenNotice!=null) DashboardNoticeButton(onTap:widget.onOpenNotice!),
@@ -1835,21 +1862,25 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
               style:homeGoldButtonStyle,
               onPressed: () => _selectDate(from: true),
               icon: const Icon(Icons.event, size: 16),
-              label: FittedBox(fit: BoxFit.scaleDown,
-                child: Text('من تاريخ: ${DateFormat('dd/MM/yyyy').format(selectedFrom)}')),
+              label: FittedBox(fit:BoxFit.scaleDown,child:Column(mainAxisSize:MainAxisSize.min,children:[
+                const Text('من تاريخ',style:TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
+                Text(DateFormat('dd/MM/yyyy').format(selectedFrom),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
+              ])),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(
               style:homeGoldButtonStyle,
               onPressed: () => _selectDate(from: false),
               icon: const Icon(Icons.event_available, size: 16),
-              label: FittedBox(fit: BoxFit.scaleDown,
-                child: Text('إلى تاريخ: ${DateFormat('dd/MM/yyyy').format(selectedTo)}')),
+              label: FittedBox(fit:BoxFit.scaleDown,child:Column(mainAxisSize:MainAxisSize.min,children:[
+                const Text('إلى تاريخ',style:TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
+                Text(DateFormat('dd/MM/yyyy').format(selectedTo),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
+              ])),
             )),
           ]),
         ),
         // Keep the four owner totals side by side; calculations and filters are unchanged.
-        SizedBox(height: 115, child: Row(
+        SizedBox(height: 146, child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: metrics,
         )),
@@ -1860,10 +1891,10 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
             style:homeGoldButtonStyle,
             onPressed: () => widget.onOpenProfit!(selectedFrom, selectedTo),
             icon: const Icon(Icons.analytics_outlined, color: homeGold),
-            label: const Text('قائمة الأرباح والخسائر بالتفصيل'),
+            label: const FittedBox(fit:BoxFit.scaleDown,child:Text('قائمة الأرباح والخسائر بالتفصيل',style:TextStyle(fontSize:16,fontWeight:FontWeight.w900))),
           ),
         ),
-      ]),
+      ])),
     );
   }
 }
@@ -2303,7 +2334,7 @@ class OwnerDashboard extends StatelessWidget {
         openPage('الأرباح والخسائر', ProfitBreakdownReport(initialFrom: from, initialTo: to))),
       approvals:Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: SizedBox(height: 90, child: Row(children: [
+        child: SizedBox(height: 108, child: Row(children: [
           Expanded(child: PendingApprovalDashboardTile(sales: true, onTap: () =>
             openPage('اعتماد فواتير المبيعات', const PendingSalesPage(owner: true)))),
           const SizedBox(width: 8),
@@ -3085,7 +3116,7 @@ Widget _vibMoneyRow(String label, String value, {Color? valueColor, bool bold = 
   padding: const EdgeInsets.symmetric(vertical: 3),
   child: Row(children: [
     Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
-    Text(value, style: TextStyle(color: valueColor ?? Colors.white, fontWeight: bold ? FontWeight.bold : FontWeight.w500, fontSize: bold ? 17 : 14)),
+    Text(value, style: TextStyle(color: valueColor ?? Colors.white, fontWeight: bold ? FontWeight.bold : FontWeight.w700, fontSize: bold ? 17 : 14)),
   ]),
 );
 
@@ -5288,7 +5319,7 @@ class ManagerSaleSettlementPanel extends StatelessWidget {
       Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
         Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:14))),
         Flexible(child:Text(money(value),textAlign:TextAlign.end,style:TextStyle(
-          color:color,fontSize:strong?17:14,fontWeight:strong?FontWeight.bold:FontWeight.w500))),
+          color:color,fontSize:strong?17:14,fontWeight:strong?FontWeight.bold:FontWeight.w700))),
       ]));
     return _vibInvoicePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       row('صافي الفاتورة',total,strong:true,color:gold),
@@ -5336,7 +5367,7 @@ class PurchaseSettlementPanel extends StatelessWidget {
         const SizedBox(width: 6), Expanded(flex: 2, child: Align(alignment: Alignment.centerLeft,
           child: FittedBox(fit: BoxFit.scaleDown, child: Text('${value.toStringAsFixed(2)} ج.م',
             style: TextStyle(fontSize: bold ? 16 : 13, color: salesMode ? (credit ? const Color(0xFFFF5252) : const Color(0xFF39FF14)) : (bold ? gold : Colors.white),
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal))))),
+              fontWeight: bold ? FontWeight.bold : FontWeight.w700))))),
       ]));
     return _vibInvoicePanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       money('إجمالي الفاتورة', total, bold: true),
@@ -9514,7 +9545,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
       child:Text(value,textAlign:TextAlign.center,maxLines:3,
         overflow:TextOverflow.ellipsis,
         style:TextStyle(color:heading?Colors.white:Colors.black,
-          fontSize:heading?12:11,fontWeight:heading||bold?FontWeight.bold:FontWeight.normal)));
+          fontSize:heading?12:11,fontWeight:heading||bold?FontWeight.bold:FontWeight.w700)));
   Widget _ledgerTableRow({required String date,required String incoming,
       required String outgoing,required String balance,required String description,
       bool heading=false,bool opening=false,bool alternate=false}) {
