@@ -52,6 +52,7 @@ import 'moving_weighted_average.dart';
 import 'manager_integrity_data.dart';
 part 'manager_integrity_page.dart';
 part 'manager_sections.dart';
+part 'gold_dashboard.dart';
 
 part 'cheques.dart';
 part 'chat_alerts.dart';
@@ -483,7 +484,9 @@ class Gate extends StatelessWidget {
           final editPrice=data['role']=='owner' || data['canEditSalePrice']==true;
           if(salePriceEditable.value!=editPrice)WidgetsBinding.instance.addPostFrameCallback((_)=>salePriceEditable.value=editPrice);
           final home = Home(canPurchase:data['canPurchase']==true,
-            canViewCustomerBalance:data['canViewCustomerBalance']!=false,
+            sectionPermissions:vibSectionPermissions(data),
+            permissionsConfirmed:!user.data!.metadata.isFromCache && !user.data!.metadata.hasPendingWrites,
+            canViewCustomerBalance:data['canViewCustomerBalance']==true,
             canViewCustomerStatement:data['canViewCustomerStatement']==true,
             canAddCustomer:data['canAddCustomer']==true,
             key:ValueKey('${auth.data!.uid}:${data['role']}'), uid: auth.data!.uid,
@@ -1147,8 +1150,11 @@ class OfflineCacheNotice extends StatelessWidget {
 class Home extends StatefulWidget {
   final String uid, role, branchId, name;
   final bool canPurchase,canViewCustomerBalance,canViewCustomerStatement,canAddCustomer;
+  final Map<String,bool> sectionPermissions;
+  final bool permissionsConfirmed;
   const Home({super.key, required this.uid, required this.role, required this.branchId, required this.name,
-    this.canPurchase=false,this.canViewCustomerBalance=true,this.canViewCustomerStatement=false,this.canAddCustomer=false});
+    this.canPurchase=false,this.canViewCustomerBalance=false,this.canViewCustomerStatement=false,this.canAddCustomer=false,
+    this.sectionPermissions=const {},this.permissionsConfirmed=false});
   @override
   State<Home> createState() => _HomeState();
 }
@@ -1171,13 +1177,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       unawaited(_backupAtOwnerLogin());
     } else {
       _writePresence(true);
-      unawaited(EmployeeOfflineSaleSync.instance.syncPending());
+      if (_staffAllowed('sales')) unawaited(EmployeeOfflineSaleSync.instance.syncPending());
       _presenceTimer=Timer.periodic(const Duration(minutes:3),(_){
         _writePresence(true);
-        unawaited(EmployeeOfflineSaleSync.instance.syncPending());
+        if (_staffAllowed('sales')) unawaited(EmployeeOfflineSaleSync.instance.syncPending());
       });
     }
-    ChatAlerts.instance.watch(widget.uid,widget.role=='owner');
+    if (widget.role=='owner' || _staffAllowed('staff')) ChatAlerts.instance.watch(widget.uid,widget.role=='owner');
+  }
+  bool _staffAllowed(String section) => widget.permissionsConfirmed && widget.sectionPermissions[section]==true;
+  @override void didUpdateWidget(covariant Home oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.role!='employee') return;
+    final prev=oldWidget.permissionsConfirmed && oldWidget.sectionPermissions['staff']==true;
+    if (prev != _staffAllowed('staff')) {
+      ChatAlerts.instance.stop();
+      if (_staffAllowed('staff')) ChatAlerts.instance.watch(widget.uid,false);
+    }
+    if (_staffAllowed('sales') && !(oldWidget.permissionsConfirmed && oldWidget.sectionPermissions['sales']==true)) {
+      unawaited(EmployeeOfflineSaleSync.instance.syncPending());
+    }
+  }
+  void _openStaff(String section,String title,Widget child) {
+    if (!_staffAllowed(section)) { vibDenied(context); return; }
+    openPage(title, VibStaffAccessGate(uid:widget.uid, section:section, child:child));
   }
   Future<void> _backupAtOwnerLogin() async {
     final prefs = await SharedPreferences.getInstance();
@@ -1196,7 +1219,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override void didChangeAppLifecycleState(AppLifecycleState state) {
     _writePresence(state==AppLifecycleState.resumed);
     if(state==AppLifecycleState.resumed) {
-      if(widget.role=='employee')unawaited(EmployeeOfflineSaleSync.instance.syncPending());
+      if(widget.role=='employee' && _staffAllowed('sales'))unawaited(EmployeeOfflineSaleSync.instance.syncPending());
       if(widget.role=='owner') {
         unawaited(retryManagerOfflineInvoices());
         unawaited(ManagerSaleEditQueue.instance.syncPending());
@@ -1243,12 +1266,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           body: Column(children: [
             const OfflineCacheNotice(),
             const ManagerSaleEditQueueNotice(),
-            Expanded(child: OwnerDashboard(
+            Expanded(child: SafeArea(bottom:false,child: OwnerDashboard(
               uid: widget.uid,
               branchId: widget.branchId,
               managerName: widget.name,
               openPage: openPage,
-            )),
+            ))),
           ]),
           bottomNavigationBar: NavigationBar(
             selectedIndex: 0,
@@ -1270,47 +1293,28 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       );
     }
 
-    final selectedIndex = page.clamp(0, 3).toInt();
     return Scaffold(
-      appBar: page == 0 || page == 2
-          ? null
-          : AppBar(
-              toolbarHeight: 50,
-              title: Text(page == 1 ? 'فواتير المبيعات' : 'حسابي'),
-              actions: [
-                if (page == 1 && widget.canPurchase)
-                  IconButton(
-                    tooltip: 'مشتريات الموظف',
-                    icon: const Icon(Icons.post_add),
-                    onPressed: () => openPage('مشتريات الموظف', const Purchases(owner: false)),
-                  ),
-              ],
-            ),
-      body: switch (page) {
-        0 => StaffDashboard(
-            uid: widget.uid,
-            branchId: widget.branchId,
-            canViewBalance: widget.canViewCustomerBalance,
-            canViewStatement: widget.canViewCustomerStatement,
-            canAddCustomer: widget.canAddCustomer,
-            canPurchase: widget.canPurchase,
-            employeeName: widget.name,
-            openPage: openPage,
-          ),
-        1 => Sales(owner: false, branchId: widget.branchId),
-        2 => StaffChatPage(employeeId: widget.uid, owner: false, title: 'محادثة المدير'),
-        _ => ManagerProfilePage(name: widget.name, onSignOut: _signOut),
-      },
+      backgroundColor: Colors.black,
+      body: SafeArea(bottom:false, child: StaffDashboard(
+        uid:widget.uid, branchId:widget.branchId, employeeName:widget.name,
+        canViewBalance:widget.canViewCustomerBalance, canViewStatement:widget.canViewCustomerStatement,
+        canAddCustomer:widget.canAddCustomer, canPurchase:widget.canPurchase,
+        openSection:_openStaff, onSignOut:_signOut,
+      )),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) => setState(() {
-          page = index;
-        }),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'فواتيري'),
-          NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum), label: 'المحادثة'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
+        backgroundColor: Colors.black,
+        indicatorColor: const Color(0xFF544100),
+        selectedIndex:0,
+        onDestinationSelected:(index) {
+          if(index==1) _openStaff('sales','فواتير المبيعات',Sales(owner:false,branchId:widget.branchId));
+          if(index==2) _openStaff('staff','محادثة المدير',StaffChatPage(employeeId:widget.uid,owner:false,title:'محادثة المدير'));
+          if(index==3) openPage('حسابي',ManagerProfilePage(name:widget.name,onSignOut:_signOut));
+        },
+        destinations:const [
+          NavigationDestination(icon:Icon(Icons.home_outlined,color:gold),label:'الرئيسية'),
+          NavigationDestination(icon:Icon(Icons.receipt_long_outlined,color:gold),label:'فواتيري'),
+          NavigationDestination(icon:Icon(Icons.forum_outlined,color:gold),label:'المحادثة'),
+          NavigationDestination(icon:Icon(Icons.person_outline,color:gold),label:'حسابي'),
         ],
       ),
     );
@@ -2195,69 +2199,55 @@ class DashboardActivityRow extends StatelessWidget {
 }
 
 class StaffDashboard extends StatelessWidget {
-  final String uid, branchId;
+  final String uid, branchId, employeeName;
   final bool canViewBalance, canViewStatement, canAddCustomer, canPurchase;
-  final String employeeName;
-  final void Function(String title, Widget child) openPage;
-  const StaffDashboard({super.key, required this.uid, required this.branchId, required this.canViewBalance,
-    required this.canViewStatement, required this.canAddCustomer, required this.openPage, this.employeeName = '',
-    this.canPurchase = false});
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.only(bottom: 14),
-    children: [
-      DashboardWelcome(
-        name: employeeName,
-        owner: false,
-        actions: DashboardNoticeButton(onTap: () => openStaffChat(context, owner: false)),
-      ),
-      DashboardSummaryCard(owner: false, actorId: uid),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-        child: Column(children: [
-          DashboardActionTile(
-            title: 'فواتيري المعلقة ومتابعة الاعتماد',
-            icon: Icons.pending_actions,
-            accent: const Color(0xFFFFC857),
-            onTap: () => openPage('فواتير الموظف',
-              const PendingSalesPage(owner: false))),
-          const SizedBox(height: 7),
-          DashboardActionTile(
-            title: 'سندات القبض',
-            icon: Icons.payments_outlined,
-            accent: const Color(0xFF32E69B),
-            onTap: () => openPage('سندات القبض',
-              ReceiptVouchers(owner: false, branchId: branchId))),
-        ]),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 2.05,
-          children: [
-            DashboardActionTile(title: 'فاتورة مبيعات', icon: Icons.shopping_cart, accent: const Color(0xFFFF922E),
-              onTap: () => openPage('المبيعات', Sales(owner: false, branchId: branchId))),
-            DashboardActionTile(title: 'العملاء', icon: Icons.groups, accent: const Color(0xFF38A9FF),
-              onTap: () => openPage('العملاء', StaffCustomers(canViewBalance: canViewBalance,
-                canViewStatement: canViewStatement, canAddCustomer: canAddCustomer))),
-            DashboardActionTile(title: 'المنتجات', icon: Icons.inventory_2, accent: const Color(0xFFFFC857),
-              onTap: () => openPage('المنتجات', Products(owner: false, uid: uid, branchId: branchId))),
-            DashboardActionTile(title: 'محادثة المدير', icon: Icons.forum, accent: const Color(0xFFB866FF),
-              onTap: () => openStaffChat(context, owner: false)),
-            DashboardActionTile(title: 'حركة المنتج', icon: Icons.insert_chart, accent: const Color(0xFF32E69B),
-              onTap: () => openPage('حركة المنتجات', const ItemMovementReport())),
-            DashboardActionTile(title: 'تسجيل زيارة', icon: Icons.location_on, accent: const Color(0xFF38A9FF),
-              onTap: () => openPage('تسجيل زيارة', EmployeeVisitsPage(uid: uid, employeeName: employeeName, branchId: branchId))),
-          ],
-        ),
-      ),
-    ],
-  );
+  final void Function(String, String, Widget) openSection;
+  final Future<void> Function() onSignOut;
+  const StaffDashboard({super.key,required this.uid,required this.branchId,
+    required this.employeeName,required this.canViewBalance,required this.canViewStatement,
+    required this.canAddCustomer,required this.canPurchase,required this.openSection,required this.onSignOut});
+  @override Widget build(BuildContext context) {
+    VibManagerAction action(String section,String title,IconData icon,Widget Function() child) =>
+      VibManagerAction(title,icon,(_)=>openSection(section,title,child()));
+    final sections = [
+      VibManagerSection('sales','المبيعات',Icons.shopping_cart,[
+        action('sales','فواتير المبيعات',Icons.receipt_long,()=>Sales(owner:false,branchId:branchId)),
+        action('sales','متابعة اعتماد الفواتير',Icons.pending_actions,()=>const PendingSalesPage(owner:false)),
+      ]),
+      VibManagerSection('purchases','المشتريات',Icons.shopping_bag,[
+        action('purchases','الفواتير والمشتريات',Icons.receipt_long,()=>canPurchase ? const Purchases(owner:false) : const VibPermissionDenied()),
+      ]),
+      VibManagerSection('stock','المخزون',Icons.inventory,[
+        action('stock','الأصناف والمخزون',Icons.inventory,()=>Products(owner:false,uid:uid,branchId:branchId)),
+      ]),
+      VibManagerSection('customers','العملاء',Icons.groups,[
+        action('customers','العملاء',Icons.people,()=>StaffCustomers(canViewBalance:canViewBalance,canViewStatement:canViewStatement,canAddCustomer:canAddCustomer)),
+      ]),
+      VibManagerSection('suppliers','الموردين',Icons.local_shipping,[
+        action('suppliers','عرض الموردين',Icons.local_shipping,()=>const VibStaffReadOnlyList(expenses:false)),
+      ]),
+      VibManagerSection('cash','الصندوق',Icons.account_balance_wallet,[
+        action('cash','سندات القبض',Icons.receipt_long,()=>ReceiptVouchers(owner:false,branchId:branchId)),
+      ]),
+      VibManagerSection('expenses','المصروفات',Icons.payments,[
+        action('expenses','عرض المصروفات فقط',Icons.receipt_long,()=>const VibStaffReadOnlyList(expenses:true)),
+      ]),
+      VibManagerSection('reports','التقارير',Icons.bar_chart,[
+        action('reports','تقرير مبيعاتي وتحصيلاتي',Icons.analytics,()=>VibStaffPersonalReport(uid:uid,branchId:branchId)),
+      ]),
+      VibManagerSection('staff','الموظفين',Icons.badge,[
+        action('staff','تسجيل زيارة',Icons.location_on,()=>EmployeeVisitsPage(uid:uid,employeeName:employeeName,branchId:branchId)),
+        action('staff','محادثة المدير',Icons.forum,()=>StaffChatPage(employeeId:uid,owner:false,title:'محادثة المدير')),
+      ]),
+      VibManagerSection('settings','الإعدادات',Icons.settings,[
+        action('settings','حسابي',Icons.person,()=>ManagerProfilePage(name:employeeName,onSignOut:onSignOut)),
+      ]),
+    ];
+    return ListView(padding:EdgeInsets.zero,children:[
+      VibGoldDashboard(staff:true,sections:sections,onOpen:(section)=>
+        openSection(section.id,section.title,VibManagerSectionPage(section:section))),
+    ]);
+  }
 }
 
 class ManagerProfilePage extends StatelessWidget {
@@ -2286,11 +2276,8 @@ class OwnerDashboard extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.only(bottom: 16),
     children: [
-      DashboardWelcome(
-        name: managerName,
-        owner: true,
-        actions: DashboardNoticeButton(onTap: () => openStaffChat(context, owner: true)),
-      ),
+      VibManagerModuleHub(uid: uid, branchId: branchId, openPage: openPage),
+      Align(alignment:Alignment.center,child:DashboardNoticeButton(onTap: () => openStaffChat(context, owner: true))),
       DashboardSummaryCard(owner: true, onOpenProfit: (from, to) =>
         openPage('الأرباح والخسائر', ProfitBreakdownReport(initialFrom: from, initialTo: to))),
       Padding(
@@ -2303,7 +2290,6 @@ class OwnerDashboard extends StatelessWidget {
             openPage('اعتماد سندات القبض', const PendingReceiptPage(owner: true)))),
         ])),
       ),
-      VibManagerModuleHub(uid: uid, branchId: branchId, openPage: openPage),
     ],
   );
 }
@@ -5879,10 +5865,10 @@ Future<void> assignEmployee(BuildContext context, String uid, Map<String, dynami
       ? data['branchId'] as String : branches.docs.first.id;
   bool enabled = data['active'] == true;
   bool canPrint = data['canPrint'] == true;
-  bool canPurchase=data['canPurchase']==true;
+  final sectionPermissions=vibSectionPermissions(data);
   bool showSaleCost=data['showSaleCost']==true;
   bool canEditSalePrice=data['canEditSalePrice']==true;
-  bool canViewCustomerBalance=data['canViewCustomerBalance']!=false;
+  bool canViewCustomerBalance=data['canViewCustomerBalance']==true;
   bool canViewCustomerStatement=data['canViewCustomerStatement']==true;
   bool canAddCustomer=data['canAddCustomer']==true;
   await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
@@ -5898,7 +5884,13 @@ Future<void> assignEmployee(BuildContext context, String uid, Map<String, dynami
           onChanged: (v) => setDialogState(() => enabled = v)),
         SwitchListTile(title:const Text('السماح بتعديل سعر البيع'),value:canEditSalePrice,onChanged:(v)=>setDialogState(()=>canEditSalePrice=v)),
         SwitchListTile(title:const Text('إظهار سعر التكلفة في شاشة البيع'),value:showSaleCost,onChanged:(v)=>setDialogState(()=>showSaleCost=v)),
-        SwitchListTile(title:const Text('السماح بعمل فواتير مشتريات'),value:canPurchase,onChanged:(v)=>setDialogState(()=>canPurchase=v)),
+        const Divider(),
+        const Text('صلاحيات الأقسام (كل قسم مغلق حتى يتم السماح به)',style:TextStyle(fontWeight:FontWeight.bold)),
+        for(final entry in vibSectionTitles.entries)
+          SwitchListTile(title:Text(entry.value),value:sectionPermissions[entry.key]==true,
+            onChanged:(v)=>setDialogState(()=>sectionPermissions[entry.key]=v)),
+        const Text('الموظف لا يملك صلاحية إدارة الحسابات أو تغيير صلاحيات الآخرين. التقارير شخصية والمصروفات والموردون للعرض فقط.'),
+        const Divider(),
         SwitchListTile(title: const Text('السماح بطباعة الفواتير'), value: canPrint,
           onChanged: (v) => setDialogState(() => canPrint = v)),
         const Divider(),
@@ -5915,7 +5907,8 @@ Future<void> assignEmployee(BuildContext context, String uid, Map<String, dynami
           try {
             await db.collection('users').doc(uid).update({
               'name': name.text.trim(), 'role': 'employee', 'branchId': selected,
-              'active': enabled, 'canPrint': canPrint, 'canPurchase':canPurchase,
+              'active': enabled, 'canPrint': canPrint, 'canPurchase':sectionPermissions['purchases']==true,
+              'sectionPermissions':sectionPermissions,
               'showSaleCost':showSaleCost, 'canEditSalePrice':canEditSalePrice,
               'canViewCustomerBalance':canViewCustomerBalance,
               'canViewCustomerStatement':canViewCustomerStatement,
@@ -9885,7 +9878,7 @@ void openStaffChat(BuildContext context, {required bool owner, String initialDra
   final uid = FirebaseAuth.instance.currentUser!.uid;
   Navigator.push(context, MaterialPageRoute(builder: (_) => Directionality(
     textDirection: TextDirection.rtl,
-    child: owner ? const StaffChatInbox() : StaffChatPage(employeeId: uid, owner: false, title: 'محادثة المدير', initialDraft: initialDraft),
+    child: owner ? const StaffChatInbox() : VibStaffAccessGate(uid:uid,section:'staff',child:StaffChatPage(employeeId: uid, owner: false, title: 'محادثة المدير', initialDraft: initialDraft)),
   )));
 }
 

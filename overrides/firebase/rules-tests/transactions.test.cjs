@@ -8,7 +8,7 @@ before(async()=>{env=await initializeTestEnvironment({projectId:'demo-vib',fires
 after(async()=>{await env.cleanup()});
 beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
-  await setDoc(doc(db,'users/staff'),{role:'employee',active:true,name:'Staff',branchId:'staffbranch'});
+  await setDoc(doc(db,'users/staff'),{role:'employee',active:true,name:'Staff',branchId:'staffbranch',sectionPermissions:{sales:true,purchases:true,stock:true,customers:true,cash:true,staff:true,reports:true}});
   await setDoc(doc(db,'users/owner'),{role:'owner',active:true,name:'Owner'});
   await setDoc(doc(db,'users/inactive'),{role:'employee',active:false,branchId:'staffbranch'});
   await setDoc(doc(db,'customers/customer'),{name:'Customer',phone:'010',balance:100,active:true});
@@ -706,4 +706,44 @@ test('removed rejected proposal cannot be revived, approved, overwritten or perm
   await assertFails(setDoc(ref,{status:'approved',saleId:'request',reviewedBy:'owner',reviewedAt:serverTimestamp()},{merge:true}));
   await assertFails(setDoc(doc(env.authenticatedContext('staff').firestore(),'pendingSales/request'),pendingDraft()));
   await assertFails(deleteDoc(ref));await assert.rejects(approvePending(db));
+});
+
+test('section permissions default denied; only owner grant can activate an individual section',async()=>{
+ const owner=env.authenticatedContext('owner').firestore();
+ const staff=env.authenticatedContext('staff').firestore();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'users/staff'),{sectionPermissions:{}},{merge:true}));
+ // Explicitly replace the map rather than recursively merging a map.
+ await setDoc(doc(owner,'users/staff'),{role:'employee',active:true,name:'Staff',branchId:'staffbranch'});
+ await assertSucceeds(getDoc(doc(staff,'users/staff')));
+ await assertFails(getDoc(doc(staff,'products/p0')));
+ await assertFails(getDoc(doc(staff,'customers/customer')));
+ await assertFails(getDoc(doc(staff,'suppliers/supplier')));
+ await assertFails(getDoc(doc(staff,'settings/cash')));
+ await assertFails(saleBatch(staff));
+ await assertFails(setDoc(doc(staff,'users/staff'),{sectionPermissions:{sales:true}},{merge:true}));
+ await assertSucceeds(setDoc(doc(owner,'users/staff'),{sectionPermissions:{stock:true}},{merge:true}));
+ await assertSucceeds(getDoc(doc(staff,'products/p0')));
+ await assertFails(getDoc(doc(staff,'customers/customer')));
+ await assertFails(saleBatch(staff));
+ await assertSucceeds(setDoc(doc(owner,'users/staff'),{sectionPermissions:{stock:false,suppliers:true}},{merge:true}));
+ await assertFails(getDoc(doc(staff,'products/p0')));
+ await assertSucceeds(getDoc(doc(staff,'suppliers/supplier')));
+ await assertFails(setDoc(doc(staff,'suppliers/supplier'),{balance:900},{merge:true}));
+ await assertSucceeds(setDoc(doc(owner,'users/staff'),{sectionPermissions:{suppliers:false,sales:true}},{merge:true}));
+ await assertSucceeds(saleBatch(staff));
+ await assertSucceeds(setDoc(doc(owner,'users/staff'),{sectionPermissions:{sales:false}},{merge:true}));
+ await assertFails(getDoc(doc(staff,'sales/sale')));
+});
+test('expense read grant cannot post an expense or read other account movements',async()=>{
+ const owner=env.authenticatedContext('owner').firestore(), staff=env.authenticatedContext('staff').firestore();
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await setDoc(doc(ctx.firestore(),'accountMovements/expense-view'),{accountType:'expenses',amount:10});
+  await setDoc(doc(ctx.firestore(),'accountMovements/other-view'),{accountType:'customers',amount:20});
+ });
+ await assertFails(getDoc(doc(staff,'accountMovements/expense-view')));
+ await assertSucceeds(setDoc(doc(owner,'users/staff'),{sectionPermissions:{expenses:true}},{merge:true}));
+ await assertSucceeds(getDoc(doc(staff,'accountMovements/expense-view')));
+ await assertSucceeds(getDocs(query(collection(staff,'accountMovements'),where('accountType','==','expenses'))));
+ await assertFails(getDoc(doc(staff,'accountMovements/other-view')));
+ await assertFails(setDoc(doc(staff,'accountMovements/expense-new'),{accountType:'expenses',kind:'expense',amount:100}));
 });

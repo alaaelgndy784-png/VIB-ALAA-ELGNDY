@@ -6,7 +6,12 @@ service cloud.firestore {
     function active() { return signed() && profile().active == true; }
     function owner() { return signed() && profile().role == 'owner' && profile().active == true; }
     function employee() { return signed() && profile().role == 'employee' && profile().active == true; }
-    function employeeCanAddCustomer() { return employee() && profile().get('canAddCustomer', false) == true; }
+    // The owner explicitly grants each section. Missing/invalid grants fail closed.
+    function staffSection(section) { return employee() && profile().get('sectionPermissions', {}).get(section, false) == true; }
+    function inventoryStaff() { return staffSection('stock') || staffSection('sales') || purchasingStaff(); }
+    function customerStaff() { return staffSection('customers') || staffSection('sales') || staffSection('cash') || staffSection('staff'); }
+    function receiptReader() { return staffSection('cash') || staffSection('reports') || staffSection('customers'); }
+    function employeeCanAddCustomer() { return staffSection('customers') && profile().get('canAddCustomer', false) == true; }
     function validEmployeeCustomer() {
       let c = request.resource.data;
       return c.keys().hasOnly(['name','phone','address','note','openingBalance','balance','active','createdAt','updatedAt'])
@@ -242,7 +247,7 @@ service cloud.firestore {
 
     function purchasingStaff() {
       let user = profile();
-      return signed() && user.role == 'employee' && user.active == true && user.get('canPurchase', false) == true;
+      return staffSection('purchases') && user.get('canPurchase', false) == true;
     }
     function purchase(id) { return getAfter(/databases/$(database)/documents/purchases/$(id)).data; }
     function newStaffPurchase(id) {
@@ -333,7 +338,7 @@ service cloud.firestore {
           && m.audioMime == 'audio/mp4' && m.text == 'رسالة صوتية');
     }
     function chatAccess(employeeId) {
-      return owner() || (employee() && request.auth.uid == employeeId);
+      return owner() || (staffSection('staff') && request.auth.uid == employeeId);
     }
     function chatEmployee(employeeId) {
       let e = get(/databases/$(database)/documents/users/$(employeeId)).data;
@@ -360,7 +365,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['employeeId','employeeName','branchId','lastMessageId','lastText','lastSenderId','lastSenderRole','lastMessageAt']);
       allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerReadAt'])
         && request.resource.data.ownerReadAt is timestamp && request.resource.data.ownerReadAt <= resource.data.lastMessageAt;
-      allow update: if employee() && request.auth.uid == employeeId
+      allow update: if staffSection('staff') && request.auth.uid == employeeId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['employeeReadAt'])
         && request.resource.data.employeeReadAt is timestamp && request.resource.data.employeeReadAt <= resource.data.lastMessageAt;
       allow delete: if false;
@@ -405,8 +410,8 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /employeeVisits/{visitId} {
-      allow get, list: if owner() || (employee() && resource.data.employeeId == request.auth.uid);
-      allow create: if employee()
+      allow get, list: if owner() || (staffSection('staff') && resource.data.employeeId == request.auth.uid);
+      allow create: if staffSection('staff')
         && request.resource.data.keys().hasOnly(['employeeId','employeeName','branchId','customerId','customerName',
           'latitude','longitude','accuracyMeters','consented','createdAt','shortageText','shortageAudioBase64',
           'shortageAudioSeconds','nextVisitAt'])
@@ -441,34 +446,34 @@ service cloud.firestore {
         && ((request.resource.data.get('shortageText', '').size() == 0 && !('shortageAudioBase64' in request.resource.data))
           || ('nextVisitAt' in request.resource.data));
       allow update: if false;
-      allow delete: if owner() || (employee() && resource.data.employeeId == request.auth.uid);
+      allow delete: if owner() || (staffSection('staff') && resource.data.employeeId == request.auth.uid);
     }
     match /products/{id} {
-      allow read: if active();
+      allow read: if owner() || inventoryStaff();
       allow write: if owner();
       allow update: if purchasingStaff() && staffPurchaseProduct(id);
     }
     match /branches/{id} {
-      allow read: if active();
+      allow read: if owner() || inventoryStaff() || customerStaff() || staffSection('reports') || staffSection('suppliers');
       allow write: if owner();
     }
     match /stock/{id} {
-      allow read: if owner() || (employee() && resource.data.branchId == branch());
+      allow read: if owner() || (inventoryStaff() && resource.data.branchId == branch());
       // Staff may list ONLY the shared main inventory with a branchId==main query.
-      allow list: if employee() && resource.data.branchId == 'main';
+      allow list: if inventoryStaff() && resource.data.branchId == 'main';
       // Staff browse shared inventory; validated atomic writes preserve stock and balances.
-      allow get: if employee() && id.matches('main_.*');
+      allow get: if inventoryStaff() && id.matches('main_.*');
       allow delete: if false;
       allow create, update: if owner() && request.resource.data.keys().hasOnly(['branchId', 'productId', 'quantity', 'lastSaleId', 'lastPurchaseId']) && whole(request.resource.data.quantity) && id == request.resource.data.branchId + '_' + request.resource.data.productId;
-      allow update: if employee() && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastSaleId']) && staffStock(id);
+      allow update: if staffSection('sales') && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastSaleId']) && staffStock(id);
       allow create: if purchasingStaff() && staffPurchaseStock(id, 0);
       allow update: if purchasingStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity','lastPurchaseId']) && staffPurchaseStock(id, resource.data.quantity);
     }
     match /receipts/{id} {
       allow read: if owner();
       allow create: if owner() && receiptInvoiceValid(request.resource.data, id) && validReceiptDate(request.resource.data);
-      allow get: if employee() && (!exists(/databases/$(database)/documents/receipts/$(id)) || resource.data.actorId == request.auth.uid);
-      allow list: if employee() && resource.data.actorId == request.auth.uid;
+      allow get: if receiptReader() && (!exists(/databases/$(database)/documents/receipts/$(id)) || resource.data.actorId == request.auth.uid);
+      allow list: if receiptReader() && resource.data.actorId == request.auth.uid;
       allow update, delete: if false;
     }
     match /voucherCancellations/{id} {
@@ -503,9 +508,9 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /customers/{id} {
-      allow update: if employee() && 'lastSaleId' in request.resource.data && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastSaleId']) && staffBalance(id);
-      allow read: if employee();
-      allow update: if employee()
+      allow update: if staffSection('sales') && 'lastSaleId' in request.resource.data && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastSaleId']) && staffBalance(id);
+      allow read: if customerStaff();
+      allow update: if staffSection('cash')
         && 'lastReceiptId' in request.resource.data
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastReceiptId','updatedAt'])
         && newReceipt(request.resource.data.lastReceiptId)
@@ -517,7 +522,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /suppliers/{id} {
-      allow read: if purchasingStaff();
+      allow read: if purchasingStaff() || staffSection('suppliers');
       allow update: if purchasingStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastPurchaseId','updatedAt'])
         && newStaffPurchase(request.resource.data.lastPurchaseId) && purchase(request.resource.data.lastPurchaseId).supplierId == id
         && moneyEqual(request.resource.data.balance, resource.data.balance + purchase(request.resource.data.lastPurchaseId).due) && request.resource.data.updatedAt == request.time;
@@ -526,8 +531,8 @@ service cloud.firestore {
     }
     match /accountMovements/{id} {
       allow create: if request.resource.data.kind in ['purchase','purchasePayment'] && purchasingStaff() && staffPurchaseMoney(id);
-      allow create: if request.resource.data.kind == 'sale' && employee() && staffMoneyMovement(id);
-      allow create: if request.resource.data.kind in ['collection','customerCollection'] && employee() && newReceipt(request.resource.data.referenceId)
+      allow create: if request.resource.data.kind == 'sale' && staffSection('sales') && staffMoneyMovement(id);
+      allow create: if request.resource.data.kind in ['collection','customerCollection'] && staffSection('cash') && newReceipt(request.resource.data.referenceId)
         && request.resource.data.keys().hasOnly(['accountType','accountId','accountName','kind','amount','delta',
           'balanceBefore','balanceAfter','referenceId','reason','actorId','branchId','createdAt','receiptDate'])
         && request.resource.data.get('receiptDate', request.resource.data.createdAt) == receipt(request.resource.data.referenceId).get('receiptDate', receipt(request.resource.data.referenceId).createdAt)
@@ -546,6 +551,7 @@ service cloud.firestore {
           && request.resource.data.balanceBefore == receipt(request.resource.data.referenceId).cashBefore
           && request.resource.data.balanceAfter == receipt(request.resource.data.referenceId).cashAfter));
       allow read, create: if owner();
+      allow read: if staffSection('expenses') && resource.data.accountType == 'expenses';
       allow update: if false;
       allow delete: if false;
     }
@@ -553,15 +559,15 @@ service cloud.firestore {
       allow update: if purchasingStaff() && id == 'cash' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastPurchaseId','updatedAt'])
         && newStaffPurchase(request.resource.data.lastPurchaseId) && purchase(request.resource.data.lastPurchaseId).paid > 0
         && moneyEqual(request.resource.data.balance, resource.data.balance - purchase(request.resource.data.lastPurchaseId).paid) && request.resource.data.updatedAt == request.time;
-      allow create: if employee() && id == 'cash' && 'lastSaleId' in request.resource.data && request.resource.data.keys().hasOnly(['balance','lastSaleId','updatedAt']) && staffCashWrite();
-      allow update: if employee() && id == 'cash' && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastSaleId']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastSaleId','updatedAt']) && staffCashWrite();
-      allow get: if employee() && id in ['cash', 'invoiceBranding'];
-      allow create: if employee() && id == 'cash' && 'lastReceiptId' in request.resource.data
+      allow create: if staffSection('sales') && id == 'cash' && 'lastSaleId' in request.resource.data && request.resource.data.keys().hasOnly(['balance','lastSaleId','updatedAt']) && staffCashWrite();
+      allow update: if staffSection('sales') && id == 'cash' && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastSaleId']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastSaleId','updatedAt']) && staffCashWrite();
+      allow get: if (staffSection('sales') || staffSection('cash') || purchasingStaff()) && id in ['cash', 'invoiceBranding'];
+      allow create: if staffSection('cash') && id == 'cash' && 'lastReceiptId' in request.resource.data
         && request.resource.data.keys().hasOnly(['balance','lastReceiptId','updatedAt'])
         && newReceipt(request.resource.data.lastReceiptId)
         && request.resource.data.balance == receipt(request.resource.data.lastReceiptId).amount
         && request.resource.data.updatedAt == request.time;
-      allow update: if employee() && id == 'cash' && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastReceiptId'])
+      allow update: if staffSection('cash') && id == 'cash' && request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastReceiptId'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastReceiptId','updatedAt'])
         && newReceipt(request.resource.data.lastReceiptId)
         && request.resource.data.balance == resource.data.balance + receipt(request.resource.data.lastReceiptId).amount
@@ -575,7 +581,7 @@ service cloud.firestore {
         && id == request.resource.data.referenceId + '_' + request.resource.data.productId
         && request.resource.data.keys().hasOnly(['productId','productName','branchId','kind','quantity','balanceAfter','referenceId','actorId','createdAt']);
       allow read, create: if owner();
-      allow create: if request.resource.data.kind == 'sale' && employee() && staffStockMovement(id);
+      allow create: if request.resource.data.kind == 'sale' && staffSection('sales') && staffStockMovement(id);
       allow update: if false;
       allow delete: if false;
     }
@@ -594,10 +600,10 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /purchases/{id} {
-      allow get: if employee() && (!exists(/databases/$(database)/documents/purchases/$(id)) || resource.data.actorId == request.auth.uid);
-      allow list: if employee() && resource.data.actorId == request.auth.uid;
+      allow get: if staffSection('purchases') && (!exists(/databases/$(database)/documents/purchases/$(id)) || resource.data.actorId == request.auth.uid);
+      allow list: if staffSection('purchases') && resource.data.actorId == request.auth.uid;
       allow create: if validStaffPurchase(id);
-      allow update: if employee() && resource.data.actorId == request.auth.uid && profile().get('canPrint', false) == true
+      allow update: if staffSection('purchases') && resource.data.actorId == request.auth.uid && profile().get('canPrint', false) == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['printedAt','printedBy']) && request.resource.data.printedBy == request.auth.uid;
       allow read, create: if owner();
       allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys()
@@ -608,9 +614,9 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /pendingReceipts/{id} {
-      allow get: if owner() || (employee() && (!exists(/databases/$(database)/documents/pendingReceipts/$(id)) || resource.data.employeeId == request.auth.uid));
-      allow list: if owner() || (employee() && resource.data.employeeId == request.auth.uid);
-      allow create: if employee()
+      allow get: if owner() || (staffSection('cash') && (!exists(/databases/$(database)/documents/pendingReceipts/$(id)) || resource.data.employeeId == request.auth.uid));
+      allow list: if owner() || (staffSection('cash') && resource.data.employeeId == request.auth.uid);
+      allow create: if staffSection('cash')
         && request.resource.data.keys().hasOnly(['id','employeeId','actorName','branchId','customerId','customerName','customerPhone','amount','receiptDate','receiptNumber','paymentMethod','note','status','createdAt','requestKey'])
         && request.resource.data.id == id && request.resource.data.employeeId == request.auth.uid
         && request.resource.data.actorName == profile().name && request.resource.data.branchId == branch()
@@ -637,9 +643,9 @@ service cloud.firestore {
     }
     // Drafts have no financial effect. Only an owner can approve or reject them.
     match /pendingSales/{id} {
-      allow get: if owner() || (employee() && (!exists(/databases/$(database)/documents/pendingSales/$(id)) || resource.data.employeeId == request.auth.uid));
-      allow list: if owner() || (employee() && resource.data.employeeId == request.auth.uid);
-      allow create: if employee()
+      allow get: if owner() || (staffSection('sales') && (!exists(/databases/$(database)/documents/pendingSales/$(id)) || resource.data.employeeId == request.auth.uid));
+      allow list: if owner() || (staffSection('sales') && resource.data.employeeId == request.auth.uid);
+      allow create: if staffSection('sales')
         && request.resource.data.keys().hasOnly(['id','employeeId','employeeName','branchId','customerId','customerName','credit','paid','items','total','status','createdAt','requestKey','paymentBreakdown'])
         && request.resource.data.id == id && request.resource.data.employeeId == request.auth.uid
         && request.resource.data.employeeName == profile().name && request.resource.data.branchId == branch()
@@ -711,9 +717,10 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /sales/{id} {
-      allow get: if employee() && !exists(/databases/$(database)/documents/sales/$(id));
-      allow read: if owner() || (employee() && resource.data.branchId == branch());
-      allow create: if owner() || (employee() && validStaffSale(id));
+      allow get: if staffSection('sales') && !exists(/databases/$(database)/documents/sales/$(id));
+      allow read: if owner() || ((staffSection('sales') || staffSection('cash') || staffSection('customers')) && resource.data.branchId == branch())
+        || (staffSection('reports') && resource.data.branchId == branch() && resource.data.employeeId == request.auth.uid);
+      allow create: if owner() || (staffSection('sales') && validStaffSale(id));
       allow update: if owner() && resource.data.status == 'completed'
         && resource.data.get('onlinePaid', 0) == 0
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
@@ -726,8 +733,8 @@ service cloud.firestore {
         && resource.data.status == 'completed' && request.resource.data.revision == resource.data.get('revision', 0) + 1
         && request.resource.data.lastEditedBy == request.auth.uid && request.resource.data.updatedAt == request.time
         && validSaleTender(request.resource.data);
-      allow update: if (owner() || (employee() && resource.data.branchId == branch())) && linkedReceiptUpdate(id);
-      allow update: if employee() && resource.data.branchId == branch()
+      allow update: if (owner() || (staffSection('cash') && resource.data.branchId == branch())) && linkedReceiptUpdate(id);
+      allow update: if staffSection('sales') && resource.data.branchId == branch()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['printedAt','printedBy'])
         && request.resource.data.printedBy == request.auth.uid;
       allow delete: if false;

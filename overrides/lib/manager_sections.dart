@@ -128,43 +128,8 @@ class VibManagerModuleHub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sections = vibManagerSections(uid, branchId, openPage);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: LayoutBuilder(builder: (context, limits) {
-        final columns = limits.maxWidth >= 700 ? 3 : limits.maxWidth >= 300 ? 2 : 1;
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: sections.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns, mainAxisExtent: 105,
-            crossAxisSpacing: 8, mainAxisSpacing: 8),
-          itemBuilder: (context, index) {
-            final section = sections[index];
-            return KeyedSubtree(
-              key: ValueKey('vib-section-${section.id}'),
-              child: Card(
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: gold.withValues(alpha: .5))),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => openPage(section.title, VibManagerSectionPage(section: section)),
-                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(section.icon, size: 28, color: gold),
-                      const SizedBox(height: 7),
-                      Flexible(child: Text(section.title, textAlign: TextAlign.center,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                        maxLines: 2, overflow: TextOverflow.ellipsis)),
-                    ])),
-                ),
-              ),
-            );
-          },
-        );
-      }),
-    );
+    return VibGoldDashboard(sections:sections,
+      onOpen:(section)=>openPage(section.title,VibManagerSectionPage(section:section)));
   }
 }
 

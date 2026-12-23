@@ -48,6 +48,7 @@ flutter:
   assets:
     - assets/vip-logo.png
     - assets/login-chime.wav
+    - assets/vib-gold-dashboard.webp
     - assets/tessdata_config.json
     - assets/tessdata/
     - assets/fonts/DejaVuSans.ttf

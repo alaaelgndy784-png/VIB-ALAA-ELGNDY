@@ -1,0 +1,150 @@
+part of 'main.dart';
+
+// Original customer-approved artwork. Every visible tile is an independent,
+// accessible hit target; each opens the existing section, never a flat demo.
+const vibSectionTitles=<String,String>{
+  'sales':'المبيعات','purchases':'المشتريات','stock':'المخزون',
+  'customers':'العملاء','suppliers':'الموردين','cash':'الصندوق',
+  'expenses':'المصروفات','reports':'التقارير الشخصية','staff':'الزيارات والمحادثة',
+  'settings':'الإعدادات الشخصية',
+};
+Map<String,bool> vibSectionPermissions(Map<String,dynamic>? profile) {
+  final raw=profile?['sectionPermissions'];
+  return {for(final key in vibSectionTitles.keys)
+    key:raw is Map && raw[key]==true};
+}
+bool vibHasSectionAccess(Map<String,dynamic>? profile,String section) =>
+  profile?['active']==true && profile?['role']=='employee' &&
+  vibSectionPermissions(profile)[section]==true;
+void vibDenied(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content:Text('ليس لديك صلاحية')));
+}
+class VibPermissionDenied extends StatelessWidget {
+  const VibPermissionDenied({super.key});
+  @override Widget build(BuildContext context)=>const Center(
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+      Icon(Icons.lock_outline,color:gold,size:42),
+      SizedBox(height:12),Text('ليس لديك صلاحية',style:TextStyle(fontSize:20)),
+    ]));
+}
+class VibStaffAccessGate extends StatelessWidget {
+  final String uid,section;
+  final Widget child;
+  const VibStaffAccessGate({super.key,required this.uid,required this.section,required this.child});
+  @override Widget build(BuildContext context)=>StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+    stream:db.collection('users').doc(uid).snapshots(includeMetadataChanges:true),
+    builder:(context,snapshot) {
+      if(snapshot.hasError) return const VibPermissionDenied();
+      if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
+      final doc=snapshot.data!;
+      if(doc.metadata.isFromCache || doc.metadata.hasPendingWrites ||
+          !vibHasSectionAccess(doc.data(),section)) return const VibPermissionDenied();
+      return child;
+    });
+}
+
+class VibGoldDashboard extends StatelessWidget {
+  final bool staff;
+  final List<VibManagerSection> sections;
+  final void Function(VibManagerSection) onOpen;
+  const VibGoldDashboard({super.key,this.staff=false,required this.sections,required this.onOpen});
+  static const _artWidth=940.0, _artHeight=1672.0;
+  static const _left=<double>[481,14];
+  static const _tops=<double>[346,599,856,1112,1367];
+  @override Widget build(BuildContext context) => Container(
+    color:Colors.black,
+    alignment:Alignment.topCenter,
+    child:ConstrainedBox(
+      constraints:const BoxConstraints(maxWidth:620),
+      child:LayoutBuilder(builder:(context,box){
+        final scale=box.maxWidth/_artWidth;
+        return SizedBox(width:box.maxWidth,height:_artHeight*scale,child:Stack(
+          textDirection:TextDirection.ltr,
+          children:[
+            Positioned.fill(child:Image.asset('assets/vib-gold-dashboard.webp',
+              fit:BoxFit.fill,excludeFromSemantics:true,filterQuality:FilterQuality.high)),
+            if(staff) Positioned(left:0,right:0,top:0,height:330*scale,child:ColoredBox(
+              color:Colors.black,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                ShaderMask(
+                  shaderCallback:(rect)=>const LinearGradient(
+                    begin:Alignment.topCenter,end:Alignment.bottomCenter,
+                    colors:[Color(0xFFFFF7C7),Color(0xFFFFD755),Color(0xFFA36300),Color(0xFFFFE990)]
+                  ).createShader(rect),
+                  child:Text('VIB Staff',style:TextStyle(color:Colors.white,fontSize:95*scale,
+                    fontWeight:FontWeight.w800,fontFamily:'serif',height:1.1)),
+                ),
+                Container(width:660*scale,height:4*scale,decoration:const BoxDecoration(
+                  gradient:LinearGradient(colors:[Colors.black,Color(0xFFFFD94C),Colors.black]))),
+                SizedBox(height:15*scale),
+                Text('على الجندى',style:TextStyle(color:const Color(0xFFFFD655),fontSize:54*scale,fontWeight:FontWeight.bold)),
+              ]),
+            )),
+            for(var i=0;i<sections.length && i<10;i++)
+              Positioned(left:_left[i%2]*scale,top:_tops[i~/2]*scale,
+                width:445*scale,height:226*scale,
+                child:Semantics(label:sections[i].title,button:true,
+                  child:Material(color:Colors.transparent,child:InkWell(
+                    key:ValueKey('vib-section-${sections[i].id}'),
+                    borderRadius:BorderRadius.circular(20*scale),
+                    splashColor:gold.withValues(alpha:.16),
+                    highlightColor:gold.withValues(alpha:.12),
+                    onTap:()=>onOpen(sections[i]),
+                  ))),
+              ),
+          ],
+        ));
+      }),
+    ),
+  );
+}
+
+// Explicitly read-only, not the owner's supplier/account-management screens.
+class VibStaffReadOnlyList extends StatelessWidget {
+  final bool expenses;
+  const VibStaffReadOnlyList({super.key,required this.expenses});
+  @override Widget build(BuildContext context) {
+    final Query<Map<String,dynamic>> query=expenses
+        ?db.collection('accountMovements').where('accountType',isEqualTo:'expenses')
+        :db.collection('suppliers');
+    return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream:query.snapshots(),
+      builder:(context,snapshot){
+        if(snapshot.hasError)return const VibPermissionDenied();
+        if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
+        final docs=snapshot.data!.docs;
+        if(docs.isEmpty)return const Center(child:Text('لا توجد بيانات'));
+        return ListView.builder(itemCount:docs.length,itemBuilder:(context,i){
+          final data=docs[i].data();
+          return ListTile(
+            leading:Icon(expenses?Icons.receipt_long:Icons.local_shipping,color:gold),
+            title:Text(expenses?'${data['reason'] ?? data['accountName'] ?? 'مصروف'}':'${data['name'] ?? ''}'),
+            subtitle:expenses?Text('${data['createdAt'] is Timestamp ? DateFormat('dd/MM/yyyy').format((data['createdAt'] as Timestamp).toDate()) : ''}'):null,
+            trailing:expenses?Text(vibVoucherMoney(data['amount']),style:const TextStyle(color:gold)):null,
+          );
+        });
+      },
+    );
+  }
+}
+
+class VibStaffPersonalReport extends StatelessWidget {
+  final String uid,branchId;
+  const VibStaffPersonalReport({super.key,required this.uid,required this.branchId});
+  Widget _total(String title,Query<Map<String,dynamic>> query,String field) =>
+    StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream:query.snapshots(),builder:(context,snapshot){
+        if(snapshot.hasError)return const VibPermissionDenied();
+        if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
+        final docs=snapshot.data!.docs.where((d)=>d.data()['status']!='returned' && d.data()['status']!='cancelled');
+        final value=docs.fold<double>(0,(a,d)=>a+((d.data()[field] as num?)?.toDouble()??0));
+        return Card(child:ListTile(title:Text(title),subtitle:Text('عدد السجلات: ${docs.length}'),
+          trailing:Text(vibVoucherMoney(value),style:const TextStyle(color:gold,fontWeight:FontWeight.bold))));
+      });
+  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(12),children:[
+    const Text('تقرير الحركات المسجلة باسمك فقط',style:TextStyle(fontWeight:FontWeight.bold)),
+    _total('إجمالي مبيعاتك',db.collection('sales').where('branchId',isEqualTo:branchId)
+      .where('employeeId',isEqualTo:uid),'total'),
+    _total('إجمالي تحصيلاتك',db.collection('receipts').where('actorId',isEqualTo:uid),'amount'),
+  ]);
+}
