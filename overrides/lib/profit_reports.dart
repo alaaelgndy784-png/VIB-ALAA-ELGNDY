@@ -282,12 +282,12 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
         border: Border.all(color: gold.withValues(alpha: .45)),
         borderRadius: BorderRadius.circular(9)) : null,
       child: Row(children: [
-        Expanded(child: Text(label, style: TextStyle(color: strong ? gold : Colors.white70,
-          fontWeight: strong ? FontWeight.bold : FontWeight.normal))),
+        Expanded(child: Text(label, style: TextStyle(color: strong ? homeGold : Colors.white,
+          fontWeight: strong ? FontWeight.bold : FontWeight.w700))),
         const SizedBox(width: 8),
         Flexible(child: Text(value, textAlign: TextAlign.end,
-          style: TextStyle(color: negative ? Colors.redAccent : vibNeon,
-            fontWeight: strong ? FontWeight.w900 : FontWeight.normal))),
+          style: TextStyle(color: negative ? homeGold : homeGold,
+            fontWeight: strong ? FontWeight.w900 : FontWeight.w700))),
       ]));
 
   Widget content(_ProfitData data) {
@@ -306,7 +306,7 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
       if (data.missingCost > 0)
         Padding(padding: const EdgeInsets.all(8),
           child: Text('تنبيه: ${data.missingCost} بند تكلفة شرائه وقت البيع غير مسجلة. الأرباح المرتبطة به غير مكتملة، ولن تُستخدم تكلفة اليوم بدلًا منها.',
-            style: const TextStyle(color: Colors.orangeAccent, fontSize: 12))),
+            style: const TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700))),
       const Divider(),
     ];
     if (view == 'summary') {
@@ -319,9 +319,9 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
             Text('${e.productName} • ${e.customerName}', maxLines: 1,
               overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
             Text('${e.isReturn ? 'مرتجع' : 'بيع'} • فاتورة ${e.invoiceNumber} • ${pretty(e.date)} • الكمية ${e.quantity.toStringAsFixed(2)}',
-              style: const TextStyle(fontSize: 11, color: Colors.white70)),
+              style: const TextStyle(fontSize: 11, color: Colors.white,fontWeight:FontWeight.w700)),
             Text('مبيعات: ${_prMoney(e.revenue)}  |  تكلفة: ${e.hasCost ? _prMoney(e.cost) : 'غير معروفة'}  |  ربح: ${_profitLabel(e.profit)}',
-              style: const TextStyle(fontSize: 12, color: vibNeon)),
+              style: const TextStyle(fontSize: 12, color: homeGold,fontWeight:FontWeight.w700)),
             const Divider(height: 7),
           ])));
       }
@@ -332,9 +332,9 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(g.title, style: const TextStyle(fontWeight: FontWeight.bold)),
             Text('مبيعات: ${_prMoney(g.revenue)}  |  تكلفة: ${_prMoney(g.knownCost)}',
-              style: const TextStyle(fontSize: 12, color: Colors.white70)),
+              style: const TextStyle(fontSize: 12, color: Colors.white,fontWeight:FontWeight.w700)),
             Text('الربح: ${_profitLabel(g.profit)}${g.missingCost > 0 ? ' • تكلفة غير مكتملة' : ''}',
-              style: const TextStyle(fontSize: 12, color: vibNeon)),
+              style: const TextStyle(fontSize: 12, color: homeGold,fontWeight:FontWeight.w700)),
             const Divider(height: 8),
           ])));
       }
@@ -346,7 +346,7 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
     if (view != 'summary') {
       rows.add(const Padding(padding: EdgeInsets.all(8),
         child: Text('المصروفات لا توزّع على فاتورة أو صنف أو عميل؛ تظهر منفصلة في تقرير الإجمالي.',
-          style: TextStyle(fontSize: 11, color: Colors.white70))));
+          style: TextStyle(fontSize: 11, color: Colors.white,fontWeight:FontWeight.w700))));
     }
     return ListView(padding: const EdgeInsets.fromLTRB(8, 4, 8, 12), children: rows);
   }
@@ -358,7 +358,7 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
       Padding(padding: const EdgeInsets.all(8),
         child: Wrap(spacing: 5, runSpacing: 5, children: [
           for (final item in _profitViews.entries)
-            ChoiceChip(label: Text(item.value, style: const TextStyle(fontSize: 12)),
+            ChoiceChip(label: Text(item.value, style: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
               selected: view == item.key,
               onSelected: (_) => setState(() => view = item.key)),
         ])),
@@ -385,12 +385,12 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
         child: Row(children: [
           Expanded(child: OutlinedButton(
             onPressed: () => chooseDate(true),
-            child: Text('من ${pretty(start)}', style: const TextStyle(fontSize: 11),
+            child: Text('من ${pretty(start)}', style: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700),
               maxLines: 1, overflow: TextOverflow.ellipsis))),
           const SizedBox(width: 5),
           Expanded(child: OutlinedButton(
             onPressed: () => chooseDate(false),
-            child: Text('إلى ${pretty(end)}', style: const TextStyle(fontSize: 11),
+            child: Text('إلى ${pretty(end)}', style: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700),
               maxLines: 1, overflow: TextOverflow.ellipsis))),
         ])),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 8),

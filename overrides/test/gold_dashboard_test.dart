@@ -125,4 +125,18 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());controller.dispose();
   });
+
+  test('VIB text theme uses bold white bodies and matching gold titles',(){
+    final theme=vibReadableTextTheme(ThemeData.dark().textTheme);
+    expect(theme.bodyMedium?.color,Colors.white);
+    expect(theme.bodyMedium?.fontWeight,FontWeight.w700);
+    expect(theme.titleLarge?.color,homeGold);
+    expect(theme.titleLarge?.fontWeight,FontWeight.w800);
+  });
+  testWidgets('front-page financial icon is compact without shrinking labels',(tester)async{
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(
+      child:vibDashboardMetricIcon(dashboardSalesIcon,homeGold)))));
+    expect(tester.getSize(find.byType(VibGoldPanel)),const Size(32,32));
+    expect(tester.takeException(),isNull);
+  });
 }

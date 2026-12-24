@@ -192,7 +192,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(0, 34), visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-            textStyle: const TextStyle(fontSize: 12)),
+            textStyle: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
           onPressed: () => openVibReport(context, sales ? 'تقرير حركة المبيعات' : 'تقرير حركة المشتريات',
             InvoiceMovementReportPage(type:widget.type)),
           icon: const Icon(Icons.summarize_outlined, size: 15),
@@ -202,7 +202,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 34),
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-            textStyle: const TextStyle(fontSize: 12)),
+            textStyle: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
           onPressed: () { final now = DateTime.now();
             setState(() => selectRange(DateTime(now.year, now.month, now.day - 1),
               DateTime(now.year, now.month, now.day), includeYesterday:true)); },
@@ -231,7 +231,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
     if (_allDates) const Padding(
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       child: Text('عرض السجل كاملًا للقراءة فقط، بلا تغيير في المخزون أو الحسابات. اختر تاريخًا واضغط تطبيق لتضييق الفترة.',
-        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: gold))),
+        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: homeGold,fontWeight:FontWeight.w700))),
     if (!staffApp) Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: OutlinedButton.icon(
@@ -265,16 +265,16 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
       const SizedBox(width: 8),
       SizedBox(height: 35, child: FilledButton.icon(
         style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 9),
-          visualDensity: VisualDensity.compact, textStyle: const TextStyle(fontSize: 12)),
+          visualDensity: VisualDensity.compact, textStyle: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
         onPressed: searchByParty, icon: const Icon(Icons.search, size: 15),
         label: const Text('بحث'))),
       if (_searchingByParty) IconButton(tooltip: 'مسح البحث', onPressed: clearPartySearch, icon: const Icon(Icons.close)),
     ])),
     MovementPeriodControls(key:ValueKey('${from.toIso8601String()}-${to.toIso8601String()}'),from:from,to:to,enabled:true,compact:true,onConfirm:(start,end)=>setState(()=>selectRange(start,end))),
-    if (_partySearchError.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(_partySearchError, style: const TextStyle(color: Colors.redAccent))),
+    if (_partySearchError.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(_partySearchError, style: const TextStyle(color: homeGold,fontWeight:FontWeight.w700))),
     const SizedBox(height: 3),
     if(numbering)const Padding(padding:EdgeInsets.all(8),child:Text('جاري تجهيز الأرقام الثابتة للفواتير القديمة...')),
-    if(numberError.isNotEmpty)Text(numberError,style:const TextStyle(color:Colors.redAccent)),
+    if(numberError.isNotEmpty)Text(numberError,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
     Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: invoices, builder: (context, snapshot) {
       if(numbering)return const Center(child:CircularProgressIndicator());
       if (snapshot.hasError && !snapshot.hasData) return const Center(child: Text('تعذر تحميل الفواتير؛ راجع اتصال الإنترنت وحاول مرة أخرى'));
@@ -301,9 +301,9 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
       return Column(children: [
         if (snapshot.data!.metadata.isFromCache) const Padding(
           padding: EdgeInsets.all(5),
-          child: Text('البيانات من ذاكرة الجهاز؛ اتصل بالإنترنت للتأكد من السجل الكامل.', style: TextStyle(color: Colors.orangeAccent, fontSize: 12))),
+          child: Text('البيانات من ذاكرة الجهاز؛ اتصل بالإنترنت للتأكد من السجل الكامل.', style: TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700))),
         Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('الفواتير: ${displayRows.length} • الإجمالي: ${movementReportMoney(totalCents)}',
-          style: const TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold))),
+          style: const TextStyle(color: homeGold, fontSize: 13, fontWeight: FontWeight.bold))),
         Expanded(child: displayRows.isEmpty ? const Center(child:Text('لا توجد فواتير في الفترة المختارة')) : ListView.builder(itemCount: displayRows.length, itemBuilder: (context, index) {
           final row = displayRows[index], data = row.data;
           final dayColor = _invoiceDayColor(data);
@@ -323,7 +323,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
               leading: Icon(Icons.receipt_long_outlined,color:dayColor),
               title: FutureBuilder<Map<String,dynamic>>(future: null,builder:(context,serial)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                 Text(party.isEmpty ? (sales ? 'بدون عميل مسجل' : 'مورد غير مسمى') : party,
-                  style:TextStyle(color:dayColor,fontWeight:FontWeight.bold,fontSize:16)),
+                  style:TextStyle(color:homeGold,fontWeight:FontWeight.bold,fontSize:16)),
                 Text('رقم الفاتورة: ${invoiceDisplayNumber(widget.type,row.id,data)}'),
               ])),
               subtitle: Text('${formatDate(data['createdAt'])}${sales ? ' • فرع: ${data['branchId'] ?? ''}' : ''}${cancelled ? '\nفاتورة ملغاة بالخطأ' : returned ? '\nفاتورة مرتجعة' : ''}${row.grouped ? '\n${row.sources.length} أصناف قديمة مجمعة' : ''}'),
@@ -331,13 +331,13 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
                 mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text('$total ج.م', maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: returned ? Colors.redAccent : dayColor,
+                    style: TextStyle(color: returned ? homeGold : homeGold,
                       fontWeight: FontWeight.bold, fontSize: 12)),
                   SizedBox(height: 30, child: PurchaseInvoiceDeleteButton(
                     invoiceId: row.id, invoice: data, grouped: row.grouped)),
                 ],
               )) : Text('$total ج.م',
-                style: TextStyle(color: returned ? Colors.redAccent : dayColor,
+                style: TextStyle(color: returned ? homeGold : homeGold,
                   fontWeight: FontWeight.bold)),
               onTap: () => !sales && row.grouped
                   ? showVibGroupedPurchase(context, row)

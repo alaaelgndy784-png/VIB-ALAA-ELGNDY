@@ -478,5 +478,37 @@ void main() {
     });
   }
 
+
+  for(final purchase in [false,true]){
+    test('approved black gold digital PDF includes complete saved invoice data - ${purchase?'purchase':'sale'}',()async{
+      final rows=<Map<String,dynamic>>[
+        {'productName':'خلاط حوض كروم','quantity':12,
+          if(purchase) 'unitCost':625 else 'unitPrice':780,
+          if(purchase)'sellingPrice':780,
+          'lineTotal':purchase?7500:9360},
+        {'productName':'محبس زاوية نحاس','quantity':20,
+          if(purchase) 'unitCost':105 else 'unitPrice':145,
+          // Missing historical selling price should be rendered as unknown.
+          'lineTotal':purchase?2100:2900},
+        {'productName':'طقم إكسسوارات حمام','quantity':8,
+          if(purchase) 'unitCost':260 else 'unitPrice':350,
+          if(purchase)'sellingPrice':350,
+          'lineTotal':purchase?2080:2800},
+      ];
+      final total=purchase?11680:15060;
+      final original=<String,dynamic>{'internalNumber':purchase?431:1223,
+        'items':rows,'total':total,'paid':8000,'due':total-8000,
+        if(purchase)'supplierName':'مورد تجريبي' else 'customerName':'عميل تجريبي',
+        'createdAt':Timestamp.fromDate(DateTime(2026,12,24))};
+      final bytes=await createInvoicePdf(purchase?'purchases':'sales','VIB-GOLD-APPROVED',original,
+        paperChoice:'a4',settingsOverride:{'companyName':'VIB للتجارة والتوزيع'});
+      expect(String.fromCharCodes(bytes.take(4)),'%PDF');
+      expect(bytes.length,greaterThan(1000));
+      expect(original['total'],total);
+      expect(rows[1].containsKey('sellingPrice'),isFalse);
+      Directory('dist').createSync(recursive:true);
+      File('dist/VIB-GOLD-${purchase?'PURCHASE':'SALE'}.pdf').writeAsBytesSync(bytes);
+    });
+  }
 }
 

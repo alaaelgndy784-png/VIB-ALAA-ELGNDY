@@ -135,13 +135,13 @@ class _ProductImportScreenState extends State<ProductImportScreen> {
           if (fileName.isNotEmpty) Text(fileName, textAlign: TextAlign.center, maxLines: 2),
           if (targets.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('${targets.length} صنف • جديد: ${remaining.where((t) => t.productBefore == null).length} • موجود: ${remaining.where((t) => t.productBefore != null).length} • سبق إضافته: ${targets.length - remaining.length}', style: const TextStyle(color: gold)),
-            if (remaining.any((t) => t.requiresReactivation)) Text('أصناف مؤرشفة سيعاد تفعيلها: ${remaining.where((t) => t.requiresReactivation).length}', style: const TextStyle(color: Colors.orangeAccent)),
+            Text('${targets.length} صنف • جديد: ${remaining.where((t) => t.productBefore == null).length} • موجود: ${remaining.where((t) => t.productBefore != null).length} • سبق إضافته: ${targets.length - remaining.length}', style: const TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
+            if (remaining.any((t) => t.requiresReactivation)) Text('أصناف مؤرشفة سيعاد تفعيلها: ${remaining.where((t) => t.requiresReactivation).length}', style: const TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
             Text('كمية صفر: ${targets.where((t) => t.row.quantity == 0).length} • كمية سالبة: ${targets.where((t) => t.row.quantity < 0).length}'),
             const Text('سعر البيع = سعر الشراء + 10%. يظهر الرصيد الحالي ثم رصيد التقرير؛ الإضافة تسجل فرق الرصيد وتحدث الأسعار.'),
           ],
           if (busy) ...[const SizedBox(height: 8), LinearProgressIndicator(value: targets.isEmpty ? null : processed / targets.length), Text(targets.isEmpty ? 'جارٍ قراءة الملف ومراجعة الأصناف…' : 'مراجعة $processed / ${targets.length}')],
-          if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(message, style: TextStyle(color: finished ? Colors.greenAccent : Colors.redAccent))),
+          if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(message, style: TextStyle(color: finished ? homeGold : homeGold,fontWeight:FontWeight.w700))),
         ])),
         Expanded(child: targets.isEmpty ? const Center(child: Text('اختر ملف الأصناف المجهّز لإضافته إلى البرنامج')) : ListView.builder(
           itemCount: targets.length, itemBuilder: (context, index) {

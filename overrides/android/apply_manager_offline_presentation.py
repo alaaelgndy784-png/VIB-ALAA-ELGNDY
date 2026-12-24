@@ -25,23 +25,23 @@ source = replace_once(source, sales_list_anchor,
     """      if(snap.data!.metadata.isFromCache || snap.data!.metadata.hasPendingWrites)
         const Padding(padding:EdgeInsets.only(bottom:2),
           child:Text('بيانات محلية • المزامنة عند الاتصال',
-            style:TextStyle(color:Colors.orangeAccent,fontSize:11),textAlign:TextAlign.center)),
+            style:TextStyle(color:homeGold,fontSize:11,fontWeight:FontWeight.w700),textAlign:TextAlign.center)),
 """ + sales_list_anchor)
 source = replace_once(source,
     "Text('فرع: ${sale['branchId']} • ${formatDate(sale['createdAt'])}$paymentText${sale['status'] == 'cancelled' ? ' • ملغاة بالخطأ' : sale['status'] == 'returned' ? ' • مرتجعة بالكامل' : ((sale['partialReturnTotal'] as num?) ?? 0) > 0 ? ' • مرتجع جزئي ${vibVoucherMoney(sale['partialReturnTotal'])} ج.م' : ''}'),",
-    "Text('فرع: ${sale['branchId']} • ${formatDate(sale['createdAt'])}$paymentText${sale['status'] == 'cancelled' ? ' • ملغاة بالخطأ' : sale['status'] == 'returned' ? ' • مرتجعة بالكامل' : ((sale['partialReturnTotal'] as num?) ?? 0) > 0 ? ' • مرتجع جزئي ${vibVoucherMoney(sale['partialReturnTotal'])} ج.م' : ''}',style:const TextStyle(color:Colors.redAccent)),")
+    "Text('فرع: ${sale['branchId']} • ${formatDate(sale['createdAt'])}$paymentText${sale['status'] == 'cancelled' ? ' • ملغاة بالخطأ' : sale['status'] == 'returned' ? ' • مرتجعة بالكامل' : ((sale['partialReturnTotal'] as num?) ?? 0) > 0 ? ' • مرتجع جزئي ${vibVoucherMoney(sale['partialReturnTotal'])} ج.م' : ''}',style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),")
 if "delete-sales-invoice-" not in source:
     source = replace_once(source,
         "trailing: Text('${sale['total'] ?? 0} ج.م', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),",
-        "trailing: Text('${sale['total'] ?? 0} ج.م', style: const TextStyle(color: Colors.lightBlueAccent, fontWeight: FontWeight.bold)),")
+        "trailing: Text('${sale['total'] ?? 0} ج.م', style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold)),")
 source = replace_once(source,
     "if (snap.hasError) return const Center(child: Text('تعذر تحميل المشتريات'));",
     "if (snap.hasError && !snap.hasData) return const Center(child: Text('لا توجد مشتريات محفوظة على الجهاز. اتصل بالإنترنت لتحميلها أول مرة.'));")
 source = replace_once(source,
     "subtitle: Text('${formatDate(p['createdAt'])}${p['status'] == 'returned' ? ' • مرتجع' : ''}${d.grouped ? ' • ${d.sources.length} أصناف أصلية مجمعة' : ''}'),",
-    "subtitle: Text('${formatDate(p['createdAt'])}${p['status'] == 'returned' ? ' • مرتجع' : ''}${d.grouped ? ' • ${d.sources.length} أصناف أصلية مجمعة' : ''}',style:const TextStyle(color:Colors.redAccent)),")
+    "subtitle: Text('${formatDate(p['createdAt'])}${p['status'] == 'returned' ? ' • مرتجع' : ''}${d.grouped ? ' • ${d.sources.length} أصناف أصلية مجمعة' : ''}',style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),")
 if "PurchaseInvoiceDeleteButton(" not in source and "delete-purchases-invoice-" not in source:
     source = replace_once(source,
         "trailing: Text('${p['total'] ?? 0} ج.م', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),",
-        "trailing: Text('${p['total'] ?? 0} ج.م', style: const TextStyle(color: Colors.lightBlueAccent, fontWeight: FontWeight.bold)),")
+        "trailing: Text('${p['total'] ?? 0} ج.م', style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold)),")
 path.write_text(source)

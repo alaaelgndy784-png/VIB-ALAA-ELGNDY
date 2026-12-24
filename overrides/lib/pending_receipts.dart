@@ -110,7 +110,7 @@ class PendingReceiptPage extends StatelessWidget {
                                   ),
                                   title: Text(
                                     '${data['customerName'] ?? 'عميل'} • ${vibReceiptCurrency(data['amount'])}',
-                                    style: const TextStyle(color: gold, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold),
                                   ),
                                   subtitle: Text(
                                     '${owner ? '${data['actorName'] ?? ''} • ' : ''}${pendingReceiptStatus(data)}\n'
@@ -191,7 +191,7 @@ Future<void> createPendingReceiptVoucher(BuildContext context,String branchId,{S
           onChanged:saving?null:(v)=>update(()=>method=v??'نقدي')),
         TextField(controller:note,enabled:!saving,decoration:const InputDecoration(labelText:'البيان / ملاحظات')),
         const SizedBox(height:8),const Text('لن يتغير رصيد العميل أو الصندوق حتى يعتمد المدير السند.'),
-        if(error!=null)Text(error!,style:const TextStyle(color:Colors.redAccent)),
+        if(error!=null)Text(error!,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
       ])),
       actions:[
         TextButton(onPressed:saving?null:()=>Navigator.pop(dialog),child:const Text('إلغاء')),

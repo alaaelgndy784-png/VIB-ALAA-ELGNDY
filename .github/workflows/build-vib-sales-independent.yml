@@ -91,6 +91,7 @@ jobs:
           curl --fail --location --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata --output VIB-SALES-INDEPENDENT/assets/tessdata/eng.traineddata
           mkdir -p VIB-SALES-INDEPENDENT/assets/fonts
           cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf VIB-SALES-INDEPENDENT/assets/fonts/DejaVuSans.ttf
+          cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf VIB-SALES-INDEPENDENT/assets/fonts/DejaVuSans-Bold.ttf
 
       - name: Create independent Android platform
         env:
@@ -183,12 +184,12 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          VERSION=0.2.119
-          if [ "${{ matrix.app }}" = staff ]; then VERSION=0.2.64; fi
-          sed -i -E 's/versionCode = .*/versionCode = 26119/' android/app/build.gradle.kts
+          VERSION=0.2.120
+          if [ "${{ matrix.app }}" = staff ]; then VERSION=0.2.65; fi
+          sed -i -E 's/versionCode = .*/versionCode = 26120/' android/app/build.gradle.kts
           sed -i -E "s/versionName = .*/versionName = \"$VERSION\"/" android/app/build.gradle.kts
-          grep -q 'versionCode = 26119' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=26119 --build-name="$VERSION"
+          grep -q 'versionCode = 26120' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=26120 --build-name="$VERSION"
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -197,9 +198,9 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            # Flutter arm64-v8a split adds 2000 to base build-number 26119.
-            grep -F "versionCode='28119'" <<< "$BADGING"
-            grep -F "versionName='0.2.119'" <<< "$BADGING"
+            # Flutter arm64-v8a split adds 2000 to base build-number 26120.
+            grep -F "versionCode='28120'" <<< "$BADGING"
+            grep -F "versionName='0.2.120'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -209,8 +210,8 @@ jobs:
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             BADGING="$($AAPT dump badging dist/VIB-SALES-STAFF.apk | head -n 1)"
             grep -F "name='com.alaa.vibsales.staffscan'" <<< "$BADGING"
-            grep -F "versionCode='28119'" <<< "$BADGING"
-            grep -F "versionName='0.2.64'" <<< "$BADGING"
+            grep -F "versionCode='28120'" <<< "$BADGING"
+            grep -F "versionName='0.2.65'" <<< "$BADGING"
             "$SIGNER" verify --print-certs dist/VIB-SALES-STAFF.apk > dist/signature-check.txt
             grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" dist/signature-check.txt
           fi

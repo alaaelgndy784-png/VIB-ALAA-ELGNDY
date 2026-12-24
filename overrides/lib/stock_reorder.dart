@@ -162,7 +162,7 @@ class _StockReorderPageState extends State<StockReorderPage> {
             ...suppliers.map((n)=>DropdownMenuItem(value:n,child:Text(n,overflow:TextOverflow.ellipsis))),
           ],onChanged:(v)=>setState(()=>supplier=v??'')),
           Text('النتائج: ${rows.length} | المحدد: ${selected.length} | المقترح يغطي فترة مماثلة بناء على صافي المبيعات'),
-          const Text('الأرصدة السالبة تحتاج جردًا؛ الأصناف بلا سجل رصيد مستبعدة. اختيار الأصناف يدوي لكل مورد.',style:TextStyle(fontSize:12)),
+          const Text('الأرصدة السالبة تحتاج جردًا؛ الأصناف بلا سجل رصيد مستبعدة. اختيار الأصناف يدوي لكل مورد.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
           Row(children:[
             Expanded(child:OutlinedButton(onPressed:()=>setState((){for(final r in rows){if(r.suggested>0)selected[r.id]=r.suggested;}}),child:const Text('تحديد المقترح'))),
             const SizedBox(width:8),
@@ -176,7 +176,7 @@ class _StockReorderPageState extends State<StockReorderPage> {
             title:Text(r.name),
             subtitle:Text('صافي المباع: ${r.sold} | شراء مقترح: ${r.suggested}'),
             trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-              Text('رصيد: ${r.stock}',style:TextStyle(color:r.stock<=0?Colors.redAccent:r.stock<=5?Colors.orangeAccent:vibNeon)),
+              Text('رصيد: ${r.stock}',style:TextStyle(color:r.stock<=0?homeGold:r.stock<=5?homeGold:homeGold,fontWeight:FontWeight.w700)),
               if(selected.containsKey(r.id)) Text('طلب: ${selected[r.id]}'),
             ]),
             onTap:r.stock<0?null:()=>edit(r),

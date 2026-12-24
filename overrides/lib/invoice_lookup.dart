@@ -82,7 +82,7 @@ class _MovementPeriodControlsState extends State<MovementPeriodControls> {
             visualDensity: VisualDensity.compact),
           child: FittedBox(fit: BoxFit.scaleDown, child: Text(
             '$label ${DateFormat('dd/MM/yy').format(value)}',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)))));
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)))));
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         child: Row(children: [
@@ -118,7 +118,7 @@ class _MovementPeriodControlsState extends State<MovementPeriodControls> {
       Row(children: [
         Expanded(child: TextField(key: const ValueKey('period-from-input'), controller: startText,
           enabled: widget.enabled, keyboardType: TextInputType.datetime, textAlign: TextAlign.center,
-          style: TextStyle(fontSize: widget.compact ? 13 : 16),
+          style: TextStyle(fontSize: widget.compact ? 13 : 16,fontWeight:FontWeight.w700),
           onChanged: (value) => _editDate(true, value),
           decoration: const InputDecoration(labelText: 'من تاريخ', hintText: 'يوم/شهر/سنة',
             border: OutlineInputBorder(), isDense: true,
@@ -126,7 +126,7 @@ class _MovementPeriodControlsState extends State<MovementPeriodControls> {
         const SizedBox(width: 8),
         Expanded(child: TextField(key: const ValueKey('period-to-input'), controller: endText,
           enabled: widget.enabled, keyboardType: TextInputType.datetime, textAlign: TextAlign.center,
-          style: TextStyle(fontSize: widget.compact ? 13 : 16),
+          style: TextStyle(fontSize: widget.compact ? 13 : 16,fontWeight:FontWeight.w700),
           onChanged: (value) => _editDate(false, value),
           decoration: const InputDecoration(labelText: 'إلى تاريخ', hintText: 'يوم/شهر/سنة',
             border: OutlineInputBorder(), isDense: true,
@@ -137,13 +137,13 @@ class _MovementPeriodControlsState extends State<MovementPeriodControls> {
         Expanded(child: OutlinedButton.icon(onPressed: widget.enabled ? () => pick(true) : null,
           style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact,
             minimumSize: Size(0, widget.compact ? 32 : 40), padding: const EdgeInsets.symmetric(horizontal: 3),
-            textStyle: TextStyle(fontSize: widget.compact ? 12 : 14)),
+            textStyle: TextStyle(fontSize: widget.compact ? 12 : 14,fontWeight:FontWeight.w700)),
           icon: Icon(Icons.calendar_month, size: widget.compact ? 15 : 18), label: const Text('البداية', maxLines: 1, overflow: TextOverflow.ellipsis))),
         const SizedBox(width: 6),
         Expanded(child: OutlinedButton.icon(onPressed: widget.enabled ? () => pick(false) : null,
           style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact,
             minimumSize: Size(0, widget.compact ? 32 : 40), padding: const EdgeInsets.symmetric(horizontal: 3),
-            textStyle: TextStyle(fontSize: widget.compact ? 12 : 14)),
+            textStyle: TextStyle(fontSize: widget.compact ? 12 : 14,fontWeight:FontWeight.w700)),
           icon: Icon(Icons.calendar_month, size: widget.compact ? 15 : 18), label: const Text('النهاية', maxLines: 1, overflow: TextOverflow.ellipsis))),
       ]),
       SizedBox(height: widget.compact ? 2 : 6),
@@ -244,13 +244,13 @@ class InvoiceEditSearchFrame extends StatelessWidget {
           Text(type=='sales' ? 'تعديل فاتورة مبيعات' : 'تعديل فاتورة مشتريات',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
           const SizedBox(height:8),
-          TextField(controller:search,autofocus:false,onChanged:onChanged,style:const TextStyle(fontSize:14),
+          TextField(controller:search,autofocus:false,onChanged:onChanged,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w700),
             decoration:InputDecoration(labelText:type=='sales' ? 'اسم العميل أو رقم الفاتورة' : 'اسم المورد أو رقم الفاتورة',
               prefixIcon:const Icon(Icons.search,size:20),isDense:true,border:const OutlineInputBorder(),
               contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:10))),
           const SizedBox(height:6),
           const Text('اختر الفاتورة من النتائج. المرتبطة بسند لا تقبل التعديل.',
-            maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11)),
+            maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
           const SizedBox(height:6),Expanded(child:results),
           Align(alignment:AlignmentDirectional.centerEnd,child:TextButton(
             onPressed:()=>Navigator.pop(context),child:const Text('إلغاء'))),
@@ -268,15 +268,15 @@ class InvoiceEditResultCard extends StatelessWidget {
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[Icon(blocked ? Icons.lock_outline : Icons.receipt_long_outlined,size:19,color:gold),
           const SizedBox(width:6),Expanded(child:Text(party.isEmpty ? 'بدون اسم مسجل' : party,
-            maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.greenAccent,fontSize:14,fontWeight:FontWeight.bold)))]),
+            maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:homeGold,fontSize:14,fontWeight:FontWeight.bold)))]),
         const SizedBox(height:4),
         Wrap(spacing:12,runSpacing:2,children:[
-          Text('رقم الفاتورة: $number',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12)),
-          Text('$amount ج.م',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:gold,fontSize:12,fontWeight:FontWeight.bold)),
+          Text('رقم الفاتورة: $number',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
+          Text('$amount ج.م',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.bold)),
         ]),
-        Text(date,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11)),
+        Text(date,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
         if(blocked) const Text('مرتبطة بسند — التعديل ممنوع',maxLines:2,overflow:TextOverflow.ellipsis,
-          style:TextStyle(fontSize:11,color:Colors.redAccent)),
+          style:TextStyle(fontSize:11,color:homeGold,fontWeight:FontWeight.w700)),
       ]))));
 }
 

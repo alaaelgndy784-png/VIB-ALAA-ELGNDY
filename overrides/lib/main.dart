@@ -183,7 +183,7 @@ class _VibBootstrapState extends State<VibBootstrap> {
   @override void initState() { super.initState(); initialization = _initializeVibFirebase(); }
   @override Widget build(BuildContext context) => FutureBuilder<FirebaseApp>(future: initialization, builder: (context, snapshot) {
     if (snapshot.hasError) return MaterialApp(debugShowCheckedModeBanner: false, home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(backgroundColor: const Color(0xFF111111), body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.cloud_off, color: Color(0xFFD6AC55), size: 64), const SizedBox(height: 16), const Text('تعذر الاتصال بخدمة VIB', style: TextStyle(color: Colors.white, fontSize: 22)), const SizedBox(height: 12), FilledButton(onPressed: () => setState(() => initialization = _initializeVibFirebase()), child: const Text('إعادة المحاولة')),
+      const Icon(Icons.cloud_off, color: Color(0xFFD6AC55), size: 64), const SizedBox(height: 16), const Text('تعذر الاتصال بخدمة VIB', style: TextStyle(color: Colors.white, fontSize: 22,fontWeight:FontWeight.w700)), const SizedBox(height: 12), FilledButton(onPressed: () => setState(() => initialization = _initializeVibFirebase()), child: const Text('إعادة المحاولة')),
     ]))))));
     if (snapshot.connectionState == ConnectionState.done) return const VibApp();
     return const MaterialApp(debugShowCheckedModeBanner: false, home: Scaffold(backgroundColor: Color(0xFF111111), body: Center(child: CircularProgressIndicator(color: Color(0xFFD6AC55)))));
@@ -379,7 +379,7 @@ class EmployeeOfflineSaleNotice extends StatelessWidget {
         decoration:BoxDecoration(color:const Color(0xFF5A3B12),borderRadius:BorderRadius.circular(12)),
         child:Row(children:[
           Expanded(child:Text('$count فاتورة محفوظة على الجهاز فقط. لم تتسجل عند المدير ولم تخصم المخزون. جرب المزامنة بعد عودة Firebase.',
-            textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:12))),
+            textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
           IconButton(visualDensity:VisualDensity.compact,tooltip:'إعادة محاولة المزامنة',
             onPressed:()=>unawaited(EmployeeOfflineSaleSync.instance.syncPending(retryBlocked:true)),
             icon:const Icon(Icons.sync,color:gold,size:18)),
@@ -391,20 +391,20 @@ class EmployeeOfflineSaleNotice extends StatelessWidget {
 
 // Use strong weights throughout the app without globally increasing font sizes.
 TextTheme vibReadableTextTheme(TextTheme source) {
-  TextStyle? strong(TextStyle? value,{FontWeight weight=FontWeight.w700}) {
+  TextStyle? strong(TextStyle? value,{FontWeight weight=FontWeight.w700,Color ink=Colors.white}) {
     if(value==null)return null;
-    return value.copyWith(fontWeight:(value.fontWeight?.index??0)>weight.index?value.fontWeight:weight);
+    return value.copyWith(color:ink,fontWeight:(value.fontWeight?.index??0)>weight.index?value.fontWeight:weight);
   }
   return source.copyWith(
-    displayLarge:strong(source.displayLarge,weight:FontWeight.w800),
-    displayMedium:strong(source.displayMedium,weight:FontWeight.w800),
-    displaySmall:strong(source.displaySmall,weight:FontWeight.w800),
-    headlineLarge:strong(source.headlineLarge,weight:FontWeight.w800),
-    headlineMedium:strong(source.headlineMedium,weight:FontWeight.w800),
-    headlineSmall:strong(source.headlineSmall,weight:FontWeight.w800),
-    titleLarge:strong(source.titleLarge,weight:FontWeight.w800),
-    titleMedium:strong(source.titleMedium,weight:FontWeight.w800),
-    titleSmall:strong(source.titleSmall),
+    displayLarge:strong(source.displayLarge,weight:FontWeight.w800,ink:homeGold),
+    displayMedium:strong(source.displayMedium,weight:FontWeight.w800,ink:homeGold),
+    displaySmall:strong(source.displaySmall,weight:FontWeight.w800,ink:homeGold),
+    headlineLarge:strong(source.headlineLarge,weight:FontWeight.w800,ink:homeGold),
+    headlineMedium:strong(source.headlineMedium,weight:FontWeight.w800,ink:homeGold),
+    headlineSmall:strong(source.headlineSmall,weight:FontWeight.w800,ink:homeGold),
+    titleLarge:strong(source.titleLarge,weight:FontWeight.w800,ink:homeGold),
+    titleMedium:strong(source.titleMedium,weight:FontWeight.w800,ink:homeGold),
+    titleSmall:strong(source.titleSmall,ink:homeGold),
     bodyLarge:strong(source.bodyLarge),bodyMedium:strong(source.bodyMedium),bodySmall:strong(source.bodySmall),
     labelLarge:strong(source.labelLarge),labelMedium:strong(source.labelMedium),labelSmall:strong(source.labelSmall),
   );
@@ -485,7 +485,7 @@ class VibFontSizePage extends StatelessWidget {
                   style:TextStyle(color:homeGold,fontSize:22,fontWeight:FontWeight.w900)),
                 const SizedBox(height:8),
                 const Text('غيّر حجم الكتابة على هذا الجهاز. يظهر التغيير فورًا ويُحفظ تلقائيًا.',
-                  textAlign:TextAlign.center,style:TextStyle(color:homeGoldLabel)),
+                  textAlign:TextAlign.center,style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
                 const SizedBox(height:14),
                 Text('$percent%',textAlign:TextAlign.center,style:const TextStyle(
                   color:homeGold,fontSize:30,fontWeight:FontWeight.w900)),
@@ -532,17 +532,19 @@ class VibApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     title: 'VIB المبيعات',
     theme: ThemeData.dark(useMaterial3: true).copyWith(
-      scaffoldBackgroundColor: const Color(0xFF030B17),
-      colorScheme: ColorScheme.fromSeed(seedColor: gold, brightness: Brightness.dark),
-      appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF171717), foregroundColor: gold),
-      textTheme: vibReadableTextTheme(ThemeData.dark().textTheme.apply(bodyColor:vibBlue,displayColor:vibBlue)),
+      scaffoldBackgroundColor: Colors.black,
+      colorScheme: ColorScheme.fromSeed(seedColor:homeGold,brightness:Brightness.dark).copyWith(
+        primary:homeGold,onPrimary:Colors.black,secondary:homeGold,onSecondary:Colors.black,
+        onSurface:Colors.white,onSurfaceVariant:Colors.white,error:homeGold,onError:Colors.black),
+      appBarTheme: const AppBarTheme(backgroundColor:Color(0xFF171717),foregroundColor:homeGold),
+      textTheme: vibReadableTextTheme(ThemeData.dark().textTheme),
       primaryTextTheme:vibReadableTextTheme(ThemeData.dark().primaryTextTheme),
       textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(textStyle:const TextStyle(fontWeight:FontWeight.w700))),
       outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(textStyle:const TextStyle(fontWeight:FontWeight.w700))),
       filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(textStyle:const TextStyle(fontWeight:FontWeight.w700))),
       elevatedButtonTheme:ElevatedButtonThemeData(style:ElevatedButton.styleFrom(textStyle:const TextStyle(fontWeight:FontWeight.w700))),
       iconTheme: const IconThemeData(color: gold),
-      inputDecorationTheme: const InputDecorationTheme(labelStyle: TextStyle(color:vibBlue,fontWeight:FontWeight.w700),hintStyle:TextStyle(fontWeight:FontWeight.w700),errorStyle:TextStyle(color:vibRed,fontWeight:FontWeight.w700)),
+      inputDecorationTheme: const InputDecorationTheme(labelStyle: TextStyle(color:homeGold,fontWeight:FontWeight.w700),hintStyle:TextStyle(color:Colors.white,fontWeight:FontWeight.w700),errorStyle:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: const Color(0xFF050D19),
         indicatorColor: const Color(0xFF102D67),
@@ -554,7 +556,7 @@ class VibApp extends StatelessWidget {
           color: states.contains(WidgetState.selected) ? const Color(0xFF66B8FF) : const Color(0xFF8795AA),
         )),
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-          color: states.contains(WidgetState.selected) ? const Color(0xFF66B8FF) : const Color(0xFF8795AA),
+          color: states.contains(WidgetState.selected) ? homeGold : Colors.white,
           fontSize: 9,
           fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w700,
         )),
@@ -754,7 +756,7 @@ class _OwnerSecurityState extends State<OwnerSecurity> {
               child: const Text('فتح بالرقم السري')),
           ],
           if (message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10),
-            child: Text(message, style: const TextStyle(color: Colors.redAccent))),
+            child: Text(message, style: const TextStyle(color: homeGold,fontWeight:FontWeight.w700))),
           TextButton(onPressed: () => FirebaseAuth.instance.signOut(), child: const Text('تسجيل الخروج')),
         ]))))));
   }
@@ -1087,12 +1089,12 @@ class _LoginPageState extends State<LoginPage> {
                       boxShadow: const [BoxShadow(color: Color(0x33FFD46B), blurRadius: 14)],
                     ),
                     alignment: Alignment.center,
-                    child: const Text('VIB', style: TextStyle(color: Color(0xFF10131B), fontSize: 27, fontWeight: FontWeight.w900)),
+                    child: const Text('VIB', style: TextStyle(color: Colors.black, fontSize: 27, fontWeight: FontWeight.w900)),
                   ),
                   const SizedBox(height: 12),
-                  const Text('VIB Manager', style: TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 25)),
+                  const Text('VIB Manager', style: TextStyle(color: homeGold, fontWeight: FontWeight.w900, fontSize: 25)),
                   const SizedBox(height: 3),
-                  const Text('إدارة متجرك بسهولة', style: TextStyle(color: Color(0xFFB8C5D9), fontSize: 15)),
+                  const Text('إدارة متجرك بسهولة', style: TextStyle(color: Colors.white, fontSize: 15,fontWeight:FontWeight.w700)),
                   const SizedBox(height: 12),
                   if (!staffApp) ...[
                     SizedBox(width: double.infinity, height: 50,
@@ -1146,7 +1148,7 @@ class _LoginPageState extends State<LoginPage> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(color: const Color(0xFF361D24), borderRadius: BorderRadius.circular(12)),
-                      child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFF8B8B), fontSize: 13)),
+                      child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: homeGold, fontSize: 13,fontWeight:FontWeight.w700)),
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -1180,9 +1182,9 @@ class _LoginPageState extends State<LoginPage> {
                     dense: true,
                     activeColor: const Color(0xFF56A8FF),
                     title: const Text('نسخ نسخة احتياطية إلى Google Drive',
-                      style: TextStyle(color: Color(0xFFE1E9F4), fontSize: 13, fontWeight: FontWeight.w600)),
+                      style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
                     subtitle: const Text('يظهر خيار Drive بعد دخول المدير',
-                      style: TextStyle(color: Color(0xFF8D9FB5), fontSize: 11)),
+                      style: TextStyle(color: Colors.white, fontSize: 11,fontWeight:FontWeight.w700)),
                     secondary: const Icon(Icons.cloud_upload_outlined, color: Color(0xFF56A8FF), size: 21),
                   ),
                   SwitchListTile(
@@ -1194,14 +1196,14 @@ class _LoginPageState extends State<LoginPage> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 3),
                     dense: true,
                     activeThumbColor: const Color(0xFF31E59A),
-                    title: const Text('رنة الدخول', style: TextStyle(color: Color(0xFFE1E9F4), fontSize: 13, fontWeight: FontWeight.w600)),
+                    title: const Text('رنة الدخول', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
                     secondary: const Icon(Icons.music_note_rounded, color: gold, size: 21),
                   ),
                   if (!staffApp) ListTile(
                     dense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 3),
                     leading: const Icon(Icons.library_music_outlined, color: gold, size: 21),
-                    title: const Text('اختيار نغمة من نغمات الرسائل', style: TextStyle(color: Color(0xFFE1E9F4), fontSize: 13)),
+                    title: const Text('اختيار نغمة من نغمات الرسائل', style: TextStyle(color: Colors.white, fontSize: 13,fontWeight:FontWeight.w700)),
                     subtitle: const Text('اختار نغمة رسالة قصيرة؛ تشتغل مرة واحدة بعد فتح المدير.'),
                     onTap: () => vibChooseManagerRingtone(context),
                   ),
@@ -1218,7 +1220,7 @@ class _LoginPageState extends State<LoginPage> {
                   const Text(
                     'استرجاع كلمة السر بالبصمة يعمل مجانًا على نفس الموبايل بعد أول تسجيل دخول ناجح. المدير يفعّل حساب الموظف ويحدد فرعه.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF8396AE), fontSize: 11, height: 1.4),
+                    style: TextStyle(color: Colors.white, fontSize: 11, height: 1.4,fontWeight:FontWeight.w700),
                   ),
                 ],
               ),
@@ -1231,7 +1233,7 @@ class _LoginPageState extends State<LoginPage> {
 }
 
 const homeGold = Color(0xFFFFD66E);
-const homeGoldLabel = Color(0xFFFFE6AB);
+const homeGoldLabel = homeGold;
 const homeGoldSurface = LinearGradient(
   begin:Alignment.topLeft,end:Alignment.bottomRight,
   colors:[Color(0xFF242015),Colors.black,Color(0xFF100E08)],
@@ -1277,10 +1279,11 @@ const managerNavy = Color(0xFF030B17);
 const managerSurface = Color(0xFF091726);
 const managerBorder = Color(0xFF263B56);
 ThemeData managerTheme(BuildContext context) => Theme.of(context).copyWith(
-  scaffoldBackgroundColor: managerNavy,
-  colorScheme: Theme.of(context).colorScheme.copyWith(surface: managerSurface, primary: vibBlue, secondary: vibNeon),
-  appBarTheme: const AppBarTheme(backgroundColor: managerNavy, foregroundColor: vibBlue, centerTitle: true, elevation: 0),
-  cardTheme: const CardThemeData(color: managerSurface, elevation: 0),
+  scaffoldBackgroundColor:Colors.black,
+  colorScheme:Theme.of(context).colorScheme.copyWith(surface:const Color(0xFF151515),primary:homeGold,secondary:homeGold,
+    onSurface:Colors.white,onSurfaceVariant:Colors.white),
+  appBarTheme:const AppBarTheme(backgroundColor:Colors.black,foregroundColor:homeGold,centerTitle:true,elevation:0),
+  cardTheme:const CardThemeData(color:Color(0xFF151515),elevation:0),
 );
 
 class OfflineCacheNotice extends StatelessWidget {
@@ -1296,7 +1299,7 @@ class OfflineCacheNotice extends StatelessWidget {
             snapshot.hasError ? 'تعذر التأكد من حالة المزامنة'
               : !snapshot.hasData ? 'جاري التحقق من المزامنة'
               : 'المزامنة متصلة',
-            style: const TextStyle(color: homeGoldLabel, fontSize: 11))));
+            style: const TextStyle(color: homeGold, fontSize: 11,fontWeight:FontWeight.w700))));
         final pending=snapshot.data?.metadata.hasPendingWrites??false;
         return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
           stream:pendingSalesQuery(true).where('status',isEqualTo:'pending').snapshots(includeMetadataChanges:true),
@@ -1319,7 +1322,7 @@ class OfflineCacheNotice extends StatelessWidget {
                   child:Row(children:[
                     Expanded(child:Text(message,textAlign:TextAlign.center,maxLines:1,
                       overflow:TextOverflow.ellipsis,
-                      style:const TextStyle(color:Colors.white,fontSize:12))),
+                      style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
                     if(localCount>0) IconButton(
                       constraints:const BoxConstraints.tightFor(width:34,height:34),
                       padding:EdgeInsets.zero,
@@ -1438,7 +1441,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       textDirection: TextDirection.rtl,
       child: Theme(data: widget.role == 'owner' ? managerTheme(context) : Theme.of(context),
         child: Scaffold(appBar: AppBar(title: Text(title,
-          style: title == 'تقرير بيع وشراء المنتج' ? const TextStyle(color: vibNeonBlue) : null)), body: child)),
+          style: title == 'تقرير بيع وشراء المنتج' ? const TextStyle(color: homeGold,fontWeight:FontWeight.w700) : null)), body: child)),
     )));
   }
 
@@ -1463,7 +1466,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ])),
           bottomNavigationBar: NavigationBarTheme(
             data:NavigationBarThemeData(labelTextStyle:WidgetStateProperty.resolveWith((states)=>
-              TextStyle(color:states.contains(WidgetState.selected)?homeGold:homeGoldLabel,fontSize:11,fontWeight:FontWeight.w700))),
+              TextStyle(color:states.contains(WidgetState.selected)?homeGold:homeGold,fontSize:11,fontWeight:FontWeight.w700))),
             child:NavigationBar(
             backgroundColor:Colors.black,
             indicatorColor:const Color(0xFF544100),
@@ -1628,19 +1631,19 @@ const dashboardPaymentsIcon = Icons.payments_rounded;
 const dashboardProfitsIcon = Icons.trending_up_rounded;
 
 Widget vibDashboardMetricIcon(IconData symbol, Color accent) => SizedBox(
-  width:42,height:42,
-  child:VibGoldPanel(radius:12,thickness:2.2,
-    child:Center(child:homeGoldIcon(symbol,size:28))),
+  width:32,height:32,
+  child:VibGoldPanel(radius:9,thickness:1.6,
+    child:Center(child:homeGoldIcon(symbol,size:21))),
 );
 
 // Shared readout style for all four real financial streams.
 Widget vibDashboardMetricLabel(String label,{Color color=homeGoldLabel})=>SizedBox(
   height:28,child:Center(child:FittedBox(fit:BoxFit.scaleDown,
     child:Text(label,textAlign:TextAlign.center,maxLines:1,
-      style:TextStyle(color:color,fontWeight:FontWeight.w800,fontSize:15)))),
+      style:TextStyle(color:homeGold,fontWeight:FontWeight.w800,fontSize:15)))),
 );
 Widget vibDashboardMetricAmount(String value,Color color)=>FittedBox(fit:BoxFit.scaleDown,
-  child:Text(value,maxLines:1,style:TextStyle(color:color,fontSize:23,fontWeight:FontWeight.w900)),
+  child:Text(value,maxLines:1,style:TextStyle(color:homeGold,fontSize:23,fontWeight:FontWeight.w900)),
 );
 
 class DashboardMetric extends StatefulWidget {
@@ -1712,7 +1715,7 @@ class _DashboardMetricState extends State<DashboardMetric> {
         // Do not show a fake zero while the actual account numbers are loading.
         final value = snapshot.hasError || !snapshot.hasData
           ? '—' : count ? amount.toInt().toString() : amount.toStringAsFixed(2);
-        return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
+        return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             vibDashboardMetricIcon(icon, accent),
             const SizedBox(height: 4),
@@ -1789,7 +1792,7 @@ class _DashboardCustomerPaymentsMetricState extends State<DashboardCustomerPayme
             } else if(cancellations.hasError || receipts.hasError || sales.hasError) {
               warning = 'تعذر تحميل السداد أو الإلغاءات';
             }
-            return Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
+            return Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 vibDashboardMetricIcon(dashboardPaymentsIcon, homeGold),
                 const SizedBox(height: 4),
@@ -1866,16 +1869,16 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
               value = 'غير مكتمل';
             }
           }
-          return Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+          return Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               vibDashboardMetricIcon(dashboardProfitsIcon, homeGold),
               const SizedBox(height: 4),
-              vibDashboardMetricLabel(isLoss?'صافي الخسارة':'صافي الربح',color:isLoss?Colors.redAccent:homeGoldLabel),
+              vibDashboardMetricLabel(isLoss?'صافي الخسارة':'صافي الربح',color:homeGold),
               const SizedBox(height: 4),
               Tooltip(
                 message: hasMissingCost ? 'بعض الفواتير لا تحتوي على تكلفة الشراء وقت البيع' :
                   'صافي الربح حسب التكلفة المثبتة في فاتورة البيع، بعد المرتجعات والمصروفات',
-                child:vibDashboardMetricAmount(value,isLoss && !hasMissingCost?Colors.redAccent:homeGold),
+                child:vibDashboardMetricAmount(value,homeGold),
               ),
               if (salesSnap.hasError || returnsSnap.hasError || expensesSnap.hasError)
                 const Icon(Icons.info_outline, color: Colors.orangeAccent, size: 12),
@@ -1958,10 +1961,10 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 0),
           child: Row(children: [
-            Container(width: 31, height: 31,
-              decoration: BoxDecoration(gradient:homeGoldSurface,borderRadius:BorderRadius.circular(9),
-                border: Border.all(color:homeGold)),
-              child: homeGoldIcon(Icons.calendar_month_outlined,size:19)),
+            Container(width:23,height:23,
+              decoration:BoxDecoration(gradient:homeGoldSurface,borderRadius:BorderRadius.circular(7),
+                border:Border.all(color:homeGold)),
+              child:homeGoldIcon(Icons.calendar_month_outlined,size:14)),
             const SizedBox(width: 8),
             Expanded(child:Align(alignment:AlignmentDirectional.centerStart,
               child:FittedBox(fit:BoxFit.scaleDown,child:Text(title,style:TextStyle(
@@ -1997,7 +2000,7 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
           ]),
         ),
         // Keep the four owner totals side by side; calculations and filters are unchanged.
-        SizedBox(height:146.0+(MediaQuery.textScalerOf(context).scale(23)-23).clamp(0.0,60.0).toDouble()*1.5, child: Row(
+        SizedBox(height:116.0+(MediaQuery.textScalerOf(context).scale(23)-23).clamp(0.0,60.0).toDouble()*1.5, child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: metrics,
         )),
@@ -2007,7 +2010,7 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
             key: const ValueKey('dashboard-open-profit-loss'),
             style:homeGoldButtonStyle,
             onPressed: () => widget.onOpenProfit!(selectedFrom, selectedTo),
-            icon: const Icon(Icons.analytics_outlined, color: homeGold),
+            icon: const Icon(Icons.analytics_outlined,color:homeGold,size:17),
             label: const FittedBox(fit:BoxFit.scaleDown,child:Text('قائمة الأرباح والخسائر بالتفصيل',style:TextStyle(fontSize:16,fontWeight:FontWeight.w900))),
           ),
         ),
@@ -2067,9 +2070,9 @@ class DashboardWelcome extends StatelessWidget {
           child: Stack(alignment: Alignment.center, children: [
             Positioned(top: 3, child: Icon(Icons.home_outlined, color: gold, size: 17)),
             Padding(padding: const EdgeInsets.only(top: 8),
-              child: Text('VIB', style: const TextStyle(color: gold, fontWeight: FontWeight.w900,
+              child: Text('VIB', style: const TextStyle(color: homeGold, fontWeight: FontWeight.w900,
                 fontSize: 22, letterSpacing: -.8))),
-            const Positioned(bottom: -4, child: Text('⌄', style: TextStyle(color: gold, fontSize: 19, height: 1))),
+            const Positioned(bottom: -4, child: Text('⌄', style: TextStyle(color: homeGold, fontSize: 19, height: 1,fontWeight:FontWeight.w700))),
           ]),
         ),
         const SizedBox(width: 11),
@@ -2080,15 +2083,15 @@ class DashboardWelcome extends StatelessWidget {
             children: [
               Text(owner ? 'VIB Manager' : 'VIB Employee', maxLines: 1, overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.left,
-                style: const TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 20)),
+                style: const TextStyle(color: homeGold, fontWeight: FontWeight.w900, fontSize: 20)),
               if (!owner)
                 Text('أهلاً، ${name.isEmpty ? 'الموظف' : name}', maxLines: 1, overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.left,
-                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
               const Row(children: [
                 Icon(Icons.circle, size: 8, color: Color(0xFF45D483)),
                 SizedBox(width: 6),
-                Text('متصل', style: TextStyle(color: Color(0xFFB8C5D9), fontSize: 12)),
+                Text('متصل', style: TextStyle(color: Colors.white, fontSize: 12,fontWeight:FontWeight.w700)),
               ]),
             ],
           ),
@@ -2109,7 +2112,7 @@ class VibManagerBrandBanner extends StatelessWidget {
     final brand = Text('VIB Manager', key: const ValueKey('vib-manager-brand'),
       textDirection: TextDirection.ltr, textAlign: TextAlign.left,
       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 24,
-        color: warmGold, letterSpacing: .1));
+        color: homeGold, letterSpacing: .1));
     final ownerName = Text('على الجندى', key: const ValueKey('vib-manager-owner-name'),
       textDirection: TextDirection.rtl, textAlign: TextAlign.left,
       style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900));
@@ -2129,7 +2132,7 @@ class VibManagerBrandBanner extends StatelessWidget {
           decoration: BoxDecoration(color: const Color(0xFF16120C), borderRadius: BorderRadius.circular(12),
             border: Border.all(color: warmGold.withValues(alpha: .65))),
           child: const Text('VIB', textDirection: TextDirection.ltr, style: TextStyle(
-            color: warmGold, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.6))),
+            color: homeGold, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.6))),
         const SizedBox(width: 10),
         Expanded(child: LayoutBuilder(builder: (context, limits) {
           Widget fit(Widget child) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: child);
@@ -2246,7 +2249,7 @@ class DashboardRecentSales extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(child: Text(owner ? 'آخر المعاملات' : 'آخر النشاط',
               textAlign: TextAlign.right,
-              style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 16))),
+              style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 16))),
             InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: () {
@@ -2264,7 +2267,7 @@ class DashboardRecentSales extends StatelessWidget {
                   color: const Color(0xFF101D31),
                 ),
                 child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('عرض الكل', style: TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w700)),
+                  Text('عرض الكل', style: TextStyle(color: homeGold, fontSize: 12, fontWeight: FontWeight.w700)),
                   SizedBox(width: 4),
                   Icon(Icons.chevron_left, color: gold, size: 17),
                 ]),
@@ -2275,7 +2278,7 @@ class DashboardRecentSales extends StatelessWidget {
         if (visible.isEmpty)
           const Padding(padding: EdgeInsets.all(16),
             child: Text('لا توجد معاملات حتى الآن', textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFFB8C5D9)))),
+              style: TextStyle(color: Colors.white,fontWeight:FontWeight.w700))),
         for (final activity in visible)
           DashboardActivityRow(activity: activity, owner: owner),
       ]),
@@ -2350,7 +2353,7 @@ class DashboardActivityRow extends StatelessWidget {
           Text(activity.title, textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
           Text(date, textAlign: TextAlign.right,
-            style: const TextStyle(color: Color(0xFF9EACC2), fontSize: 12)),
+            style: const TextStyle(color: Colors.white, fontSize: 12,fontWeight:FontWeight.w700)),
         ])),
         const SizedBox(width: 10),
         Container(
@@ -2362,7 +2365,7 @@ class DashboardActivityRow extends StatelessWidget {
             border: Border.all(color: color, width: 1),
           ),
           child: Text(activity.status(owner: owner), textAlign: TextAlign.center,
-            style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),
+            style: TextStyle(color:homeGold,fontWeight:FontWeight.bold,fontSize:12)),
         ),
         const SizedBox(width: 8),
         const Icon(Icons.chevron_right, color: Color(0xFFFFD477), size: 21),
@@ -2434,7 +2437,7 @@ class ManagerProfilePage extends StatelessWidget {
       const CircleAvatar(radius: 38, backgroundColor: Color(0xFF17283E),
         child: Icon(Icons.person_outline, color: gold, size: 42)),
       const SizedBox(height: 14),
-      Text(name.isEmpty ? 'المدير' : name, style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 20)),
+      Text(name.isEmpty ? 'المدير' : name, style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 20)),
       const SizedBox(height: 20),
       OutlinedButton.icon(icon:const Icon(Icons.format_size_rounded),label:const Text('حجم الخط'),
         onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Directionality(
@@ -2555,7 +2558,7 @@ class _ProductsState extends State<Products> {
       : OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:6),minimumSize:const Size(0,72));
     final content=Column(mainAxisSize:MainAxisSize.min,mainAxisAlignment:MainAxisAlignment.center,children:[
       Icon(icon,size:20),const SizedBox(height:3),
-      Text(label,textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,height:1.1)),
+      Text(label,textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,height:1.1,fontWeight:FontWeight.w700)),
     ]);
     return Tooltip(message:tooltip,child:SizedBox(height:74,child:primary
       ?FilledButton(onPressed:onPressed,style:style,child:content)
@@ -2574,7 +2577,7 @@ class _ProductsState extends State<Products> {
         if(!owner) Padding(padding:const EdgeInsets.fromLTRB(12,5,12,0),child:Column(children:[
           Row(children:[
             Expanded(child:Text('أصناف جرد المدير النشطة: ${activeProducts.length} • المعروض: ${docs.length}',
-              style:const TextStyle(color:Colors.lightBlueAccent,fontWeight:FontWeight.bold,fontSize:12))),
+              style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold,fontSize:12))),
             OutlinedButton.icon(
               onPressed:catalogRefreshing ? null : refreshEmployeeCatalogue,
               icon:catalogRefreshing
@@ -2584,9 +2587,9 @@ class _ProductsState extends State<Products> {
           ]),
           if(snap.data!.metadata.isFromCache)
             const Text('البيانات من ذاكرة الجهاز — قد لا تشمل أصناف المدير الجديدة',
-              style:TextStyle(color:Colors.orangeAccent,fontSize:12)),
+              style:TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w700)),
           if(catalogRefreshMessage!=null)
-            Text(catalogRefreshMessage!,style:const TextStyle(color:Colors.white70,fontSize:11)),
+            Text(catalogRefreshMessage!,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700)),
         ])),
         Padding(padding: const EdgeInsets.all(12), child: TextField(controller:searchController,decoration: InputDecoration(labelText: 'بحث بالاسم أو الكود أو الباركود', prefixIcon: const Icon(Icons.search),suffixIcon:query.isNotEmpty ? IconButton(tooltip:'عرض كل الأصناف',icon:const Icon(Icons.close),onPressed:(){searchController.clear();setState(()=>query='');}) : null),onChanged: (value) => setState(() => query = value.trim().toLowerCase()))),
         if (owner) Padding(padding:const EdgeInsets.fromLTRB(12,2,12,8),child:Row(children:[
@@ -2653,7 +2656,7 @@ Future<void> productDetails(BuildContext context, String productId,{bool employe
         if (data == null || data['active'] == false) return const Text('الصنف غير متاح');
         String price(Object? value) => value is num ? '${value.toStringAsFixed(2)} ج.م' : 'غير مسجل';
         return SingleChildScrollView(child:Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${data['name'] ?? ''}', style: TextStyle(color:employee ? Colors.lightBlueAccent : gold,fontSize:20)),
+          Text('${data['name'] ?? ''}', style: TextStyle(color:employee ? homeGold : homeGold,fontSize:20,fontWeight:FontWeight.w700)),
           const SizedBox(height: 12),
           Text('الفئة: ${data['category'] ?? 'غير مصنف'}'),
           if ('${data['code'] ?? ''}'.isNotEmpty) Text('كود الصنف: ${data['code']}'),
@@ -2662,20 +2665,20 @@ Future<void> productDetails(BuildContext context, String productId,{bool employe
           if (catalogReorderLevel(data['reorderLevel'])!=null) Text('حد إعادة الطلب: ${data['reorderLevel']}'),
           if (catalogExpiryDay(data['expiryDate'])!=null) Text('تاريخ الصلاحية: ${data['expiryDate']}'),
           const SizedBox(height: 8),
-          Text('متوسط تكلفة الوحدة: ${price(data['purchasePrice'])}',style:TextStyle(color:employee ? Colors.greenAccent : null)),
+          Text('متوسط تكلفة الوحدة: ${price(data['purchasePrice'])}',style:TextStyle(color:employee ? homeGold : null,fontWeight:FontWeight.w700)),
           if (data['lastPurchaseUnitCost'] != null) Text('آخر سعر شراء فعلي: ${price(data['lastPurchaseUnitCost'])}'),
-          if (weightedCostNeedsReview(data)) const Text('متوسط التكلفة يحتاج تصحيحًا في المخزون',style:TextStyle(color:Colors.orangeAccent)),
+          if (weightedCostNeedsReview(data)) const Text('متوسط التكلفة يحتاج تصحيحًا في المخزون',style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
           const SizedBox(height: 8),
-          Text('سعر البيع: ${price(data['price'])}',style:TextStyle(color:employee ? Colors.greenAccent : null)),
+          Text('سعر البيع: ${price(data['price'])}',style:TextStyle(color:employee ? homeGold : null,fontWeight:FontWeight.w700)),
           if (!employee && data['price2'] != null) Text('سعر البيع ٢: ${price(data['price2'])}'),
           if (!employee && data['price3'] != null) Text('سعر البيع ٣: ${price(data['price3'])}'),
           const SizedBox(height: 8),
           StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: db.collection('stock').doc('main_$productId').snapshots(),
             builder: (c, stock) {
-              if (stock.hasError) return const Text('تعذر تحميل المخزون الرئيسي', style: TextStyle(color: Colors.redAccent));
+              if (stock.hasError) return const Text('تعذر تحميل المخزون الرئيسي', style: TextStyle(color: homeGold,fontWeight:FontWeight.w700));
               if (!stock.hasData) return const Text('جارٍ تحميل الكمية…');
-              return Text('المتوفر في المخزون الرئيسي: ${(stock.data!.data()?['quantity'] as num?)?.toInt() ?? 0}',style:TextStyle(color:employee ? Colors.redAccent : null));
+              return Text('المتوفر في المخزون الرئيسي: ${(stock.data!.data()?['quantity'] as num?)?.toInt() ?? 0}',style:TextStyle(color:employee ? homeGold : null,fontWeight:FontWeight.w700));
             },
           ),
         ]));
@@ -2899,7 +2902,7 @@ Future<void> correctInventoryPurchaseCost(
             const SizedBox(height: 12),
             const Text(
               'التصحيح لسعر شراء الصنف الحالي فقط، ولن يغيّر سعر البيع أو الكمية أو الفواتير القديمة. فاتورة مشتريات جديدة قد تحدّث التكلفة مرة أخرى.',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 12,fontWeight:FontWeight.w700),
             ),
           ]),
         ),
@@ -3236,8 +3239,8 @@ Widget _vibInvoicePanel({required Widget child, EdgeInsetsGeometry padding = con
 Widget _vibMoneyRow(String label, String value, {Color? valueColor, bool bold = false}) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 3),
   child: Row(children: [
-    Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
-    Text(value, style: TextStyle(color: valueColor ?? Colors.white, fontWeight: bold ? FontWeight.bold : FontWeight.w700, fontSize: bold ? 17 : 14)),
+    Expanded(child: Text(label, style: const TextStyle(fontSize: 13,fontWeight:FontWeight.w700))),
+    Text(value, style: TextStyle(color:bold?homeGold:Colors.white, fontWeight: bold ? FontWeight.bold : FontWeight.w700, fontSize: bold ? 17 : 14)),
   ]),
 );
 
@@ -3360,7 +3363,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: _vibInvoiceInput(discountAsPercent ? 'نسبة الخصم %' : 'قيمة الخصم بالجنيه'),
             onChanged: (_) => update(() {})),
-          if (!previewDiscount.isFinite) const Text('راجع قيمة الخصم', style: TextStyle(color: Colors.redAccent)),
+          if (!previewDiscount.isFinite) const Text('راجع قيمة الخصم', style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
           if (previewDiscount.isFinite) _vibMoneyRow('قيمة الخصم', previewDiscount.toStringAsFixed(2)),
           _vibMoneyRow('الصافي بعد الخصم', previewTotal.toStringAsFixed(2), bold: true),
         ],
@@ -3445,11 +3448,11 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
               await selectCustomerAndPrices(id);
             }),
           if (historyLoading) const LinearProgressIndicator(),
-          if (historyUnavailable) const Text('تعذر قراءة آخر أسعار العميل — استُخدمت أسعار القائمة الحالية',style:TextStyle(color:Colors.orangeAccent)),
+          if (historyUnavailable) const Text('تعذر قراءة آخر أسعار العميل — استُخدمت أسعار القائمة الحالية',style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
           if (!owner && productsSnap.metadata.isFromCache)
             const Padding(padding:EdgeInsets.symmetric(horizontal:6,vertical:3),
               child:Text('تنبيه: الأصناف من ذاكرة الجهاز، وقد تنقص أصناف جرد المدير. اتصل بالإنترنت وأعد فتح الفاتورة لتحديثها.',
-                style:TextStyle(color:Colors.orangeAccent,fontSize:11))),
+                style:TextStyle(color:homeGold,fontSize:11,fontWeight:FontWeight.w700))),
           if (!owner) EmployeeSaleEntryBalanceStrip(
             customerName:'${selectedCustomer?['name'] ?? ''}',
             previousBalance:selectedCustomer == null ? null : previousBalance,
@@ -3510,7 +3513,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
           const SizedBox(height:10),
 
           if(owner) TextField(controller:note,enabled:!saving,maxLength:1000,decoration:_vibInvoiceInput('ملاحظة الفاتورة')),
-          if(owner) ExpansionTile(title:const Text('صلاحيات المدير',style:TextStyle(fontSize:13)),children:[
+          if(owner) ExpansionTile(title:const Text('صلاحيات المدير',style:TextStyle(fontSize:13,fontWeight:FontWeight.w700)),children:[
             SwitchListTile(dense:true,title:const Text('السماح بالبيع رغم نقص الكمية'),value:allowShortage,onChanged:saving ? null : (v)=>update(()=>allowShortage=v)),
             const ListTile(dense:true,leading:Icon(Icons.lock_outline,color:Colors.redAccent),title:Text('البيع بأقل من التكلفة ممنوع للمدير والموظف حتى مع الخصم')),
             if(allowShortage || allowBelowCost) TextField(controller:reason,enabled:!saving,decoration:_vibInvoiceInput('سبب الاستثناء (إلزامي)')),
@@ -3527,7 +3530,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
               if(customerPrices[lines[i].productId] != null) Padding(
                 padding:const EdgeInsets.symmetric(horizontal:12,vertical:3),
                 child:Text('آخر سعر للعميل: ${customerPrices[lines[i].productId]!.price.toStringAsFixed(2)} ج.م • ${DateFormat('dd/MM/yyyy').format(customerPrices[lines[i].productId]!.date)}',
-                  style:const TextStyle(color:Colors.greenAccent,fontSize:12))),
+                  style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w700))),
               if(!owner) StreamBuilder<int?>(
                 stream:invoiceMainStock(lines[i].productId!),
                 builder:(context,available) => Container(
@@ -3535,7 +3538,7 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
                   color:const Color(0xFFE5F3FF),
                   child:Text('رصيد الصنف بالمخزون الرئيسي: ${available.hasError ? 'تعذر قراءة الرصيد — افتح المنتجات للتأكد من الاتصال' : !available.hasData ? 'جارٍ التحميل' : available.data}',
                     style:TextStyle(fontSize:12,fontWeight:FontWeight.bold,
-                      color:available.hasError ? Colors.red : const Color(0xFF126A45))),
+                      color:available.hasError ? homeGold : Colors.black)),
                 ),
               ),
             ],
@@ -3716,11 +3719,11 @@ Widget _employeeTenderPanel({required TextEditingController instaPay,required Te
     controller:controller,enabled:enabled,keyboardType:const TextInputType.numberWithOptions(decimal:true),
     decoration:InputDecoration(labelText:label,suffixText:'ج.م',isDense:true),onChanged:(_)=>onChanged());
   return _vibInvoicePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    const Text('توزيع المبلغ المحصّل',style:TextStyle(color:gold,fontWeight:FontWeight.bold)),
-    const Text('اكتب التحويلات، والباقي يتحسب نقدي مع الموظف.',style:TextStyle(fontSize:12,color:Colors.white70)),
+    const Text('توزيع المبلغ المحصّل',style:TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
+    const Text('اكتب التحويلات، والباقي يتحسب نقدي مع الموظف.',style:TextStyle(fontSize:12,color:Colors.white,fontWeight:FontWeight.w700)),
     amountField('إنستا باي',instaPay),amountField('فودافون كاش',vodafoneCash),
     Padding(padding:const EdgeInsets.only(top:6),child:Text('النقدي مع الموظف: ${cashAmount.toStringAsFixed(2)} ج.م',
-      style:TextStyle(color:cashAmount < -0.005 ? vibRed : vibNeon,fontWeight:FontWeight.bold))),
+      style:TextStyle(color:cashAmount < -0.005 ? homeGold : homeGold,fontWeight:FontWeight.bold))),
   ]));
 }
 
@@ -3741,7 +3744,7 @@ class _SalesState extends State<Sales> {
     final savedPhone='${sale['employeePhone'] ?? sale['actorPhone'] ?? ''}'.trim();
     Widget label(String name,String phone) => Padding(padding:const EdgeInsets.only(top:2),child:Text(
       'الموظف: ${name.isEmpty ? 'غير مسجل' : name}${phone.isEmpty ? '' : ' • $phone'}',
-      maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,color:Colors.white60)));
+      maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,color:Colors.white,fontWeight:FontWeight.w700)));
     if(savedName.isNotEmpty && savedPhone.isNotEmpty) return label(savedName,savedPhone);
     final employeeId='${sale['employeeId'] ?? sale['actorId'] ?? ''}'.trim();
     final canReadSellerProfile=owner || employeeId==FirebaseAuth.instance.currentUser?.uid;
@@ -3827,7 +3830,7 @@ class _SalesState extends State<Sales> {
       Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
         child: Text('الفواتير: ${rows.length} • الإجمالي: ${movementReportMoney(rows.fold<int>(0,(sum,row){final value=row.data()['total'];return value is num && value.isFinite ? sum+(value*100).round() : sum;}))}',
           maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-          style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold))),
+          style: const TextStyle(color: homeGold, fontSize: 12, fontWeight: FontWeight.bold))),
       Expanded(child: rows.isEmpty ? const Center(child: Text('لا توجد فواتير في هذا التاريخ')) : ListView(children: rows.map((d) {
         final sale = d.data();
         final paymentText = sale.containsKey('paid') ? ' • مدفوع ${vibVoucherMoney(sale['paid'])} • باقي ${vibVoucherMoney(sale['due'])}' : '';
@@ -3835,7 +3838,7 @@ class _SalesState extends State<Sales> {
           leading: const Icon(Icons.receipt_long_outlined, color: gold),
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${sale['customerName'] ?? ''}'.trim().isEmpty ? 'بدون عميل مسجل' : '${sale['customerName']}',
-              style: TextStyle(color:owner ? Colors.greenAccent : Colors.lightBlueAccent,fontWeight:FontWeight.bold,fontSize:16)),
+              style: TextStyle(color:owner ? homeGold : homeGold,fontWeight:FontWeight.bold,fontSize:16)),
             Text('رقم الفاتورة: ${invoiceDisplayNumber('sales',d.id,sale)}'),
           ]),
           subtitle: Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
@@ -3845,7 +3848,7 @@ class _SalesState extends State<Sales> {
           trailing: SizedBox(width: 94, child: Column(
             mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text('${vibVoucherMoney(sale['total'])} ج.م', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 12)),
+              style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 12)),
             if (owner && saleInvoiceCanBeCancelled(sale))
               SizedBox(height: 30, child: TextButton.icon(
                 key: ValueKey('delete-sales-invoice-${d.id}'),
@@ -3854,7 +3857,7 @@ class _SalesState extends State<Sales> {
                   visualDensity: VisualDensity.compact),
                 onPressed: () => confirmSalesInvoiceCancellation(context,d.id),
                 icon: const Icon(Icons.delete_outline, size: 15),
-                label: const Text('مسح', style: TextStyle(fontSize: 12)),
+                label: const Text('مسح', style: TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
               )),
           ])),
           onTap: () => showInvoiceOverview(context, 'sales', d.id, initialData: sale),
@@ -3928,9 +3931,9 @@ class _StaffState extends State<Staff> {
         final online=employee && staffPresenceIsOnline(presence[row.id],now);
         return ListTile(title:Row(children:[
           if(employee) Padding(padding:const EdgeInsetsDirectional.only(end:7),child:Tooltip(message:online?'متصل الآن':'غير متصل',child:Container(width:10,height:10,decoration:BoxDecoration(color:online?Colors.greenAccent:Colors.grey,borderRadius:BorderRadius.circular(8))))),
-          Expanded(child:Text('${i+1}. ${data['name'] ?? data['phone'] ?? row.id}',overflow:TextOverflow.ellipsis,style:const TextStyle(color:vibBlue,fontWeight:FontWeight.w700))),
+          Expanded(child:Text('${i+1}. ${data['name'] ?? data['phone'] ?? row.id}',overflow:TextOverflow.ellipsis,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700))),
         ]),
-          subtitle:Text(data['role']=='owner'?'المدير':data['role']=='pending'?'بانتظار التفعيل':'${data['branchId'] ?? ''} • ${data['canPurchase']==true?'المشتريات مسموحة':'المشتريات ممنوعة'}',style:const TextStyle(color:vibNeon)),
+          subtitle:Text(data['role']=='owner'?'المدير':data['role']=='pending'?'بانتظار التفعيل':'${data['branchId'] ?? ''} • ${data['canPurchase']==true?'المشتريات مسموحة':'المشتريات ممنوعة'}',style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
           trailing:data['role']=='owner'?const Icon(Icons.verified_user,color:vibBlue):Row(mainAxisSize:MainAxisSize.min,children:[
             IconButton(tooltip:'صلاحيات الموظف',icon:const Icon(Icons.manage_accounts,color:vibNeon),onPressed:()=>assignEmployee(context,row.id,data)),
             IconButton(tooltip:'حذف الموظف',icon:const Icon(Icons.delete_forever,color:Colors.redAccent),onPressed:()=>deleteEmployee(context,row.id,data)),
@@ -3964,7 +3967,7 @@ class Management extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
         leading: Icon(icon, color: vibBlue, size: 28),
-        title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 17)),
+        title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
         trailing: const Icon(Icons.chevron_left, color: Color(0xFFA7B8CE)),
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Directionality(textDirection: TextDirection.rtl,
           child: Theme(data: managerTheme(context), child: Scaffold(appBar: AppBar(title: Text(title)), body: page))))),
@@ -3995,7 +3998,7 @@ class Management extends StatelessWidget {
     Padding(padding: const EdgeInsets.only(bottom: 10), child: Material(color: const Color(0xFF30283B),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFF594051))),
       child: ListTile(leading: const Icon(Icons.restart_alt, color: Colors.redAccent),
-        title: const Text('تصفير البرنامج', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
+        title: const Text('تصفير البرنامج', style: TextStyle(color: homeGold, fontWeight: FontWeight.w700)),
         trailing: const Icon(Icons.chevron_left, color: Colors.redAccent), onTap: () => resetProgram(context)))),
     ListTile(leading: const Icon(Icons.logout, color: Color(0xFFA7B8CE)), title: const Text('تسجيل الخروج'),
       onTap: () => FirebaseAuth.instance.signOut()),
@@ -4123,7 +4126,7 @@ class _ExpensesState extends State<Expenses> {
             const Icon(Icons.filter_alt_outlined, color: vibNeon, size: 20),
             const SizedBox(width: 6),
             const Expanded(child: Text('مصروفات من تاريخ إلى تاريخ',
-              style: TextStyle(color: vibNeon, fontWeight: FontWeight.bold, fontSize: 15))),
+              style: TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 15))),
             TextButton(onPressed: _today, child: const Text('اليوم')),
             TextButton(onPressed: _month, child: const Text('الشهر')),
           ]),
@@ -4165,7 +4168,7 @@ class _ExpensesState extends State<Expenses> {
         builder: (context, snap) {
           if (snap.hasError) {
             return const Center(child: Text('تعذر تحميل المصروفات',
-              style: TextStyle(color: Colors.redAccent)));
+              style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)));
           }
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final summary = summarizeExpensePeriod(
@@ -4187,29 +4190,29 @@ class _ExpensesState extends State<Expenses> {
                 Expanded(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('إجمالي مصروفات الفترة',
-                      style: TextStyle(color: Color(0xFFB8C5D9), fontSize: 12)),
+                      style: TextStyle(color: Colors.white, fontSize: 12,fontWeight:FontWeight.w700)),
                     FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
                       child: Text(totalText, style: const TextStyle(
-                        color: Color(0xFFFF6B6B), fontSize: 23, fontWeight: FontWeight.w800))),
+                        color: homeGold, fontSize: 23, fontWeight: FontWeight.w800))),
                   ])),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   const Text('عدد الحركات', style: TextStyle(
-                    color: Color(0xFFB8C5D9), fontSize: 11)),
+                    color: Colors.white, fontSize: 11,fontWeight:FontWeight.w700)),
                   Text('${rows.length}', style: const TextStyle(
-                    color: vibNeon, fontSize: 20, fontWeight: FontWeight.bold)),
+                    color: homeGold, fontSize: 20, fontWeight: FontWeight.bold)),
                 ]),
               ]),
             ),
             if (snap.data!.metadata.isFromCache || snap.data!.metadata.hasPendingWrites)
               const Padding(padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text('قد توجد حركات لم تتم مزامنتها بعد',
-                  style: TextStyle(color: Colors.orangeAccent, fontSize: 12))),
+                  style: TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700))),
             Expanded(child: rows.isEmpty
               ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.receipt_long_outlined, color: vibBlue, size: 38),
                   SizedBox(height: 8),
                   Text('لا توجد مصروفات في الفترة المحددة',
-                    style: TextStyle(color: Color(0xFFB8C5D9))),
+                    style: TextStyle(color: Colors.white,fontWeight:FontWeight.w700)),
                 ]))
               : ListView.builder(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -4234,7 +4237,7 @@ class _ExpensesState extends State<Expenses> {
                             fontWeight: FontWeight.w700, fontSize: 15))),
                         const SizedBox(width: 8),
                         Text(amount == null ? '—' : '${amount.toStringAsFixed(2)} ج.م',
-                          style: const TextStyle(color: Color(0xFFFF6B6B),
+                          style: const TextStyle(color: homeGold,
                             fontWeight: FontWeight.w800, fontSize: 15)),
                       ]),
                       const SizedBox(height: 8),
@@ -4243,12 +4246,12 @@ class _ExpensesState extends State<Expenses> {
                         const SizedBox(width: 4),
                         Expanded(child: Text('${data['category'] ?? 'عام'}',
                           maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: vibBlue, fontSize: 12))),
+                          style: const TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700))),
                         const SizedBox(width: 8),
                         const Icon(Icons.schedule_outlined, color: gold, size: 16),
                         const SizedBox(width: 4),
                         Text(formatDate(data['createdAt']),
-                          style: const TextStyle(color: gold, fontSize: 11)),
+                          style: const TextStyle(color: homeGold, fontSize: 11,fontWeight:FontWeight.w700)),
                       ]),
                     ]),
                   );
@@ -4402,7 +4405,7 @@ class _InventoryAuditState extends State<InventoryAudit> {
             if (unconfirmed) const Padding(
               padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               child: Text('تنبيه: البيانات محلية أو بها مزامنة معلقة، راجع الاتصال قبل اعتماد الجرد.',
-                style: TextStyle(color: Colors.orangeAccent, fontSize: 11))),
+                style: TextStyle(color: homeGold, fontSize: 11,fontWeight:FontWeight.w700))),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               child: Card(child: Padding(padding: const EdgeInsets.all(6),
@@ -4411,13 +4414,13 @@ class _InventoryAuditState extends State<InventoryAudit> {
                     maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                   Text('البيع: ${totalSale.toStringAsFixed(2)} ج.م', maxLines: 1,
-                    style: const TextStyle(color: gold, fontSize: 12)),
+                    style: const TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700)),
                   const SizedBox(height: 3),
                   Row(children: [
                     Expanded(child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact,
                         minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 3),
-                        textStyle: const TextStyle(fontSize: 11)),
+                        textStyle: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
                       onPressed: () => openInventoryPrices(context),
                       icon: const Icon(Icons.price_change, size: 15),
                       label: const Text('تغيير أسعار', maxLines: 1, overflow: TextOverflow.ellipsis))),
@@ -4425,7 +4428,7 @@ class _InventoryAuditState extends State<InventoryAudit> {
                     Expanded(child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact,
                         minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 3),
-                        textStyle: const TextStyle(fontSize: 11)),
+                        textStyle: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
                       onPressed: () => Navigator.push(context,
                         MaterialPageRoute(builder: (_) => const PurchaseSalePriceAudit())),
                       icon: const Icon(Icons.fact_check_outlined, size: 15),
@@ -4435,7 +4438,7 @@ class _InventoryAuditState extends State<InventoryAudit> {
                     Expanded(child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact,
                         minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 3),
-                        textStyle: const TextStyle(fontSize: 11)),
+                        textStyle: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
                       onPressed: auditRows.isEmpty ? null :
                         () => printInventoryAudit(context, '$selected — ${stockFilters[stockFilter]}', auditRows, 'a4', stockScope: stockScope, unconfirmed: unconfirmed),
                       icon: const Icon(Icons.picture_as_pdf, size: 15),
@@ -4444,7 +4447,7 @@ class _InventoryAuditState extends State<InventoryAudit> {
                     Expanded(child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact,
                         minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 3),
-                        textStyle: const TextStyle(fontSize: 11)),
+                        textStyle: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
                       onPressed: auditRows.isEmpty ? null :
                         () => printInventoryAudit(context, '$selected — ${stockFilters[stockFilter]}', auditRows, '80', stockScope: stockScope, unconfirmed: unconfirmed),
                       icon: const Icon(Icons.print, size: 15),
@@ -4563,9 +4566,9 @@ class _PurchaseSalePriceAuditState extends State<PurchaseSalePriceAudit> {
         Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
           Text('أصناف تمت مراجعتها: $checked • آخر شراء متاح: $compared'),
           Text('فروق في التكلفة: $mismatches • بيع أقل من التكلفة: $lossRisks',
-            style:const TextStyle(color:Colors.orangeAccent,fontWeight:FontWeight.bold)),
+            style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
           Text('سجلات أو أسعار ناقصة: $missing'),
-          const Text('تقرير للمراجعة فقط. لا يتم تغيير أي سعر تلقائيًا.',style:TextStyle(fontSize:12)),
+          const Text('تقرير للمراجعة فقط. لا يتم تغيير أي سعر تلقائيًا.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
         ]))),
         Expanded(child:results.isEmpty?const Center(child:Text('لم تظهر فروق بين الأسعار المسجلة')) :
           ListView.builder(itemCount:results.length,itemBuilder:(context,i) {
@@ -4580,8 +4583,8 @@ class _PurchaseSalePriceAuditState extends State<PurchaseSalePriceAudit> {
                   if(usesMovingAverage(data)) Text('آخر سعر شراء مسجل: ${lastActualPurchaseCost(data)??'غير مسجل'} ج.م'),
                   Text(last==null?'لا توجد فاتورة شراء مؤرخة للمقارنة':
                     'آخر شراء في الفواتير: ${last.cost.toStringAsFixed(2)} ج.م'),
-                  if(item['diff']==true)Text(weightedCostNeedsReview(data) ? 'متوسط التكلفة يحتاج مراجعة' : 'فرق في آخر سعر شراء مسجل',style:TextStyle(color:Colors.orangeAccent)),
-                  if(item['below']==true)const Text('تحذير: البيع أقل من التكلفة',style:TextStyle(color:Colors.redAccent)),
+                  if(item['diff']==true)Text(weightedCostNeedsReview(data) ? 'متوسط التكلفة يحتاج مراجعة' : 'فرق في آخر سعر شراء مسجل',style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
+                  if(item['below']==true)const Text('تحذير: البيع أقل من التكلفة',style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
                   if(item['diff']==true)
                     Align(alignment:AlignmentDirectional.centerEnd,
                       child:OutlinedButton.icon(icon:const Icon(Icons.edit_outlined),
@@ -4788,7 +4791,7 @@ class _ProfitReportState extends State<ProfitReport> {
           label:Text(period == 'custom' ? 'إلى ${profitDateTime(end)}' : 'إلى ${DateFormat('dd/MM/yyyy').format(end)} نهاية اليوم',maxLines:1,overflow:TextOverflow.ellipsis))),
       ])),
       Text(validRange ? 'الفترة: ${profitDateTime(start)} إلى ${period == 'custom' ? profitDateTime(end) : '${DateFormat('dd/MM/yyyy').format(end)} نهاية اليوم'}' : 'وقت النهاية لازم يكون بعد وقت البداية',
-        textAlign:TextAlign.center,style:TextStyle(color:validRange ? vibBlue : Colors.redAccent)),
+        textAlign:TextAlign.center,style:TextStyle(color:validRange ? homeGold : homeGold,fontWeight:FontWeight.w700)),
       if(!validRange) const Expanded(child:SizedBox.shrink()) else Expanded(child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
         stream:db.collection('sales').where('createdAt',isGreaterThanOrEqualTo:Timestamp.fromDate(start))
           .where('createdAt',isLessThan:Timestamp.fromDate(queryEnd)).snapshots(),
@@ -4810,8 +4813,8 @@ class _ProfitReportState extends State<ProfitReport> {
                     final result = _buildProfitData(salesSnap.data!.docs, returnsSnap.data!.docs,
                       expensesSnap.data!.docs,start,queryEnd);
                     Widget metric(String label,String value,{bool loss=false}) => ListTile(
-                      title:Text(label,style:TextStyle(color:vibBlue)),
-                      trailing:Text(value,style:TextStyle(color:loss ? Colors.redAccent : vibNeon,fontWeight:FontWeight.bold)));
+                      title:Text(label,style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
+                      trailing:Text(value,style:TextStyle(color:loss ? homeGold : homeGold,fontWeight:FontWeight.bold)));
                     return ListView(padding:const EdgeInsets.all(16),children:[
                       metric('عدد فواتير البيع','${result.salesCount}'),
                       metric('عدد المرتجعات خلال الفترة','${result.returnsCount}'),
@@ -4916,7 +4919,7 @@ class _PurchasesState extends State<Purchases>{
             leading: const Icon(Icons.receipt_long_outlined, color: gold),
             title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p['supplierName'] ?? ''}'.trim().isEmpty ? 'مورد غير مسمى' : '${p['supplierName']}',
-                style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 16)),
+                style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 16)),
               Text('رقم الفاتورة: ${invoiceDisplayNumber('purchases',d.id,p)}'),
             ]),
             subtitle: Text('${formatDate(p['createdAt'])}${p['status'] == 'returned' ? ' • مرتجع' : ''}${d.grouped ? ' • ${d.sources.length} أصناف أصلية مجمعة' : ''}'),
@@ -4924,7 +4927,7 @@ class _PurchasesState extends State<Purchases>{
               mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text('${vibVoucherMoney(p['total'])} ج.م', maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 12)),
+                  style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 12)),
                 if (owner)
                   SizedBox(height: 30, child: PurchaseInvoiceDeleteButton(
                     invoiceId: d.id, invoice: p, grouped: d.grouped)),
@@ -5002,7 +5005,7 @@ Future<void> scannedPurchaseDialog(BuildContext context) async {
     title: const Text('مراجعة فاتورة المشتريات'),
     content: SizedBox(width: 500, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Image.file(File(photo!.path), height: 140),
-      const Text('راجع المورد والكمية وسعر الشراء لكل صنف؛ القراءة من الصورة قد تخطئ.', style: TextStyle(color: gold)),
+      const Text('راجع المورد والكمية وسعر الشراء لكل صنف؛ القراءة من الصورة قد تخطئ.', style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
       ExpansionTile(title: const Text('النص المستخرج من الصورة'), children: [SelectableText(text.isEmpty ? 'لم يتم التعرف على النص' : text)]),
       DropdownButtonFormField<String>(key:ValueKey(supplierId),initialValue: supplierId, isExpanded: true, decoration: const InputDecoration(labelText: 'المورد *'), items: [
         for(final d in suppliers.docs.where((d)=>d.data()['active'] != false)) DropdownMenuItem(value:d.id,child:Text('${d.data()['name']}',overflow:TextOverflow.ellipsis)),
@@ -5334,11 +5337,11 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
       (double.tryParse(cost.text.trim().replaceAll(',', '.')) ?? 0);
     Widget field(TextEditingController controller, String label, {bool integer = false}) => TextField(
       controller: controller, enabled: enabled && (integer || priceEditable), textAlign: TextAlign.center,
-      style:TextStyle(fontSize:13,color:staffApp ? (integer ? Colors.yellowAccent : Colors.greenAccent) : null),
+      style:TextStyle(fontSize:13,color:staffApp ? (integer ? homeGold : homeGold) : null,fontWeight:FontWeight.w700),
       onTapAlwaysCalled: true, onTap: () => selectInvoiceNumberText(controller),
       keyboardType: TextInputType.numberWithOptions(decimal: !integer),
       decoration: InputDecoration(filled:staffApp,fillColor:staffApp ? (integer ? const Color(0xFF665C16) : const Color(0xFF164B2A)) : null,labelText: label, floatingLabelBehavior: FloatingLabelBehavior.always,
-        labelStyle: const TextStyle(fontSize: 11), isDense: true,
+        labelStyle: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700), isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8), border: const OutlineInputBorder()),
       onChanged: (_) => onChanged());
     return Container(margin: const EdgeInsets.only(bottom: 5), padding: const EdgeInsets.all(5),
@@ -5346,11 +5349,11 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
         border: Border.all(color: const Color(0xFF4A3A18))),
       child: Column(children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(top: 5), child: Text('$number.', style: const TextStyle(fontSize: 12, color: gold))),
+          Padding(padding: const EdgeInsets.only(top: 5), child: Text('$number.', style: const TextStyle(fontSize: 12, color: homeGold,fontWeight:FontWeight.w700))),
           const SizedBox(width: 5),
           Expanded(child: InkWell(onTap: enabled && widget.showProductActions ? onChoose : null,
             child: Padding(padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Text(name,softWrap:true,style:TextStyle(color:staffApp ? Colors.lightBlueAccent : null,fontSize:13,fontWeight:FontWeight.w600))))),
+              child: Text(name,softWrap:true,style:TextStyle(color:staffApp ? homeGold : null,fontSize:13,fontWeight:FontWeight.w700))))),
           if(widget.showProductActions) IconButton(tooltip: 'تغيير الصنف', onPressed: enabled ? onChoose : null,
             padding: EdgeInsets.zero, constraints: const BoxConstraints.tightFor(width: 30, height: 30),
             icon: const Icon(Icons.search, size: 18, color: gold)),
@@ -5365,16 +5368,16 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
           const SizedBox(width: 5), Expanded(flex: 4, child: widget.totalEditable ? TextField(
             controller: _total, enabled: enabled && priceEditable, textAlign: TextAlign.center,
             onTapAlwaysCalled:true,onTap:()=>selectInvoiceNumberText(_total),
-            style:TextStyle(fontSize:13,fontWeight:FontWeight.bold,color:staffApp ? Colors.white : gold),
+            style:TextStyle(fontSize:13,fontWeight:FontWeight.bold,color:staffApp ? Colors.white : homeGold),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(filled:staffApp,fillColor:staffApp ? const Color(0xFF1565C0) : null,labelText: 'الإجمالي', errorText: _totalError,
-              floatingLabelBehavior: FloatingLabelBehavior.always, labelStyle: const TextStyle(fontSize: 11),
+              floatingLabelBehavior: FloatingLabelBehavior.always, labelStyle: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700),
               isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
               border: const OutlineInputBorder()), onChanged: _costFromTotal,
           ) : Container(padding:const EdgeInsets.all(5),decoration:BoxDecoration(color:staffApp ? const Color(0xFF1565C0) : null,borderRadius:BorderRadius.circular(5)),child:Column(children: [
-            const Text('الإجمالي', style: TextStyle(fontSize: 11)),
+            const Text('الإجمالي', style: TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
             FittedBox(fit: BoxFit.scaleDown, child: Text(total.toStringAsFixed(2),
-              style:TextStyle(fontSize:14,fontWeight:FontWeight.bold,color:staffApp ? Colors.white : gold))),
+              style:TextStyle(fontSize:14,fontWeight:FontWeight.bold,color:staffApp ? Colors.white : homeGold))),
           ]))),
           if (widget.sellingPrice != null) ...[
             const SizedBox(width: 5),
@@ -5386,12 +5389,12 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
               onTapAlwaysCalled: true,
               onTap: () => selectInvoiceNumberText(widget.sellingPrice!),
               keyboardType: const TextInputType.numberWithOptions(decimal:true),
-              style: const TextStyle(fontSize: 13, color: Colors.yellowAccent,
+              style: const TextStyle(fontSize: 13, color: homeGold,
                 fontWeight: FontWeight.bold),
               decoration: const InputDecoration(
                 labelText: 'سعر البيع',
                 floatingLabelBehavior: FloatingLabelBehavior.always,
-                labelStyle: TextStyle(fontSize: 11, color: Colors.yellowAccent),
+                labelStyle: TextStyle(fontSize: 11, color: homeGold,fontWeight:FontWeight.w700),
                 isDense: true, filled: true, fillColor: Color(0xFF3B3317),
                 contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                 border: OutlineInputBorder(),
@@ -5409,7 +5412,7 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
             icon:const Icon(Icons.remove,size:18,color:gold)),
           Expanded(child:TextField(controller:_discount,enabled:enabled && (priceEditable || widget.discountEditable),textAlign:TextAlign.center,
             onTapAlwaysCalled:true,onTap:()=>selectInvoiceNumberText(_discount),
-            keyboardType:const TextInputType.numberWithOptions(decimal:true),style:const TextStyle(fontSize:12),
+            keyboardType:const TextInputType.numberWithOptions(decimal:true),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700),
             inputFormatters: widget.discountEditable ? [TextInputFormatter.withFunction((oldValue, newValue) =>
               RegExp(r'^\d*(?:[.,]\d{0,2})?$').hasMatch(newValue.text) ? newValue : oldValue)] : null,
             decoration:InputDecoration(labelText:'خصم %',errorText:_discountError,isDense:true,
@@ -5439,7 +5442,7 @@ class ManagerSaleSettlementPanel extends StatelessWidget {
     String money(double value) => '${vibVoucherMoney(value)} ج.م';
     Widget row(String label,double value,{bool strong=false,Color color=Colors.white}) =>
       Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[
-        Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:14))),
+        Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.w700))),
         Flexible(child:Text(money(value),textAlign:TextAlign.end,style:TextStyle(
           color:color,fontSize:strong?17:14,fontWeight:strong?FontWeight.bold:FontWeight.w700))),
       ]));
@@ -5449,7 +5452,7 @@ class ManagerSaleSettlementPanel extends StatelessWidget {
       row('الإجمالي المستحق',previousBalance+total),
       const SizedBox(height:8),
       TextField(key:const ValueKey('manager-sale-actual-payment'),controller:paid,enabled:enabled,
-        style:const TextStyle(color:Colors.white,fontSize:18),
+        style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w700),
         keyboardType:const TextInputType.numberWithOptions(decimal:true),
         decoration:_vibInvoiceInput('المبلغ المستلم من العميل'),
         onChanged:(_)=>onChanged()),
@@ -5458,12 +5461,12 @@ class ManagerSaleSettlementPanel extends StatelessWidget {
           child:const Text('دفع كامل')),
         OutlinedButton(onPressed:enabled?(){paid.text='0';onChanged();}:null,child:const Text('آجل بالكامل')),
       ]),
-      if(!valid) const Text('اكتب مبلغًا من صفر حتى صافي الفاتورة',style:TextStyle(color:Colors.orangeAccent)),
+      if(!valid) const Text('اكتب مبلغًا من صفر حتى صافي الفاتورة',style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
       if(valid) ...[
         row('المدفوع',payment,color:Colors.greenAccent),
         row('باقي هذه الفاتورة',due,strong:true,color:due>0?Colors.redAccent:Colors.greenAccent),
         row('رصيد العميل بعد الفاتورة',previousBalance+due,strong:true,color:gold),
-        Text(due>0?'نوع الفاتورة: آجل':'نوع الفاتورة: نقدي',style:const TextStyle(color:Colors.white)),
+        Text(due>0?'نوع الفاتورة: آجل':'نوع الفاتورة: نقدي',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
       ],
     ]));
   }
@@ -5485,10 +5488,10 @@ class PurchaseSettlementPanel extends StatelessWidget {
     final due = payment.isFinite ? (total - payment).clamp(0, double.infinity).toDouble() : total;
     Widget money(String label, double value, {bool bold = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [
-        Expanded(flex: 3, child: Text(label, style: const TextStyle(fontSize: 12))),
+        Expanded(flex: 3, child: Text(label, style: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700))),
         const SizedBox(width: 6), Expanded(flex: 2, child: Align(alignment: Alignment.centerLeft,
           child: FittedBox(fit: BoxFit.scaleDown, child: Text('${value.toStringAsFixed(2)} ج.م',
-            style: TextStyle(fontSize: bold ? 16 : 13, color: salesMode ? (credit ? const Color(0xFFFF5252) : const Color(0xFF39FF14)) : (bold ? gold : Colors.white),
+            style: TextStyle(fontSize: bold ? 16 : 13, color: salesMode ? (credit ? homeGold : homeGold) : (bold ? homeGold : Colors.white),
               fontWeight: bold ? FontWeight.bold : FontWeight.w700))))),
       ]));
     return _vibInvoicePanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -5516,7 +5519,7 @@ class PurchaseSettlementPanel extends StatelessWidget {
           showCheckmark: false, selected: credit,
           onSelected: enabled ? (_) => onModeChanged(true) : null)),
       ]),
-      if (credit) TextField(controller: paid, enabled: enabled, style: const TextStyle(fontSize: 13),
+      if (credit) TextField(controller: paid, enabled: enabled, style: const TextStyle(fontSize: 13,fontWeight:FontWeight.w700),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: const InputDecoration(labelText: 'المدفوع نقدًا الآن', isDense: true,
           contentPadding: EdgeInsets.symmetric(vertical: 7, horizontal: 5)), onChanged: (_) => onChanged())
@@ -5733,7 +5736,7 @@ Future<void> purchaseDialog(BuildContext context,{bool owner=true}) async {
           const SizedBox(height:10),
 
           TextField(controller:note,enabled:!saving,maxLength:1000,decoration:_vibInvoiceInput('ملاحظة الفاتورة')),
-          ExpansionTile(title:const Text('تفاصيل إضافية (اختياري)',style:TextStyle(fontSize:13)),children:[
+          ExpansionTile(title:const Text('تفاصيل إضافية (اختياري)',style:TextStyle(fontSize:13,fontWeight:FontWeight.w700)),children:[
             TextField(controller:invoice,enabled:!saving,decoration:_vibInvoiceInput('رقم فاتورة المورد')),
             const SizedBox(height:8),
             if(owner) TextField(controller:markup,enabled:!saving,keyboardType:const TextInputType.numberWithOptions(decimal:true),
@@ -6000,7 +6003,7 @@ class AccountMovements extends StatelessWidget {
           final pt=total(purchases,'total'), pp=total(purchases,'paid'), pd=total(purchases,'due');
           Widget pane(String title,List<QueryDocumentSnapshot<Map<String,dynamic>>> rows,Color color,String kind){
             return SizedBox(width:340,child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              Text(title,textAlign:TextAlign.center,style:TextStyle(color:color,fontWeight:FontWeight.bold,fontSize:18)),
+              Text(title,textAlign:TextAlign.center,style:TextStyle(color:homeGold,fontWeight:FontWeight.bold,fontSize:18)),
               const Divider(),
               SizedBox(height:340,child:rows.isEmpty?const Center(child:Text('لا توجد فواتير')):ListView(children:rows.map((d){
                 final x=d.data(); return ListTile(dense:true,title:Text('${x['customerName']??x['supplierName']??'طرف غير محدد'}'),subtitle:Text('فاتورة: ${x['invoiceNumber']??d.id}\n${formatDate(x['createdAt'])}'),trailing:Text('${val(x,'total').toStringAsFixed(2)} ج.م'));
@@ -6012,7 +6015,7 @@ class AccountMovements extends StatelessWidget {
               pane('فواتير المبيعات',sales,Colors.lightBlueAccent,'sale'),pane('فواتير المشتريات',purchases,Colors.orangeAccent,'purchase')
             ])),
             Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              const Text('إجمالي الحركة خلال الفترة المعروضة',style:TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:18)),
+              const Text('إجمالي الحركة خلال الفترة المعروضة',style:TextStyle(color:homeGold,fontWeight:FontWeight.bold,fontSize:18)),
               Text('المبيعات • إجمالي الفواتير: ${st.toStringAsFixed(2)} ج.م | المدفوع: ${sp.toStringAsFixed(2)} ج.م | المتبقي: ${sd.toStringAsFixed(2)} ج.م'),
               Text('المشتريات • إجمالي الفواتير: ${pt.toStringAsFixed(2)} ج.م | المدفوع: ${pp.toStringAsFixed(2)} ج.م | المتبقي: ${pd.toStringAsFixed(2)} ج.م'),
               const Divider(),
@@ -6182,20 +6185,20 @@ class ReceiptVouchers extends StatelessWidget {
                   Row(children: [
                     const Icon(Icons.payments_outlined, color: gold, size: 21), const SizedBox(width: 8),
                     Expanded(child: Text('${data['customerName'] ?? 'عميل غير مسجل'}', maxLines: 1,
-                      overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.lightBlueAccent,
+                      overflow: TextOverflow.ellipsis, style: const TextStyle(color: homeGold,
                         fontWeight: FontWeight.bold, fontSize: 15))),
                     const SizedBox(width: 8), Text(vibReceiptCurrency(data['amount']),
-                      style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                      style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold)),
                   ]),
                   Padding(padding: const EdgeInsetsDirectional.only(start: 29, top: 4),
                     child: Text('سند: $shortNumber • ${formatDate(receiptEffectiveTimestamp(data))}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700))),
                   Padding(padding: const EdgeInsetsDirectional.only(start: 29, top: 2),
                     child: Text('الموظف: ${data['actorName'] ?? 'المدير'}', maxLines: 1,
-                      overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white70))),
+                      overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white,fontWeight:FontWeight.w700))),
                   Padding(padding: const EdgeInsetsDirectional.only(start: 29, top: 2),
                     child: Text(customerReceiptBalanceText((data['balanceAfter'] as num?) ?? 0),
-                      style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 13))),
+                      style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 13))),
                   Wrap(alignment: WrapAlignment.start, spacing: 2, runSpacing: 0, children: [
                     IconButton(visualDensity: VisualDensity.compact, tooltip: 'إرسال سند القبض PDF للعميل',
                       icon: const Icon(Icons.share, color: Colors.greenAccent, size: 21),
@@ -6533,7 +6536,7 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
         icon: const Icon(Icons.calendar_month, size: 17),
         label: Text('$label ${DateFormat('dd/MM/yy').format(value)}',
           maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
       ));
 
   @override
@@ -6635,7 +6638,7 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
                   padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
                   child: Text(
                     '${DateFormat('dd/MM/yy').format(day)} — ${DateFormat('dd/MM/yy').format(endDay)}',
-                    style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: homeGold, fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
                 Card(
@@ -6645,16 +6648,16 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         Text(widget.suppliers ? 'إجمالي الصرف' : 'إجمالي القبض',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                         const SizedBox(width: 8),
                         Flexible(child: Text(receiptReportMoney(report.totalCents),
                           maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: vibNeon, fontSize: 17, fontWeight: FontWeight.bold))),
+                          style: const TextStyle(color: homeGold, fontSize: 17, fontWeight: FontWeight.bold))),
                       ]),
                       Text('${report.customers.length} ${widget.suppliers ? 'مورد' : 'عميل'} • ${report.receiptCount} ${widget.suppliers ? 'سند صرف' : 'عملية سداد'}',
-                        style: const TextStyle(fontSize: 12)),
+                        style: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
                       if (cached || pending)
-                        const Text('انتظر تأكيد مزامنة البيانات قبل الطباعة', style: TextStyle(fontSize: 11)),
+                        const Text('انتظر تأكيد مزامنة البيانات قبل الطباعة', style: TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
                     ]),
                   ),
                 ),
@@ -6701,9 +6704,9 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
                         title: Text('${customer.name} • ${receiptReportStamp(row, endDay)}',
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                         trailing: Text(receiptReportMoney(((row['amount'] as num) * 100).round()),
-                          style: const TextStyle(color: vibNeon, fontWeight: FontWeight.bold, fontSize: 13)),
+                          style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 13)),
                         subtitle: Text('${row['paymentSource'] == 'invoice' ? 'رقم الفاتورة' : 'رقم السند'}: ${receiptDisplayNumber(row)} • ${row['paymentSourceLabel'] ?? (widget.suppliers ? 'سند صرف' : 'سند قبض')} • المسؤول: ${row['actorName'] ?? ''}\n${row['note'] ?? ''}',
-                          style: const TextStyle(fontSize: 11, height: 1.15)),
+                          style: const TextStyle(fontSize: 11, height: 1.15,fontWeight:FontWeight.w700)),
                       ),
                     ))).toList())),
               ]);
@@ -6813,7 +6816,7 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
       shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),side:const BorderSide(color:gold)),
       title:const VibGoldDocumentHeading(title:'سند قبض',icon:Icons.receipt_long),
       content: SizedBox(width:600,child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch, children: [
-        const Text('رقم السند: يُخصص عند الحفظ',style:TextStyle(color:gold,fontSize:12)),
+        const Text('رقم السند: يُخصص عند الحفظ',style:TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w700)),
         const SizedBox(height:8),
         OutlinedButton.icon(icon: const Icon(Icons.person_search),
           label: const Text('اختيار عميل مسجل / تغيير العميل'),
@@ -6825,12 +6828,12 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
           stream: db.collection('customers').doc(customerId).snapshots(),
           builder: (context, snap) {
             final data=snap.data?.data();
-            if(snap.hasError || data==null) return Text(snap.hasError?'تعذر تحميل رصيد العميل':'جارٍ تحميل الرصيد',style:const TextStyle(color:Colors.orangeAccent));
+            if(snap.hasError || data==null) return Text(snap.hasError?'تعذر تحميل رصيد العميل':'جارٍ تحميل الرصيد',style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700));
             final balance=(data['balance'] as num?)?.toDouble()??0;
             final entered=parseReceiptAmount(amount.text);
             final valid=entered!=null && entered.isFinite && entered>0;
             return _vibInvoicePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              Text('${data['name'] ?? ''}',style:const TextStyle(color:gold,fontSize:17,fontWeight:FontWeight.bold)),
+              Text('${data['name'] ?? ''}',style:const TextStyle(color:homeGold,fontSize:17,fontWeight:FontWeight.bold)),
               _vibMoneyRow('الرصيد قبل السداد',vibReceiptCurrency(balance)),
               if(valid) _vibMoneyRow('الرصيد بعد السداد',vibReceiptCurrency(((balance*100).round()-(entered*100).round())/100),valueColor:Colors.greenAccent,bold:true),
             ]));
@@ -6839,7 +6842,7 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
         const SizedBox(height:12),
         TextField(controller: amount, enabled: !saving,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          textAlign:TextAlign.center,style:const TextStyle(color:gold,fontSize:26,fontWeight:FontWeight.bold),
+          textAlign:TextAlign.center,style:const TextStyle(color:homeGold,fontSize:26,fontWeight:FontWeight.bold),
           onChanged: (_) => update(() => saveError = null),
           decoration: _vibInvoiceInput('المبلغ المقبوض',icon:Icons.payments).copyWith(suffixText:'ج.م')),
         const SizedBox(height:8),
@@ -6858,7 +6861,7 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
         TextField(controller: note, enabled: !saving, decoration: _vibInvoiceInput('البيان / ملاحظات',icon:Icons.edit_note)),
         const SizedBox(height: 12),
         Text(owner ? 'يُخصم المبلغ من مديونية العميل، وتُحفظ الزيادة رصيدًا لصالحه. يُضاف كامل المقبوض للصندوق.' : 'بعد الإرسال سيظهر السند في نسخة المدير، ويُحدّث رصيد العميل والصندوق.'),
-        if (saveError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(saveError!, style: const TextStyle(color: Colors.redAccent)) ),
+        if (saveError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(saveError!, style: const TextStyle(color: homeGold,fontWeight:FontWeight.w700)) ),
       ]))),
       actions: [
         TextButton(onPressed: saving ? null : () => Navigator.pop(dialog), child: const Text('إلغاء')),
@@ -7087,9 +7090,9 @@ class AccountDirectoryRow extends StatelessWidget {
             child: const Icon(Icons.person_outline, color: vibBlue, size: 23)),
           title: Text(name, key: const ValueKey('account-directory-name'), maxLines: 1,
             softWrap: false, overflow: TextOverflow.ellipsis, textDirection: TextDirection.rtl,
-            style: const TextStyle(color: Colors.lightBlueAccent, fontWeight: FontWeight.bold, fontSize: 15)),
+            style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 15)),
           subtitle: Text(balanceText, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: vibNeon, fontWeight: FontWeight.bold, fontSize: 13)),
+            style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 13)),
           trailing: IconButton(tooltip: 'كشف الحساب',
             constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
             padding: EdgeInsets.zero, icon: const Icon(Icons.summarize_outlined, color: vibBlue),
@@ -7135,7 +7138,7 @@ class _AccountDirectoryState extends State<AccountDirectory> {
           onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Directionality(textDirection:TextDirection.rtl,
             child:CustomerPaymentReport(owner:true,suppliers:suppliers)))),
           icon:const Icon(Icons.query_stats,color:vibNeon),
-          label:Text(suppliers?'تقرير إجمالي حركة سداد الموردين':'تقرير إجمالي حركة سداد العملاء',style:const TextStyle(color:vibNeon)),
+          label:Text(suppliers?'تقرير إجمالي حركة سداد الموردين':'تقرير إجمالي حركة سداد العملاء',style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
         ))),
         if(suppliers) Padding(padding:const EdgeInsets.only(top:4),child:FilledButton.icon(style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal:12)),
           onPressed: () => createAccountDialog(context, collection, suppliers), icon: const Icon(Icons.person_add, size:18), label: const Text('إضافة مورد'))),
@@ -7221,7 +7224,7 @@ class SupplierPaymentVouchers extends StatelessWidget {
     Padding(padding:const EdgeInsets.fromLTRB(12,12,12,0),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(
       onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Directionality(textDirection:TextDirection.rtl,
         child:const CustomerPaymentReport(owner:true,suppliers:true)))),
-      icon:const Icon(Icons.query_stats,color:vibNeon),label:const Text('تقرير إجمالي حركة سداد الموردين',style:TextStyle(color:vibNeon))))),
+      icon:const Icon(Icons.query_stats,color:vibNeon),label:const Text('تقرير إجمالي حركة سداد الموردين',style:TextStyle(color:homeGold,fontWeight:FontWeight.w700))))),
     Padding(padding: const EdgeInsets.all(12), child: FilledButton.icon(onPressed: () => createSupplierPaymentVoucher(context), icon: const Icon(Icons.add), label: const Text('إنشاء سند صرف لمورد'))),
     Expanded(child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: db.collection('settings').doc(supplierPaymentLegacyRegistryId).snapshots(includeMetadataChanges: true),
@@ -7276,12 +7279,12 @@ class SupplierPaymentVouchers extends StatelessWidget {
           !legacySnap.data!.metadata.isFromCache &&
           !legacySnap.data!.metadata.hasPendingWrites;
         return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${data['accountName'] ?? ''} • ${vibVoucherMoney(data['amount'])} ج.م', style: const TextStyle(color: vibNeon, fontWeight: FontWeight.bold)),
+          Text('${data['accountName'] ?? ''} • ${vibVoucherMoney(data['amount'])} ج.م', style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold)),
           Text('رقم السند: ${supplierPaymentVoucherDisplayNumber(data)}\n${formatDate(data['createdAt'])}\nالباقي للمورد: ${vibVoucherMoney(data['balanceAfter'])} ج.م'),
           if (!confirmed) const Text('بانتظار تأكيد البيانات من الخادم'),
           Wrap(spacing: 8, children: [for (final thermal in [false,true]) OutlinedButton.icon(onPressed: confirmed ? () => printSupplierPaymentVoucher(context, row.id, data, thermal: thermal) : null, icon: const Icon(Icons.print), label: Text(thermal ? 'طباعة 80 مللي' : 'طباعة A4')),
             StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream:db.collection('voucherCancellations').doc('payment_${row.id}').snapshots(),builder:(context,cancelSnap)=>cancelSnap.data?.exists==true
-              ? const Padding(padding:EdgeInsets.all(12),child:Text('ملغي',style:TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)))
+              ? const Padding(padding:EdgeInsets.all(12),child:Text('ملغي',style:TextStyle(color:homeGold,fontWeight:FontWeight.bold)))
               : IconButton(tooltip:'إلغاء سند الصرف وعكس أثره المحاسبي',icon:const Icon(Icons.undo,color:Colors.redAccent),onPressed:()=>cancelSupplierPaymentVoucher(context,row.id,data)))]),
         ])));
           })),
@@ -7387,7 +7390,7 @@ class CashBox extends StatelessWidget {
       builder: (context, snap) => Padding(
         padding: const EdgeInsets.all(16),
         child: Text('رصيد الصندوق: ${vibVoucherMoney(snap.data?.data()?['balance'])} ج.م',
-          style: const TextStyle(fontSize: 22, color: gold)),
+          style: const TextStyle(fontSize: 22, color: homeGold,fontWeight:FontWeight.w700)),
       ),
     ),
     Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
@@ -7414,10 +7417,10 @@ class CashBox extends StatelessWidget {
           final delta = (m['delta'] as num?)?.toDouble() ?? 0;
           final movementColor = delta > 0 ? vibNeon : delta < 0 ? vibRed : gold;
           return ListTile(title: Text('${m['reason'] ?? ''}',
-              style: TextStyle(color: movementColor, fontWeight: FontWeight.w600)),
+              style: TextStyle(color: homeGold, fontWeight: FontWeight.w700)),
             subtitle: Text('$date • بواسطة ${m['actorId'] ?? ''}'),
             trailing: Text('${vibVoucherMoney(delta)} ج.م',
-              style: TextStyle(color: movementColor, fontWeight: FontWeight.bold)));
+              style: TextStyle(color: homeGold, fontWeight: FontWeight.bold)));
         });
       },
     )),
@@ -7525,7 +7528,7 @@ class _AppSettingsState extends State<AppSettings> {
     TextField(controller: footer, maxLines: 3, maxLength: 300, decoration: const InputDecoration(labelText: 'النص أسفل الفاتورة')),
     if (!staffApp) ...[
       const SizedBox(height: 16),
-      const Text('نغمة فتح تطبيق مانيجر', style: TextStyle(color: gold, fontSize: 20)),
+      const Text('نغمة فتح تطبيق مانيجر', style: TextStyle(color: homeGold, fontSize: 20,fontWeight:FontWeight.w700)),
       SwitchListTile(
         secondary: const Icon(Icons.music_note, color: gold),
         title: const Text('تشغيل نغمة الدخول بعد فتح المدير'),
@@ -7563,7 +7566,7 @@ class _AppSettingsState extends State<AppSettings> {
     }),
     if (logoBase64.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Image.memory(base64Decode(logoBase64), height: 70)),
     if (logoBase64.isNotEmpty) TextButton(onPressed: saving ? null : () => setState(() => logoBase64 = ''), child: const Text('استخدام لوجو VIB الافتراضي')),
-    const SizedBox(height: 12), const Text('إعدادات الطباعة', style: TextStyle(color: gold, fontSize: 20)),
+    const SizedBox(height: 12), const Text('إعدادات الطباعة', style: TextStyle(color: homeGold, fontSize: 20,fontWeight:FontWeight.w700)),
     DropdownButtonFormField<String>(value: paper, decoration: const InputDecoration(labelText: 'مقاس ورق الفاتورة'), items: const [DropdownMenuItem(value: 'a4', child: Text('A4 عادي')), DropdownMenuItem(value: '58', child: Text('إيصال حراري 58 مم')), DropdownMenuItem(value: '80', child: Text('إيصال حراري 80 مم'))], onChanged: (v) => setState(() => paper = v ?? 'a4')),
     const SizedBox(height: 12), const Text('احفظ بيانات الشركة ليظهر اللوجو والتليفونات والنص في طباعة المدير والموظف.'),
     const SizedBox(height: 20), FilledButton.icon(onPressed: saving ? null : save, icon: const Icon(Icons.save), label: const Text('حفظ الإعدادات')),
@@ -8403,7 +8406,7 @@ Future<void> appendInvoiceDialog(BuildContext context, String type, String id, {
           actionsPadding: const EdgeInsets.fromLTRB(7, 5, 7, 7),
           title: Text(replacing ? purchase ? 'تعديل المشتريات' : 'تعديل المبيعات'
             : 'إضافة بنود للفاتورة', textAlign: TextAlign.center,
-            style: const TextStyle(color: vibBlue, fontSize: 19, fontWeight: FontWeight.bold)),
+            style: const TextStyle(color: homeGold, fontSize: 19, fontWeight: FontWeight.bold)),
           content: SizedBox(
             width: MediaQuery.sizeOf(c).width,
             height: (MediaQuery.sizeOf(c).height -
@@ -8424,9 +8427,9 @@ Future<void> appendInvoiceDialog(BuildContext context, String type, String id, {
               }) else Text('${purchase ? 'المورد' : 'العميل'}: ${data[purchase ? 'supplierName' : 'customerName'] ?? 'غير محدد'}'),
             if(replaceSale && selectedCustomerId!='${data['customerId'] ?? ''}')
               const Text('سيُنقل باقي الفاتورة للعميل الجديد عند الحفظ',
-                style: TextStyle(color:Colors.greenAccent,fontSize:11)),
+                style: TextStyle(color:homeGold,fontSize:11,fontWeight:FontWeight.w700)),
             Text('السابق: ${vibVoucherMoney(data['total'])}  •  مدفوع: ${vibVoucherMoney(data['paid'])}  •  باقي: ${vibVoucherMoney(data['due'])}',
-              style: const TextStyle(fontSize: 11)),
+              style: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
             const SizedBox(height: 3),
             for (var i = 0; i < lines.length; i++)
               if (purchase) PurchaseInvoiceLine(
@@ -8569,7 +8572,7 @@ Future<void> sendInvoiceWhatsApp(BuildContext context,String id,Map<String,dynam
 Future<void> shareInvoicePdfForWhatsApp(BuildContext context,String type,String id,Map<String,dynamic> data) async {
   final paper=await showModalBottomSheet<String>(context:context,builder:(sheet)=>SafeArea(child:Wrap(children:[
     const ListTile(title:Text('إرسال فاتورة PDF على واتساب')),
-    for(final choice in [('a4','فاتورة A4'),('80','فاتورة 80 مللي')])ListTile(leading:const Icon(Icons.picture_as_pdf),title:Text(choice.$2),onTap:()=>Navigator.pop(sheet,choice.$1)),
+    for(final choice in [('a4','فاتورة A4 — التصميم الذهبي'),('80','فاتورة 80 مللي — للطباعة الحرارية')])ListTile(leading:const Icon(Icons.picture_as_pdf),title:Text(choice.$2),onTap:()=>Navigator.pop(sheet,choice.$1)),
   ])));
   if(paper!=null && context.mounted)await exportInvoicePdf(context,type,id,data,paperChoice:paper);
 }
@@ -8694,6 +8697,7 @@ Future<Uint8List> createInvoicePdf(String type, String id, Map<String, dynamic> 
     } catch (_) { /* Authorized staff can print with the bundled VIB brand if settings are unavailable. */ }
   }
   final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
+  final boldFont = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
   Uint8List logoBytes;
   try {
     logoBytes = base64Decode('${settings['logoBase64'] ?? ''}');
@@ -8737,7 +8741,7 @@ Future<Uint8List> createInvoicePdf(String type, String id, Map<String, dynamic> 
   final num? supplierBalance = ((data['revision'] as num?)?.toInt() ?? 0) == 0
     ? data['supplierBalanceAfter'] as num? : null;
   const liveSupplierBalance = false;
-  return createStyledA4InvoicePdf(font: font, logo: logo, isSale: isSale,
+  return createStyledA4InvoicePdf(font: font,boldFont:boldFont, logo: logo, isSale: isSale,
     number: number, barcode: barcode, data: data, items: items, company: company,
     address: address, taxNumber: taxNumber, commercialRegister: commercialRegister,
     phones: phones, footer: footer, supplierBalance: supplierBalance,
@@ -8894,7 +8898,7 @@ Future<void> confirmPartialSalesReturn(BuildContext context, String id) async {
             decoration: InputDecoration(labelText: 'الكمية (المتاح ${available[selected]})')),
           if ((int.tryParse(invoiceSearchText(quantity.text)) ?? 0) < 1 ||
               (int.tryParse(invoiceSearchText(quantity.text)) ?? 0) > (available[selected] ?? 0))
-            Text('اختار كمية من 1 إلى ${available[selected]}', style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+            Text('اختار كمية من 1 إلى ${available[selected]}', style: const TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
@@ -9099,7 +9103,7 @@ Future<void> confirmPartialPurchaseReturn(BuildContext context, String id) async
         DropdownButtonFormField<int>(value:selected,isExpanded:true,decoration:const InputDecoration(labelText:'الصنف'),items:indexes.map((i)=>DropdownMenuItem(value:i,child:Text('${items[i]['productName']??'صنف'} • المتاح للإرجاع ${available[i]}'))).toList(),onChanged:(v){if(v!=null)setDialogState((){selected=v;quantity.text='1';});}),
         TextField(controller:quantity,keyboardType:TextInputType.number,textInputAction:TextInputAction.done,onSubmitted:(_)=>FocusScope.of(dialogContext).unfocus(),onChanged:(_)=>setDialogState((){}),decoration:InputDecoration(labelText:'الكمية (المتاح ${available[selected]})')),
         if((int.tryParse(invoiceSearchText(quantity.text))??0)<1 || (int.tryParse(invoiceSearchText(quantity.text))??0)>(available[selected]??0))
-          Text('اختار كمية من 1 إلى ${available[selected]}', style:const TextStyle(color:Colors.redAccent,fontSize:12)),
+          Text('اختار كمية من 1 إلى ${available[selected]}', style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w700)),
       ]),actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),FilledButton(onPressed:(int.tryParse(invoiceSearchText(quantity.text))??0)<1 || (int.tryParse(invoiceSearchText(quantity.text))??0)>(available[selected]??0) ? null : (){final q=int.tryParse(invoiceSearchText(quantity.text));if(q==null||q<1||q>(available[selected]??0)){ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content:Text('اكتب كمية صحيحة لا تتجاوز المتاح')));return;}Navigator.pop(dialogContext,{'sourceItemIndex':selected,'quantity':q});},child:const Text('تأكيد الكمية ومراجعة المرتجع'))])));
     quantity.dispose();if(choice==null||!context.mounted)return;
     final index=choice['sourceItemIndex']!,qty=choice['quantity']!,row=items[index];
@@ -9700,7 +9704,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
         if (snap.hasError) {
           return Padding(
             padding: const EdgeInsets.all(12),
-            child: Text('تعذر تحميل المنتجات أو الفروع: ${snap.error}', style: const TextStyle(color: Colors.redAccent)),
+            child: Text('تعذر تحميل المنتجات أو الفروع: ${snap.error}', style: const TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
           );
         }
         if (!snap.hasData) return const LinearProgressIndicator();
@@ -9721,7 +9725,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
                   decoration: _vibInvoiceInput('اختر المنتج', icon: Icons.inventory_2_outlined)
                       .copyWith(suffixIcon: const Icon(Icons.search, color: vibNeonBlue)),
                   child: Text(selectedName, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: selected.isEmpty ? Colors.white54 : vibNeonBlue, fontSize: 16, fontWeight: FontWeight.w600)),
+                    style: TextStyle(color: selected.isEmpty ? Colors.white : homeGold, fontSize: 16, fontWeight: FontWeight.w700)),
                 ),
               );
             }),
@@ -9734,10 +9738,10 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
                   padding:const EdgeInsets.symmetric(horizontal:6)),
                 icon:Icon(showMovementFilters ? Icons.expand_less : Icons.tune,size:17),
                 label:Text(showMovementFilters ? 'إخفاء خيارات التاريخ والفرع' : 'التاريخ والفرع',
-                  style:const TextStyle(fontSize:12),maxLines:1,overflow:TextOverflow.ellipsis),
+                  style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis),
                 onPressed:()=>setState(()=>showMovementFilters=!showMovementFilters))),
               const SizedBox(width:4),
-              const Text('رقم الفاتورة',style:TextStyle(fontSize:12)),
+              const Text('رقم الفاتورة',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
               Checkbox(
                 key: const ValueKey('product-ledger-optional-invoice-number'),
                 value:showMovementInvoiceNumbers,
@@ -9750,7 +9754,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
               child:Text(
                 range==null ? 'كل الحركات' :
                   '${DateFormat('dd/MM/yyyy').format(range!.start)} - ${DateFormat('dd/MM/yyyy').format(range!.end)}',
-                style:const TextStyle(fontSize:10,color:Colors.white70))),
+                style:const TextStyle(fontSize:10,color:Colors.white,fontWeight:FontWeight.w700))),
             if (showMovementFilters) ...[
               DropdownButtonFormField<String>(
                 initialValue:branchId,
@@ -9794,7 +9798,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
                 if (snap.hasError) {
                   return Center(child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text('تعذر تحميل حركة المنتج: ${snap.error}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent)),
+                    child: Text('تعذر تحميل حركة المنتج: ${snap.error}', textAlign: TextAlign.center, style: const TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
                   ));
                 }
                 if (!snap.hasData) return const Center(child: CircularProgressIndicator());
@@ -9868,7 +9872,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
                                   ? null :()=>_printMovementReport(
                                     context,productName,productCode,rows,parties,totals),
                                 icon:const Icon(Icons.picture_as_pdf,size:16),
-                                label:const Text('PDF',style:TextStyle(fontSize:12))),
+                                label:const Text('PDF',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700))),
                               const SizedBox(width:4),
                               Tooltip(
                                 message:'إرسال تقرير حركة الصنف PDF على واتساب',
@@ -9884,22 +9888,22 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
                                       context,productName,productCode,rows,parties,totals),
                                   icon:const Icon(Icons.chat,size:16,color:Colors.greenAccent),
                                   label:const Text('واتساب PDF',
-                                    style:TextStyle(fontSize:11)),
+                                    style:TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
                                 ),
                               ),
                             ]),
                             Text('كود: $productCode • الحركات: ${ledger.length}',
-                              style:const TextStyle(fontSize:10,color:vibNeonBlue),
+                              style:const TextStyle(fontSize:10,color:homeGold,fontWeight:FontWeight.w700),
                               maxLines:1,overflow:TextOverflow.ellipsis),
                             Text('وارد: ${totals.incoming}  •  صادر: ${totals.outgoing}  •  آخر الرصيد: ${totals.closing}',
-                              style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600),
+                              style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700),
                               maxLines:1,overflow:TextOverflow.ellipsis),
                             Text('أول المدة: ${totals.opening} • الموجود الآن: $currentQty',
-                              style:const TextStyle(fontSize:10),
+                              style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),
                               maxLines:1,overflow:TextOverflow.ellipsis),
                             if(totals.gap!=0) Text(
                               'تنبيه: فرق جرد ${totals.gap} بين الموجود وآخر الحركات',
-                              style:const TextStyle(fontSize:10,color:Colors.redAccent)),
+                              style:const TextStyle(fontSize:10,color:homeGold,fontWeight:FontWeight.w700)),
                           ]),
                         ),
                       ),
@@ -9950,10 +9954,10 @@ class InvoiceCustomerChoiceRow extends StatelessWidget {
         CircleAvatar(radius:16,backgroundColor:vibBlue.withValues(alpha:.14),child:const Icon(Icons.person_outline,color:vibBlue,size:19)),
         const SizedBox(width: 8),
         Expanded(child: Text(name, textDirection: TextDirection.rtl,
-          textAlign:TextAlign.right,style:TextStyle(color:staffApp ? Colors.lightBlueAccent : null,fontWeight:FontWeight.w600))),
+          textAlign:TextAlign.right,style:TextStyle(color:staffApp ? homeGold : null,fontWeight:FontWeight.w700))),
         const SizedBox(width: 8),
         Text('${balance.toStringAsFixed(2)} ج.م', textDirection: TextDirection.rtl,
-          style:TextStyle(color:staffApp ? Colors.redAccent : Colors.greenAccent,fontWeight:FontWeight.bold)),
+          style:TextStyle(color:staffApp ? homeGold : homeGold,fontWeight:FontWeight.bold)),
       ]),
     ),
   );
@@ -10023,7 +10027,7 @@ class _StaffCustomersState extends State<StaffCustomers> {
     if (!widget.canViewBalance) const Padding(
       padding:EdgeInsets.symmetric(horizontal:12,vertical:5),
       child:Text('أرصدة حسابات العملاء مخفية بصلاحيات المدير لهذا الموظف. تفعيلها من صلاحيات الموظف عند المدير.',
-        style:TextStyle(color:Colors.orangeAccent,fontSize:12))),
+        style:TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w700))),
     if (widget.canAddCustomer) Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: SizedBox(width: double.infinity,
       child: FilledButton.icon(onPressed: addCustomer, icon: const Icon(Icons.person_add), label: const Text('إضافة عميل جديد')))),
     Padding(padding: const EdgeInsets.all(12), child: TextField(decoration: const InputDecoration(labelText: 'بحث عن عميل بالاسم أو الهاتف', prefixIcon: Icon(Icons.search)),
@@ -10037,9 +10041,9 @@ class _StaffCustomersState extends State<StaffCustomers> {
         final data = rows[index].data();
         final balance=(data['balance'] as num?) ?? 0;
         return ListTile(leading:CircleAvatar(backgroundColor:vibBlue.withValues(alpha:.14),child:const Icon(Icons.person_outline,color:vibBlue)),
-          title: Text('${data['name'] ?? ''}',style:const TextStyle(color:Colors.lightBlueAccent,fontWeight:FontWeight.bold)),
+          title: Text('${data['name'] ?? ''}',style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
           trailing: Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
-            if(widget.canViewBalance)Text('${balance.toStringAsFixed(2)} ج.م',style:const TextStyle(color:vibNeon,fontWeight:FontWeight.bold)),
+            if(widget.canViewBalance)Text('${balance.toStringAsFixed(2)} ج.م',style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
             if(widget.canViewStatement)IconButton(tooltip:'كشف حساب من تاريخ إلى تاريخ',icon:const Icon(Icons.summarize_outlined),
               onPressed:()=>openVibReport(context,'كشف حساب العميل ${data['name'] ?? ''}',
                 AccountStatementPage(collection:'customers',id:rows[index].id))),
@@ -10316,15 +10320,15 @@ class _StaffChatPageState extends State<StaffChatPage> with WidgetsBindingObserv
               margin: const EdgeInsets.symmetric(vertical: 5), padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: mine ? const Color(0xFF463A20) : const Color(0xFF222222), borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text('${data['senderName'] ?? ''}${data['senderRole'] == 'owner' ? ' • المدير' : ''}', style: const TextStyle(color: gold, fontSize: 12)),
+                Text('${data['senderName'] ?? ''}${data['senderRole'] == 'owner' ? ' • المدير' : ''}', style: const TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700)),
                 const SizedBox(height: 5), if(data['audioBase64'] is String) ChatVoicePlayer(key: ValueKey(rows[index].id), encoded:data['audioBase64'], seconds:(data['audioSeconds'] as num?)?.toInt() ?? 0) else SelectableText('${data['text'] ?? ''}'),
-                const SizedBox(height: 5), Text(formatDate(data['createdAt']), style: const TextStyle(fontSize: 10, color: Colors.white60)),
+                const SizedBox(height: 5), Text(formatDate(data['createdAt']), style: const TextStyle(fontSize: 10, color: Colors.white,fontWeight:FontWeight.w700)),
               ]),
             ));
           });
         },
       )),
-      if(recording) Row(mainAxisAlignment:MainAxisAlignment.center,children:[Text('جارٍ التسجيل: $recordingSeconds / 60 ثانية',style:const TextStyle(color:Colors.red)),TextButton(onPressed:recordingBusy ? null : () async { recordingTimer?.cancel(); await recorder?.cancel(); if(mounted) setState(() => recording=false); },child:const Text('إلغاء التسجيل'))]),
+      if(recording) Row(mainAxisAlignment:MainAxisAlignment.center,children:[Text('جارٍ التسجيل: $recordingSeconds / 60 ثانية',style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),TextButton(onPressed:recordingBusy ? null : () async { recordingTimer?.cancel(); await recorder?.cancel(); if(mounted) setState(() => recording=false); },child:const Text('إلغاء التسجيل'))]),
       if(audioDraft != null) Row(children:[Expanded(child:ChatVoicePlayer(key:ValueKey(audioDraft),encoded:audioDraft!,seconds:audioSeconds)),IconButton(tooltip:'حذف التسجيل',onPressed:sending ? null : () => setState(() {audioDraft=null;audioSeconds=0;}),icon:const Icon(Icons.delete_outline))]),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(10), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         Expanded(child: TextField(controller: message, enabled: !sending && !recording && audioDraft == null, minLines: 1, maxLines: 5, maxLength: 2000,
@@ -10658,9 +10662,9 @@ class ManagerSaleEditQueueNotice extends StatelessWidget {
         return Padding(padding:const EdgeInsets.symmetric(horizontal:8),
           child:Column(mainAxisSize:MainAxisSize.min,children:[
             if(count>0) Text('$count تعديل فاتورة محفوظ محليًا — لم يُرحّل بعد',
-              style:const TextStyle(color:Colors.orangeAccent,fontSize:12)),
+              style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w700)),
             if(status.isNotEmpty)Text(status,maxLines:3,overflow:TextOverflow.ellipsis,
-              style:const TextStyle(color:Colors.orangeAccent,fontSize:11)),
+              style:const TextStyle(color:homeGold,fontSize:11,fontWeight:FontWeight.w700)),
             if(count>0)Row(mainAxisAlignment:MainAxisAlignment.center,children:[
               TextButton.icon(onPressed:()=>unawaited(ManagerSaleEditQueue.instance.syncPending()),
                 icon:const Icon(Icons.sync),label:const Text('مزامنة التعديلات')),

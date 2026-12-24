@@ -184,14 +184,14 @@ class _CustomerSalesReportPageState extends State<CustomerSalesReportPage> {
                 Text('عدد الفواتير: ' + report.rows.length.toString() +
                   ' • مرتجعات الفترة: ' + report.returnedCount.toString()),
                 Text('إجمالي المسحوبات: ' + movementReportMoney(report.totalCents),
-                  style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                  style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold)),
                 Text('المرتجعات: ' + movementReportMoney(report.returnCents)),
                 Text('صافي الحركة: ' + movementReportMoney(report.netCents),
-                  style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold)),
+                  style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold)),
                 Text('المدفوع المرتبط بالفواتير: ' + movementReportMoney(report.paidCents) +
                   ' • الباقي: ' + movementReportMoney(report.dueCents)),
                 if (!verified) const Text('البيانات محلية؛ إرسال PDF متاح بعد المزامنة',
-                  style: TextStyle(fontSize: 11)),
+                  style: TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
               ]))),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: SizedBox(width: double.infinity, child: FilledButton.icon(
@@ -230,7 +230,7 @@ class _CustomerSalesReportPageState extends State<CustomerSalesReportPage> {
                   maxLines: 2, overflow: TextOverflow.ellipsis)),
               const Padding(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 child: Text('السندات العامة غير الموزعة على الفواتير ليست ضمن المدفوع.',
-                  style: TextStyle(fontSize: 10), textAlign: TextAlign.center)),
+                  style: TextStyle(fontSize: 10,fontWeight:FontWeight.w700), textAlign: TextAlign.center)),
             ]);
           });
       })),

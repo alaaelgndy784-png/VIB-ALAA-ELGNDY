@@ -43,11 +43,11 @@ class _ManagerIntegrityPageState extends State<ManagerIntegrityPage> {
         const SizedBox(height:8),
         FilledButton.icon(onPressed:loading?null:audit,icon:const Icon(Icons.fact_check_outlined),
           label:Text(loading?'جارٍ مراجعة البيانات…':report==null?'ابدأ المراجعة':'إعادة المراجعة')),
-        if(error.isNotEmpty)Text(error,style:const TextStyle(color:Colors.redAccent)),
+        if(error.isNotEmpty)Text(error,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
         if(loading)const LinearProgressIndicator(),
         if(report!=null)...[
           Text('سجلات تمت مراجعتها: ${report.checked.values.fold<int>(0,(a,b)=>a+b)}'),
-          Text('ملاحظات للمراجعة: ${report.issues.length}',style:TextStyle(fontWeight:FontWeight.bold,color:report.issues.isEmpty?Colors.greenAccent:Colors.orangeAccent)),
+          Text('ملاحظات للمراجعة: ${report.issues.length}',style:TextStyle(fontWeight:FontWeight.bold,color:report.issues.isEmpty?homeGold:homeGold)),
           DropdownButton<String>(isExpanded:true,value:section,items:[
             const DropdownMenuItem(value:'الكل',child:Text('كل الملاحظات')),
             for(final e in groups.entries) DropdownMenuItem(value:e.key,child:Text('${e.key} (${e.value})')),

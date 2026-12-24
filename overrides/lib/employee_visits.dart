@@ -188,12 +188,12 @@ class _EmployeeVisitsPageState extends State<EmployeeVisitsPage> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('تسجيل زيارة عميل', style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold)),
+                const Text('تسجيل زيارة عميل', style: TextStyle(color: homeGold, fontSize: 20, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
                 const Text('اختار العميل، سجّل موقعك الحالي، واكتب أو سجّل صوتيًا أي نواقص مطلوبة وحدد ميعاد الرجوع.'),
                 const SizedBox(height: 14),
                 if (customersSnapshot.hasError)
-                  const Text('تعذر تحميل العملاء', style: TextStyle(color: Colors.redAccent))
+                  const Text('تعذر تحميل العملاء', style: TextStyle(color: homeGold,fontWeight:FontWeight.w700))
                 else if (!customersSnapshot.hasData)
                   const Center(child: CircularProgressIndicator())
                 else if (customers.isEmpty)
@@ -253,7 +253,7 @@ class _EmployeeVisitsPageState extends State<EmployeeVisitsPage> {
                 if (hasShortage)
                   const Padding(
                     padding: EdgeInsets.only(top: 6),
-                    child: Text('الموعد وطلب النواقص هيظهروا في تجميعة المدير، ويتحدد الطلب المستحق يوم الرجوع.', style: TextStyle(color: vibBlue)),
+                    child: Text('الموعد وطلب النواقص هيظهروا في تجميعة المدير، ويتحدد الطلب المستحق يوم الرجوع.', style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
                   ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -268,7 +268,7 @@ class _EmployeeVisitsPageState extends State<EmployeeVisitsPage> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text('زياراتي السابقة', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
+          const Text('زياراتي السابقة', style: TextStyle(color: homeGold, fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: db.collection('employeeVisits').where('employeeId', isEqualTo: widget.uid).snapshots(),
@@ -292,7 +292,7 @@ class EmployeeVisitReport extends StatelessWidget {
   @override Widget build(BuildContext context) => Column(children: [
     const Padding(
       padding: EdgeInsets.fromLTRB(12, 10, 12, 4),
-      child: Text('زيارات الموظفين', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 17)),
+      child: Text('زيارات الموظفين', style: TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 17)),
     ),
     Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: db.collection('employeeVisits').orderBy('createdAt', descending: true).limit(500).snapshots(),
@@ -450,7 +450,7 @@ Widget _visitTile(BuildContext context, String id, Map<String, dynamic> data, {
         ),
         if (_visitHasShortage(data)) ...[
           const Divider(),
-          const Text('طلب النواقص للزيارة القادمة', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+          const Text('طلب النواقص للزيارة القادمة', style: TextStyle(color: homeGold, fontWeight: FontWeight.bold)),
           if (shortageText.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: SelectableText(shortageText)),
           if (audio is String) Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -458,7 +458,7 @@ Widget _visitTile(BuildContext context, String id, Map<String, dynamic> data, {
           ),
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(_visitReturnLabel(data), style: const TextStyle(color: vibBlue, fontWeight: FontWeight.bold)),
+            child: Text(_visitReturnLabel(data), style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold)),
           ),
         ],
         if (allowDelete)
@@ -467,7 +467,7 @@ Widget _visitTile(BuildContext context, String id, Map<String, dynamic> data, {
             child: TextButton.icon(
               onPressed: () => _deleteVisit(context, id),
               icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-              label: const Text('مسح الزيارة', style: TextStyle(color: Colors.redAccent)),
+              label: const Text('مسح الزيارة', style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
             ),
           ),
       ]),

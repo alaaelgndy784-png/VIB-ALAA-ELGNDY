@@ -285,7 +285,7 @@ class _ProductInvoiceMovementPageState extends State<ProductInvoiceMovementPage>
         dense: true,
         title: const Text('البحث في كل الفواتير من أول التسجيل'),
         subtitle: const Text('يمكن تضييق الفترة لتسريع البحث وتقليل قراءة البيانات',
-          style: TextStyle(fontSize: 11)),
+          style: TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
         value: _allDates,
         onChanged: _loading ? null : (value) => setState(() {
           _allDates = value ?? true; _complete = false; _hits = [];
@@ -307,7 +307,7 @@ class _ProductInvoiceMovementPageState extends State<ProductInvoiceMovementPage>
         child: Text('تم فحص ' + _readCount.toString() + ' فاتورة' +
           (_complete ? ' بالكامل' : ' • الفحص غير مكتمل') +
           ' • فواتير مطابقة: ' + uniqueInvoices.toString(),
-          style: const TextStyle(color: gold, fontSize: 12))),
+          style: const TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700))),
       if (_complete && _hits.isNotEmpty)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           child: Text('كمية البنود بالفواتير: ' + totalQty.toStringAsFixed(0) +
@@ -328,7 +328,7 @@ class _ProductInvoiceMovementPageState extends State<ProductInvoiceMovementPage>
               label: Text(_exporting ? 'جاري التجهيز...' : 'PDF / واتساب'))),
           ])),
       if (_error.isNotEmpty) Padding(padding: const EdgeInsets.all(8),
-        child: Text(_error, style: const TextStyle(color: Colors.redAccent, fontSize: 12))),
+        child: Text(_error, style: const TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700))),
       Expanded(child: _hits.isEmpty ? Center(child: Text(_complete
           ? 'مفيش فاتورة فيها الصنف ده في الفترة المختارة'
           : _loading ? 'جاري البحث بين بنود الفواتير القديمة...'
@@ -340,7 +340,7 @@ class _ProductInvoiceMovementPageState extends State<ProductInvoiceMovementPage>
               : status == 'returned' ? ' • مرتجعة' : '';
           return Card(child: ListTile(
             title: Text('فاتورة ' + hit.number + statusText,
-              style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+              style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold)),
             subtitle: Text(
               (hit.date == null ? 'تاريخ غير مسجل' :
                 DateFormat('dd/MM/yyyy HH:mm').format(hit.date!)) +
@@ -356,7 +356,7 @@ class _ProductInvoiceMovementPageState extends State<ProductInvoiceMovementPage>
         })),
       const Padding(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Text('التقرير للبحث عن الفواتير الأصلية، ويعرض قيم البنود وقت التسجيل. لا يغير المخزون أو الحسابات.',
-          textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.white70))),
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.white,fontWeight:FontWeight.w700))),
     ]);
   }
 }

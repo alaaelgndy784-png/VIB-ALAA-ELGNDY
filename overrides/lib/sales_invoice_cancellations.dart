@@ -122,9 +122,9 @@ Future<bool> confirmSalesInvoiceCancellation(BuildContext context, String invoic
           Text('المبلغ المطلوب رده من الصندوق: ${settlement.cash.toStringAsFixed(2)} ج.م'),
           if (receiptIds.isNotEmpty)
             const Text('سندات القبض المرتبطة أُلغيت بالفعل، لذلك لن تُعكس مبالغها مرة ثانية.',
-              style: TextStyle(color: Colors.orangeAccent)),
+              style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
           const Text('سيبقى رقم الفاتورة والسجل محفوظين بعلامة «ملغاة»، ولن يمكن إلغاؤها مرتين.',
-            style: TextStyle(color: Colors.orangeAccent)),
+            style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
           const SizedBox(height: 10),
           TextField(controller: reason, maxLength: 300,
             decoration: const InputDecoration(labelText: 'سبب الإلغاء (إلزامي)', hintText: 'مثال: فاتورة مكررة بالخطأ')),

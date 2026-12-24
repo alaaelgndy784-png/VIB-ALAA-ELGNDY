@@ -571,7 +571,7 @@ class PendingSalesShortcut extends StatelessWidget {
       return SizedBox(width:double.infinity,child:OutlinedButton.icon(
         style:compact ? OutlinedButton.styleFrom(visualDensity:VisualDensity.compact,minimumSize:const Size.fromHeight(38),padding:const EdgeInsets.symmetric(horizontal:8)) : null,
         icon:Icon(Icons.pending_actions,color:owner?vibBlue:vibNeon,size:compact?18:null),
-        label:Text('${owner ? 'الفواتير المعلقة والاعتماد' : 'فواتير الموظف — متابعة الاعتماد'}${count==null ? '' : ' ($count معلقة)'}',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:owner?vibBlue:vibNeon)),
+        label:Text('${owner ? 'الفواتير المعلقة والاعتماد' : 'فواتير الموظف — متابعة الاعتماد'}${count==null ? '' : ' ($count معلقة)'}',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:owner?homeGold:homeGold,fontWeight:FontWeight.w700)),
         onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Directionality(textDirection:TextDirection.rtl,
           child:Scaffold(appBar:AppBar(title:Text(owner?'الفواتير المعلقة والاعتماد':'فواتير الموظف')),body:PendingSalesPage(owner:owner)))))));
     });
@@ -587,13 +587,13 @@ class ManagerOfflineDraftBanner extends StatelessWidget {
         padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
         child:Column(children:[
           Text('$count فاتورة مدير محفوظة بنسخة أمان على هذا الجهاز. لم تُعتمد ماليًا بعد.',
-            style:const TextStyle(color:Colors.white)),
+            style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
           ValueListenableBuilder<String>(
             valueListenable:ManagerOfflineDraftStore.instance.syncStatus,
             builder:(context,status,_)=>status.isEmpty
               ?const SizedBox.shrink()
               :Text(status,textAlign:TextAlign.center,
-                style:const TextStyle(color:Colors.orangeAccent,fontSize:12)),
+                style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w700)),
           ),
           TextButton.icon(
             onPressed:()=>unawaited(retryManagerOfflineInvoices()),
@@ -650,7 +650,7 @@ class PendingSalesPage extends StatelessWidget {
         if(snapshot.data!.metadata.isFromCache)const Text('بيانات محفوظة على الجهاز؛ الحالة تتأكد عند الاتصال'),
         Expanded(child:rows.isEmpty?const Center(child:Text('لا توجد طلبات')):ListView(children:[for(final row in rows)
           Card(child:ListTile(leading:Icon(row.data()['status']=='approved'?Icons.check_circle:row.data()['status']=='rejected'?Icons.cancel:Icons.hourglass_top,color:gold),
-            title:Text('${row.data()['customerName'] ?? ''} • ${row.data()['total'] ?? 0} ج.م',style:const TextStyle(color:vibNeon,fontWeight:FontWeight.bold)),
+            title:Text('${row.data()['customerName'] ?? ''} • ${row.data()['total'] ?? 0} ج.م',style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
             subtitle:Text('${owner ? '${row.data()['employeeName'] ?? ''} • ' : ''}${row.data()['managerOffline']==true?'فاتورة مدير تنتظر المزامنة':'${pendingSaleStatus(row.data()['status'])}'} • ${formatDate(row.data()['createdAt'])}'),
             trailing:owner && row.data()['status']=='rejected' ? IconButton(tooltip:'مسح الطلب من التطبيقين',icon:const Icon(Icons.delete_outline,color:Colors.redAccent),onPressed:()=>removeRejectedPendingSale(context,row.reference)) : owner && row.data()['status']=='pending' && row.data()['managerOffline']!=true ? TextButton.icon(icon:const Icon(Icons.edit),label:const Text('تعديل'),onPressed:()=>editPendingSalePrices(context,row.reference)):null,
             onTap:()=>reviewPendingSale(context,row.reference,owner)))])),
@@ -738,15 +738,15 @@ class _PendingSaleInvoiceDialogState extends State<PendingSaleInvoiceDialog> {
         Padding(padding:const EdgeInsets.only(bottom:8),child:Text(
           data['managerOffline']==true?'فاتورة المدير المعلقة':'فاتورة مبيعات الموظف',
           textAlign:TextAlign.center,
-          style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold,color:gold))),
+          style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold,color:homeGold))),
         Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Container(color:const Color(0xFF282215),padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(pendingSaleStatus(data['status']),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+            Text(pendingSaleStatus(data['status']),style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
             Text('العميل: ${data['customerName'] ?? ''}'),
             Text(data['managerOffline']==true?'المسؤول: المدير':'الموظف: ${data['employeeName'] ?? ''}'),
             if(data['managerOffline']==true && data['status']=='pending')
               const Text('محفوظة كطلب فقط؛ الحساب والمخزون والصندوق لم يتغيروا بعد',
-                style:TextStyle(color:Colors.orangeAccent)),
+                style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
             Text('التاريخ: ${formatDate(data['createdAt'])}'),
             if(data['status']!='approved')const Text('رقم الفاتورة: يُخصص عند الاعتماد'),
             Text(data['credit']==true?'طريقة الدفع: آجل':'طريقة الدفع: نقدي'),
@@ -763,26 +763,26 @@ class _PendingSaleInvoiceDialogState extends State<PendingSaleInvoiceDialog> {
                 padding:const EdgeInsetsDirectional.only(start:28,bottom:5),
                 child:Text(cost.hasError?'تعذر تحميل سعر التكلفة':cost.connectionState!=ConnectionState.done?'جارٍ تحميل سعر التكلفة…':
                   cost.data==null?'سعر التكلفة: غير مسجل':'سعر التكلفة: ${cost.data!.toStringAsFixed(2)} ج.م للوحدة • تكلفة الكمية: ${(cost.data!*((items[i]['quantity'] as num?)?.toDouble() ?? 0)).toStringAsFixed(2)} ج.م',
-                  style:const TextStyle(color:gold,fontSize:12,fontWeight:FontWeight.bold)),
+                  style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.bold)),
               ));
             }),
           ],
           if(data['managerPriceAdjusted']==true) ...[
             Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),child:Text(
               'عدّل المدير الفاتورة قبل الاعتماد • ${data['managerAdjustedBy'] ?? ''}',
-              style:const TextStyle(color:Colors.lightBlueAccent,fontWeight:FontWeight.bold))),
+              style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold))),
             for(final old in (data['managerOriginalItems'] as List? ?? const []).whereType<Map>())
                  Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:2),child:Text(
                    'البند الأصلي: ${old['productName'] ?? old['productId']} • الكمية ${old['quantity']} • السعر ${old['unitPrice']} ج.م',
-                   style:const TextStyle(color:Colors.white70,fontSize:12))),
+                   style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
           ],
           const SizedBox(height:8),
           if(data['status']=='pending')const Text('الكمية والأسعار تُراجع وقت الاعتماد. المخزون والحسابات لم تتغير بعد.'),
           if(data['status']=='rejected')Text('سبب الرفض: ${data['rejectionReason'] ?? ''}'),
         ]))),
         Container(width:double.infinity,color:const Color(0xFF282215),padding:const EdgeInsets.all(8),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Text('الأصناف: ${items.length} • العدد: $quantity',style:const TextStyle(color:Colors.white,fontSize:12)),
-          Text('الإجمالي: ${total.toStringAsFixed(2)} ج.م',style:const TextStyle(color:gold,fontSize:20,fontWeight:FontWeight.bold)),
+          Text('الأصناف: ${items.length} • العدد: $quantity',style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700)),
+          Text('الإجمالي: ${total.toStringAsFixed(2)} ج.م',style:const TextStyle(color:homeGold,fontSize:20,fontWeight:FontWeight.bold)),
           Wrap(spacing:16,runSpacing:4,children:[money('المدفوع',paid),money('المتبقي',total-paid)]),
         ])),
         const SizedBox(height:6),Wrap(alignment:WrapAlignment.end,spacing:6,runSpacing:4,children:actions),
@@ -833,7 +833,7 @@ Future<void> editPendingSalePrices(BuildContext context,DocumentReference<Map<St
           Expanded(child:ListView(children:[
             for(final row in rows) Card(key:ObjectKey(row),child:Padding(padding:const EdgeInsets.all(6),child:Column(
               crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                Row(children:[Expanded(child:Text(row.name,style:const TextStyle(color:gold,fontWeight:FontWeight.bold))),
+                Row(children:[Expanded(child:Text(row.name,style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold))),
                   IconButton(tooltip:'حذف البند',icon:const Icon(Icons.delete_outline,color:Colors.redAccent),onPressed:()=>update((){
                     rows.remove(row);removed.add(row);
                   }))]),
@@ -855,10 +855,10 @@ Future<void> editPendingSalePrices(BuildContext context,DocumentReference<Map<St
           ])),
           if(original.credit)TextField(controller:paidController,keyboardType:const TextInputType.numberWithOptions(decimal:true),
             decoration:const InputDecoration(labelText:'المدفوع'),onChanged:(_)=>update((){})),
-          Text('الإجمالي: ${estimate.toStringAsFixed(2)} ج.م',style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+          Text('الإجمالي: ${estimate.toStringAsFixed(2)} ج.م',style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
           if(original.credit)Text('الباقي: ${(estimate-(double.tryParse(paidController.text.replaceAll(',','.'))??0)).toStringAsFixed(2)} ج.م'),
-          if(error.isNotEmpty)Text(error,style:const TextStyle(color:Colors.redAccent)),
-          const Text('التعديل لا يخصم المخزون ولا يرحّل الحسابات قبل الاعتماد.',style:TextStyle(fontSize:12)),
+          if(error.isNotEmpty)Text(error,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
+          const Text('التعديل لا يخصم المخزون ولا يرحّل الحسابات قبل الاعتماد.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
         ])),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(c),child:const Text('إلغاء')),

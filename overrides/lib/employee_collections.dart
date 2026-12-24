@@ -59,13 +59,13 @@ class _EmployeeCollectionsState extends State<EmployeeCollections> {
           return Column(children:[
             Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: Row(children:[
               Expanded(child: Text('التحصيلات يوم ${DateFormat('dd/MM/yyyy').format(selectedDay)}',
-                style: const TextStyle(color: vibBlue, fontWeight: FontWeight.bold))),
+                style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold))),
               OutlinedButton.icon(onPressed: _chooseDay, icon: const Icon(Icons.calendar_month),
                 label: const Text('اختيار اليوم')),
             ])),
             Card(margin:const EdgeInsets.all(10),child:Padding(padding:const EdgeInsets.all(12),child:Column(
               crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                const Text('المبالغ المحصّلة حسب الموظف وطريقة الدفع',style:TextStyle(color:gold,fontWeight:FontWeight.bold)),
+                const Text('المبالغ المحصّلة حسب الموظف وطريقة الدفع',style:TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
                 const SizedBox(height:6),
                 Text('إجمالي المحصّل: ${(totalPaid/100).toStringAsFixed(2)} ج.م • عدد الفواتير: ${rows.length}',
                   style:const TextStyle(fontWeight:FontWeight.bold)),
@@ -84,7 +84,7 @@ class _EmployeeCollectionsState extends State<EmployeeCollections> {
                 return Card(child:ExpansionTile(
                   leading:const Icon(Icons.account_balance_wallet_outlined,color:gold),
                   title:Text(names[employeeId]?.isNotEmpty==true?names[employeeId]!: '${invoices.first.data()['employeeName']??'موظف'}',
-                    style:const TextStyle(color:Colors.greenAccent,fontWeight:FontWeight.bold)),
+                    style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
                   subtitle:Text('${(sum/100).toStringAsFixed(2)} ج.م • ${invoices.length} فاتورة'),
                   children:[
                     Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:Wrap(spacing:12,runSpacing:4,children:[
@@ -114,7 +114,7 @@ class _EmployeeCollectionInvoiceRow extends StatelessWidget {
       .map((key)=>'${salePaymentMethodLabels[key]} ${(split[key]!).toStringAsFixed(2)}').join(' • ');
     return ListTile(dense:true,title:Text('${data['customerName']??'بدون عميل'}',maxLines:1,overflow:TextOverflow.ellipsis),
       subtitle:Text('فاتورة ${invoiceDisplayNumber('sales',id,data)} • ${formatDate(data['createdAt'])}\n$methods'),
-      isThreeLine:true,trailing:Text(vibReceiptCurrency(data['paid']),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+      isThreeLine:true,trailing:Text(vibReceiptCurrency(data['paid']),style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
       onTap:()=>invoiceActions(context,'sales',id,data,canReturn:false));
   }
 }

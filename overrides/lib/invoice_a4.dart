@@ -3,6 +3,7 @@ part of 'main.dart';
 // Shared VIB invoice, with a vector wordmark and angled settlement cards.
 Future<Uint8List> createStyledA4InvoicePdf({
   required pw.Font font,
+  pw.Font? boldFont,
   required pw.ImageProvider logo,
   required bool isSale,
   required String number,
@@ -396,6 +397,20 @@ Future<Uint8List> createStyledA4InvoicePdf({
       ? displayUnit(item) * numValue(item['quantity'])
       : (item['lineTotal'] as num?)?.toDouble() ??
             displayUnit(item) * numValue(item['quantity']);
+  // The approved digital invoice has a black page, gold rules and bold
+  // white line items. The historic monochrome thermal layout stays unchanged.
+  if (!thermal) {
+    return _vibGoldDigitalInvoice(
+      font:font,boldFont:boldFont??font,logo:logo,isSale:isSale,number:number,
+      data:data,items:items,company:company,address:address,taxNumber:taxNumber,
+      commercialRegister:commercialRegister,phones:phones,footer:footer,
+      partyName:partyName,partyPhone:partyPhone,reference:reference,title:title,
+      gross:gross,discount:discount,percent:percent,total:total,paid:paid,due:due,
+      receiptPaid:receiptPaid,previous:previous,finalBalance:finalBalance,
+      liveSupplierBalance:liveSupplierBalance,
+      displayUnit:displayUnit,displayLineTotal:displayLineTotal,
+    );
+  }
   final table = pw.Table(
     columnWidths: {
       0: const pw.FlexColumnWidth(1.6),
@@ -577,5 +592,172 @@ Future<Uint8List> createStyledA4InvoicePdf({
       ),
     );
   }
+  return pdf.save();
+}
+
+
+// Digital PDF (A4): approved VIB black-and-gold sample. All amounts are read
+// from the original invoice; no refetching of current prices or balances.
+Future<Uint8List> _vibGoldDigitalInvoice({
+  required pw.Font font,required pw.Font boldFont,required pw.ImageProvider logo,
+  required bool isSale,required String number,required Map<String,dynamic> data,
+  required List<Map<String,dynamic>> items,required String company,
+  required String address,required String taxNumber,required String commercialRegister,
+  required List<String> phones,required String footer,required String partyName,
+  required String partyPhone,required String reference,required String title,
+  required double gross,required double discount,required double percent,
+  required double total,required double paid,required double due,required double receiptPaid,
+  required num? previous,required num? finalBalance,required bool liveSupplierBalance,
+  required double Function(Map<String,dynamic>) displayUnit,
+  required double Function(Map<String,dynamic>) displayLineTotal,
+}) async {
+  const black=PdfColor.fromInt(0xFF080808), panel=PdfColor.fromInt(0xFF151515),
+    alternate=PdfColor.fromInt(0xFF1E1E1E), goldInk=PdfColor.fromInt(0xFFFFD655),
+    border=PdfColor.fromInt(0xFF76602C), white=PdfColors.white;
+  final pdf=pw.Document();
+  String money(num value)=>NumberFormat('#,##0.00','en_US').format(value);
+  pw.Widget text(String value,{double size=12,PdfColor color=white,
+    pw.TextAlign align=pw.TextAlign.right,bool numeric=false}) => pw.Directionality(
+      textDirection:numeric?pw.TextDirection.ltr:pw.TextDirection.rtl,
+      child:pw.Text(value,textAlign:align,style:pw.TextStyle(
+        color:color,fontSize:size,fontWeight:pw.FontWeight.bold)),
+    );
+  pw.Widget divider()=>pw.Container(height:1.2,color:goldInk);
+  pw.Widget box(pw.Widget child,{double padding=11})=>pw.Container(
+    padding:pw.EdgeInsets.all(padding),
+    decoration:pw.BoxDecoration(color:panel,border:pw.Border.all(color:border,width:.8),
+      borderRadius:pw.BorderRadius.circular(8)),child:child);
+  pw.Widget info(String label,String value,{bool numeric=false})=>pw.Column(
+    crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+      text(label,color:goldInk,size:10),pw.SizedBox(height:3),
+      text(value,size:14,numeric:numeric),
+    ]);
+  pw.Widget summaryRow(String label,String value,{bool highlight=false})=>pw.Container(
+    padding:pw.EdgeInsets.symmetric(horizontal:11,vertical:highlight?9:6),
+    decoration:pw.BoxDecoration(color:highlight?goldInk:panel,
+      border:pw.Border(bottom:pw.BorderSide(color:border,width:.45))),
+    child:pw.Directionality(textDirection:pw.TextDirection.ltr,child:pw.Row(children:[
+      pw.Expanded(child:text(value,numeric:true,align:pw.TextAlign.left,
+        size:highlight?21:14,color:highlight?black:goldInk)),
+      pw.SizedBox(width:8),
+      pw.Expanded(flex:2,child:text(label,size:highlight?16:12,color:highlight?black:white)),
+    ])));
+  pw.Widget cell(String value,{bool heading=false,bool name=false,bool totalCell=false})=>
+    pw.Padding(padding:pw.EdgeInsets.symmetric(horizontal:name?7:3,vertical:heading?10:12),
+      child:text(value,size:heading?10.5:name?11:10.5,
+        color:heading?black:totalCell?goldInk:white,
+        numeric:!name&&!heading,align:name?pw.TextAlign.right:pw.TextAlign.center));
+  String sellingPrice(Map<String,dynamic> item) {
+    // Only the selling price actually stored with this purchase is shown.
+    // Legacy rows may not have one; a dash is not an invented price.
+    final value=item['sellingPrice'];
+    final parsed=value is num?value: num.tryParse('$value');
+    return parsed==null?'—':money(parsed);
+  }
+  final headers=isSale
+      ?['الإجمالي','سعر الوحدة','الكمية','اسم الصنف','م']
+      :['الإجمالي','سعر البيع','سعر الشراء','الكمية','اسم الصنف','م'];
+  final weights=isSale?<double>[1.25,1.20,.65,2.4,.4]:<double>[1.12,.92,.96,.62,2.22,.38];
+  final itemTable=pw.Table(
+    columnWidths:{for(var i=0;i<weights.length;i++)i:pw.FlexColumnWidth(weights[i])},
+    border:pw.TableBorder.all(color:border,width:.45),
+    children:[
+      pw.TableRow(repeat:true,decoration:const pw.BoxDecoration(color:goldInk),
+        children:[for(final h in headers)cell(h,heading:true)]),
+      for(var i=0;i<items.length;i++)
+        pw.TableRow(decoration:pw.BoxDecoration(color:i.isEven?panel:alternate),children:[
+          cell(money(displayLineTotal(items[i])),totalCell:true),
+          if(!isSale)cell(sellingPrice(items[i])),
+          cell(money(displayUnit(items[i]))),
+          cell('${items[i]['quantity']??0}'),
+          cell('${items[i]['productName']??''}${(items[i]['discountPercent'] as num? ?? 0)>0?'\nخصم ${items[i]['discountPercent']}%':''}',name:true),
+          cell('${i+1}'),
+        ]),
+    ]);
+  final defaultBrand=company=='VIB للتجارة والتوزيع';
+  final status=data['status']=='cancelled'?'ملغاة':data['status']=='returned'?'مرتجعة':
+    due>0?(paid>0?'جزء نقدي والباقي آجل':'آجل'):'نقدي';
+  final content=<pw.Widget>[
+    pw.Directionality(textDirection:pw.TextDirection.ltr,child:pw.Row(
+      crossAxisAlignment:pw.CrossAxisAlignment.center,children:[
+        pw.Container(width:78,height:78,child:pw.Image(logo,fit:pw.BoxFit.contain)),
+        pw.SizedBox(width:14),
+        pw.Expanded(child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+          text(defaultBrand?'علاء الجندي':company,size:24,color:goldInk),
+          if(defaultBrand)text('للتجارة والتوزيع',size:14),
+          if(address.isNotEmpty)text(address,size:10),
+          if(phones.isNotEmpty)text(phones.join('  /  '),size:10,numeric:true),
+          if(taxNumber.isNotEmpty)text('البطاقة الضريبية: $taxNumber',size:9,color:goldInk),
+          if(commercialRegister.isNotEmpty)text('السجل التجاري: $commercialRegister',size:9,color:goldInk),
+        ])),
+      ])),
+    pw.SizedBox(height:12),divider(),pw.SizedBox(height:13),
+    pw.Directionality(textDirection:pw.TextDirection.ltr,child:pw.Row(
+      crossAxisAlignment:pw.CrossAxisAlignment.center,children:[
+        pw.Expanded(child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+          text('رقم الفاتورة',color:goldInk,size:10,align:pw.TextAlign.left),
+          text(number,size:20,numeric:true,align:pw.TextAlign.left),
+        ])),
+        pw.Expanded(flex:2,child:text(title,size:24,color:goldInk)),
+      ])),
+    pw.SizedBox(height:14),
+    box(pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+      pw.Directionality(textDirection:pw.TextDirection.ltr,child:pw.Row(children:[
+        pw.Expanded(child:info('التاريخ',formatDate(data['createdAt']),numeric:true)),
+        pw.SizedBox(width:14),
+        pw.Expanded(child:info(isSale?'العميل':'المورد',
+          partyName.isEmpty&&isSale?'بيع نقدي':partyName)),
+      ])),
+      if(partyPhone.isNotEmpty) ...[pw.SizedBox(height:6),text('رقم الهاتف: $partyPhone',size:10)],
+      if(!isSale&&reference.isNotEmpty) ...[pw.SizedBox(height:4),text('رقم فاتورة المورد: $reference',size:10)],
+    ])),
+    pw.SizedBox(height:18),
+    itemTable,
+    pw.SizedBox(height:8),
+    text('العملة: جنيه مصري',color:goldInk,size:10),
+    pw.SizedBox(height:8),
+    // Keep individual rows breakable on long invoices and never show a
+    // customer's historic account balance in place of THIS invoice's due.
+    summaryRow('إجمالي الأصناف',money(gross)),
+    if(discount>0)summaryRow('نسبة الخصم','${percent.toStringAsFixed(2)}%'),
+    summaryRow('الخصم',money(discount)),
+    summaryRow('صافي الفاتورة',money(total)),
+    summaryRow('المدفوع',money(paid)),
+    if(receiptPaid>0)summaryRow(data['onlinePaymentEver']==true?'محصل بعد الفاتورة':'محصل بسندات قبض',money(receiptPaid)),
+    summaryRow(receiptPaid>0?'باقي هذه الفاتورة الآن':'المتبقي من الفاتورة',
+      money(due-receiptPaid),highlight:true),
+    if(previous!=null) ...[
+      pw.SizedBox(height:5),
+      summaryRow('الرصيد السابق',money(previous)),
+      summaryRow('الإجمالي المستحق',money(previous+total)),
+    ],
+    if(finalBalance!=null)
+      summaryRow(isSale?'رصيد العميل بعد الفاتورة':
+        liveSupplierBalance?'رصيد المورد الحالي':'رصيد المورد بعد الفاتورة',money(finalBalance)),
+    pw.SizedBox(height:10),
+    text('طريقة السداد: $status',size:10),
+  ];
+  pdf.addPage(pw.MultiPage(
+    pageTheme:pw.PageTheme(pageFormat:PdfPageFormat.a4,
+      margin:const pw.EdgeInsets.fromLTRB(30,30,30,33),
+      textDirection:pw.TextDirection.rtl,
+      theme:pw.ThemeData.withFont(base:font,bold:boldFont),
+      buildBackground:(_)=>pw.FullPage(ignoreMargins:true,child:pw.Container(
+        color:black,padding:const pw.EdgeInsets.all(14),
+        child:pw.Container(decoration:pw.BoxDecoration(
+          border:pw.Border.all(color:border,width:1)))))),
+    maxPages:100,
+    header:(context)=>context.pageNumber==1?pw.SizedBox():pw.Column(children:[
+      text('$title - $number',size:14,color:goldInk),pw.SizedBox(height:5),divider(),
+      pw.SizedBox(height:7),
+    ]),
+    footer:(context)=>pw.Column(children:[
+      divider(),pw.SizedBox(height:6),
+      text(footer,size:10,color:goldInk,align:pw.TextAlign.center),
+      pw.SizedBox(height:3),
+      text('صفحة ${context.pageNumber} / ${context.pagesCount}',size:8,align:pw.TextAlign.center),
+    ]),
+    build:(_)=>content,
+  ));
   return pdf.save();
 }

@@ -25,7 +25,7 @@ class VibPermissionDenied extends StatelessWidget {
   @override Widget build(BuildContext context)=>const Center(
     child:Column(mainAxisSize:MainAxisSize.min,children:[
       Icon(Icons.lock_outline,color:gold,size:42),
-      SizedBox(height:12),Text('ليس لديك صلاحية',style:TextStyle(fontSize:20)),
+      SizedBox(height:12),Text('ليس لديك صلاحية',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700)),
     ]));
 }
 class VibStaffAccessGate extends StatelessWidget {
@@ -128,7 +128,7 @@ class VibGoldDashboard extends StatelessWidget {
                 Container(width:660*scale,height:4*scale,decoration:const BoxDecoration(
                   gradient:LinearGradient(colors:[Colors.black,Color(0xFFFFD94C),Colors.black]))),
                 SizedBox(height:15*scale),
-                Text('علاء الجندي',textScaler:TextScaler.noScaling,style:TextStyle(color:const Color(0xFFFFD655),fontSize:54*scale,fontWeight:FontWeight.bold)),
+                Text('علاء الجندي',textScaler:TextScaler.noScaling,style:TextStyle(color:homeGold,fontSize:54*scale,fontWeight:FontWeight.bold)),
               ]),
             )),
             for(var i=0;i<sections.length && i<10;i++)
@@ -171,7 +171,7 @@ class VibStaffReadOnlyList extends StatelessWidget {
             leading:Icon(expenses?Icons.receipt_long:Icons.local_shipping,color:gold),
             title:Text(expenses?'${data['reason'] ?? data['accountName'] ?? 'مصروف'}':'${data['name'] ?? ''}'),
             subtitle:expenses?Text('${data['createdAt'] is Timestamp ? DateFormat('dd/MM/yyyy').format((data['createdAt'] as Timestamp).toDate()) : ''}'):null,
-            trailing:expenses?Text(vibVoucherMoney(data['amount']),style:const TextStyle(color:gold)):null,
+            trailing:expenses?Text(vibVoucherMoney(data['amount']),style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)):null,
           );
         });
       },
@@ -190,7 +190,7 @@ class VibStaffPersonalReport extends StatelessWidget {
         final docs=snapshot.data!.docs.where((d)=>d.data()['status']!='returned' && d.data()['status']!='cancelled');
         final value=docs.fold<double>(0,(a,d)=>a+((d.data()[field] as num?)?.toDouble()??0));
         return Card(child:ListTile(title:Text(title),subtitle:Text('عدد السجلات: ${docs.length}'),
-          trailing:Text(vibVoucherMoney(value),style:const TextStyle(color:gold,fontWeight:FontWeight.bold))));
+          trailing:Text(vibVoucherMoney(value),style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold))));
       });
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(12),children:[
     const Text('تقرير الحركات المسجلة باسمك فقط',style:TextStyle(fontWeight:FontWeight.bold)),

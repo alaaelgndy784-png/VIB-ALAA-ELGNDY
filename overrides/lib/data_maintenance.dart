@@ -253,7 +253,7 @@ class _DataMaintenancePageState extends State<DataMaintenancePage> {
     padding: const EdgeInsets.all(12),
     children: [
       const Text('معالجة البيانات', textAlign: TextAlign.center,
-        style: TextStyle(color:gold, fontSize:24, fontWeight:FontWeight.bold)),
+        style: TextStyle(color:homeGold, fontSize:24, fontWeight:FontWeight.bold)),
       const SizedBox(height:10),
       const Text('اختار ما تريد. أرشفة المبيعات والمشتريات والمصروفات تخفي القديم من قوائم المدير فقط؛ السجلات والسندات والفلوس تظل محفوظة.',
         textAlign:TextAlign.right),
@@ -266,7 +266,7 @@ class _DataMaintenancePageState extends State<DataMaintenancePage> {
             setState(() { if (value == true) { selected.add(option.id); }
               else { selected.remove(option.id); } }),
           title:Text(option.title,
-            style:TextStyle(color:option.supported ? Colors.redAccent : Colors.grey)),
+            style:TextStyle(color:option.supported ? homeGold : Colors.white,fontWeight:FontWeight.w700)),
           subtitle: {'sales','purchases','expenses'}.contains(option.id)
             ? const Text('إخفاء القديم فقط — لا يمس الأرصدة أو السندات')
             : option.supported ? null :
@@ -276,7 +276,7 @@ class _DataMaintenancePageState extends State<DataMaintenancePage> {
       if (managerArchivedSalesBefore != null ||
           managerArchivedPurchasesBefore != null ||
           managerArchivedExpensesBefore != null) ...[
-        const Text('السجلات المؤرشفة — استرجاع العرض', style: TextStyle(color: gold)),
+        const Text('السجلات المؤرشفة — استرجاع العرض', style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
         Wrap(spacing:6, runSpacing:4, children:[
           if (managerArchivedSalesBefore != null)
             OutlinedButton(onPressed:processing ? null : ()=>_restoreHistory('sales'),
@@ -307,10 +307,10 @@ class _DataMaintenancePageState extends State<DataMaintenancePage> {
         icon:const Icon(Icons.event_busy_outlined),
         label:const Text('إقفال السنة المالية')),
       if (outcome.isNotEmpty) Padding(padding:const EdgeInsets.all(8),
-        child:Text('نتائج العمليات: ' + outcome, style:const TextStyle(color:Colors.greenAccent))),
+        child:Text('نتائج العمليات: ' + outcome, style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700))),
       const SizedBox(height:10),
       const Text('مهم: لم يتم حذف سجلات الفواتير أو سندات القبض أو حركات الحسابات من الأرشيف.',
-        style:TextStyle(color:Colors.orangeAccent,fontSize:12)),
+        style:TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w700)),
     ],
   );
 }

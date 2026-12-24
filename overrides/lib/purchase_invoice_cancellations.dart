@@ -54,7 +54,7 @@ class PurchaseInvoiceDeleteButton extends StatelessWidget {
     onPressed: () => requestPurchaseInvoiceCancellation(context,
       invoiceId, invoice, grouped: grouped),
     icon: const Icon(Icons.delete_outline, size: 15),
-    label: const Text('مسح', style: TextStyle(fontSize: 12)),
+    label: const Text('مسح', style: TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
   );
 }
 
@@ -130,9 +130,9 @@ Future<bool> confirmPurchaseInvoiceCancellation(
           Text('خصم المديونية: ${amounts.debt.toStringAsFixed(2)} ج.م'),
           Text('استرداد للصندوق: ${amounts.cash.toStringAsFixed(2)} ج.م'),
           const Text('لو كميات الأصناف اتباعت أو اتصرفت، العملية هترفض بدل ما تعمل مخزون بالسالب.',
-            style: TextStyle(color: Colors.orangeAccent)),
+            style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
           const Text('سندات الصرف المستقلة للمورد هتفضل محفوظة؛ راجعها لو كانت مرتبطة بالفاتورة.',
-            style: TextStyle(color: Colors.orangeAccent)),
+            style: TextStyle(color: homeGold,fontWeight:FontWeight.w700)),
           const Text('الفاتورة هتختفي من القائمة العادية، لكن رقمها وسجل الإلغاء هيفضلوا محفوظين للمراجعة.'),
           TextField(controller: reason, maxLength: 300,
             decoration: const InputDecoration(

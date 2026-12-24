@@ -110,14 +110,14 @@ Future<void> showVibGroupedPurchase(
             'مجموعة للعرض فقط من ' + group.sources.length.toString() +
             ' سجلات أصلية. لا تعديل للمخزون أو رصيد المورد.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: gold, fontSize: 12),
+            style: const TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700),
           )),
           if (!group.completeSettlement)
             const Padding(padding: EdgeInsets.all(8), child: Text(
               'المدفوع والباقي ناقصان في بعض سجلات الفاتورة؛ '
               'لا يمكن إخراج PDF بتسوية غير موثوقة.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.orangeAccent),
+              style: TextStyle(color: homeGold,fontWeight:FontWeight.w700),
             )),
           Expanded(child: group.completeSettlement
             ? PdfPreview(

@@ -1,5 +1,5 @@
 name: vib_sales
-version: 0.2.64+6204
+version: 0.2.65+6205
 publish_to: none
 description: VIB sales, inventory and branches
 
@@ -52,5 +52,6 @@ flutter:
     - assets/tessdata_config.json
     - assets/tessdata/
     - assets/fonts/DejaVuSans.ttf
+    - assets/fonts/DejaVuSans-Bold.ttf
     - assets/icons/manager/mipmap-xxxhdpi/ic_launcher.png
 

@@ -233,9 +233,9 @@ class _ChequeAgendaState extends State<ChequeAgenda> with WidgetsBindingObserver
         OutlinedButton.icon(onPressed:() => notificationAction(false),icon:const Icon(Icons.notifications_active),label:const Text('تفعيل التنبيهات')),
         TextButton(onPressed:() => notificationAction(true),child:const Text('اختبار إشعار')),
       ]),
-      const Text('متابعة الشيكات لا تغيّر الصندوق أو أرصدة الموردين. السداد الفعلي يُسجل بسند منفصل.',style:TextStyle(fontSize:12),textAlign:TextAlign.center),
+      const Text('متابعة الشيكات لا تغيّر الصندوق أو أرصدة الموردين. السداد الفعلي يُسجل بسند منفصل.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700),textAlign:TextAlign.center),
       ValueListenableBuilder<String?>(valueListenable:ChequeReminders.instance.warning,builder:(_,message,__) =>
-        message == null ? const SizedBox.shrink() : Padding(padding:const EdgeInsets.only(top:8),child:Text(message,style:const TextStyle(color:Colors.orangeAccent)))),
+        message == null ? const SizedBox.shrink() : Padding(padding:const EdgeInsets.only(top:8),child:Text(message,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)))),
       Wrap(spacing:6,runSpacing:4,children:[
         ChoiceChip(label:const Text('القادمة والمتأخرة'),selected:section=='open',onSelected:(_) => setState(() => section='open')),
         ChoiceChip(label:const Text('مدفوعة والأصل عند التاجر'),selected:section=='waitingOriginal',onSelected:(_) => setState(() => section='waitingOriginal')),
@@ -258,7 +258,7 @@ class _ChequeAgendaState extends State<ChequeAgenda> with WidgetsBindingObserver
         return Column(children:[
           if(awaitingCount>0) Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:
             Text('تنبيه: عندك $awaitingCount شيك مسدد بتحويل وأصله لسه عند التاجر.',
-              style:const TextStyle(color:Colors.orangeAccent,fontWeight:FontWeight.bold),textAlign:TextAlign.center)),
+              style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold),textAlign:TextAlign.center)),
           Expanded(child: rows.isEmpty
             ? Center(child:Text(section=='waitingOriginal' ? 'مفيش أصول شيكات معلقة عند التجار'
               : section=='done' ? 'لا توجد شيكات منفذة' : 'سجل أول شيك وحدد موعده'))
@@ -281,18 +281,18 @@ class _ChequeAgendaState extends State<ChequeAgenda> with WidgetsBindingObserver
                 child:Padding(padding:const EdgeInsets.all(12),child:Column(
                   crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                   Text('${row['party']} • شيك ${row['type'] == 'received' ? 'وارد' : 'صادر'}',
-                    style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+                    style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
                   Text('رقم الشيك: ${row['number']} • البنك: ${row['bank']}'),
                   Text('${vibVoucherMoney(row['amount'])} ج.م • الاستحقاق: $due'),
                   Text(highlighted ? '$status • أقرب شيك بتذكير نشط' : status,
-                    style:TextStyle(color:awaiting ? Colors.orangeAccent :
-                      highlighted ? Colors.greenAccent : late ? Colors.redAccent : gold,
+                    style:TextStyle(color:awaiting ? homeGold :
+                      highlighted ? homeGold : late ? homeGold : homeGold,
                       fontWeight:FontWeight.bold)),
                   if(paidByTransfer) Text('تم السداد بتحويل بتاريخ: ${row['transferPaidDate'] ?? 'غير مسجل'}'),
                   if(paidByTransfer && '${row['transferReference'] ?? ''}'.trim().isNotEmpty)
                     Text('مرجع التحويل: ${row['transferReference']}'),
                   if(originalReceived) Text('استلمت أصل الشيك بتاريخ: ${row['originalReceivedDate'] ?? 'غير مسجل'}',
-                    style:const TextStyle(color:Colors.greenAccent)),
+                    style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
                   if(awaiting && row['originalReminderAt'] is Timestamp)
                     Text('تذكير باستلام الأصل: ${chequeTimeLabel(row['originalReminderAt'])}'),
                   if(row['reminderEnabled'] == true && row['reminderAt'] is Timestamp && section=='open')
@@ -366,7 +366,7 @@ Future<void> editChequeDialog(BuildContext context,String uid,{Map<String,dynami
       if(enabled) ...[
         DropdownButtonFormField<int>(key:ValueKey(days),isExpanded:true,initialValue:days ?? -1,decoration:const InputDecoration(labelText:'وقت التذكير'),items:const [DropdownMenuItem(value:0,child:Text('يوم الاستحقاق')),DropdownMenuItem(value:1,child:Text('قبلها بيوم')),DropdownMenuItem(value:3,child:Text('قبلها بثلاثة أيام')),DropdownMenuItem(value:7,child:Text('قبلها بأسبوع')),DropdownMenuItem(value:-1,child:Text('تاريخ وساعة أحددهم'))],onChanged:saving ? null : (v) { if(v == -1) {update(() => days=null);pickReminder(dialog,update);} else if(v != null) update(() {days=v;remind=chequeReminderBefore(due,v,remind.hour,remind.minute);}); }),
         OutlinedButton.icon(onPressed:saving ? null : () => pickReminder(dialog,update),icon:const Icon(Icons.alarm),label:Text('التذكير: ${DateFormat('yyyy/MM/dd • HH:mm').format(remind)}')),
-        const Text('بتوقيت القاهرة. الإشعار يحتاج السماح بإشعارات التطبيق والمنبهات.',style:TextStyle(fontSize:12)),
+        const Text('بتوقيت القاهرة. الإشعار يحتاج السماح بإشعارات التطبيق والمنبهات.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
       ],
       TextField(controller:note,enabled:!saving,maxLength:300,maxLines:2,decoration:const InputDecoration(labelText:'ملاحظات')),
     ])),
@@ -409,7 +409,7 @@ Future<void> markChequeTransferPaid(BuildContext context,String uid,Map<String,d
           Text('القيمة: ${vibVoucherMoney(row['amount'])} ج.م'),
           const SizedBox(height:8),
           const Text('التسجيل ده للمتابعة فقط؛ مش بيعمل سند صرف جديد ولا بيغيّر حساب المورد أو الصندوق.',
-            style:TextStyle(color:Colors.orangeAccent)),
+            style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
           OutlinedButton.icon(
             onPressed:saving ? null : () async {
               final picked=await showDatePicker(context:dialog,initialDate:paidDate,

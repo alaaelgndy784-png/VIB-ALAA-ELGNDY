@@ -85,12 +85,12 @@ class _AccountStatementPageState extends State<AccountStatementPage> {
       final r=snapshot.data!;
       return Column(children:[
         Card(child:Padding(padding:const EdgeInsets.all(10),child:Column(children:[
-          Text(r.name,style:const TextStyle(color:Colors.lightBlueAccent,fontWeight:FontWeight.bold)),
+          Text(r.name,style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
           if(r.fromCache||r.pendingWrites)Text(r.pendingWrites?'بيانات محلية بها تغييرات تنتظر المزامنة':'كشف من النسخة المحلية؛ اتصل بالإنترنت لتأكيد الأرقام والطباعة',
-            style:const TextStyle(color:Colors.orangeAccent,fontWeight:FontWeight.bold),textAlign:TextAlign.center),
+            style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold),textAlign:TextAlign.center),
           Text('رصيد أول المدة: ${receiptReportMoney(r.opening)}'),
           Text('زيادة الدين: ${receiptReportMoney(r.increase)} • تخفيض الدين: ${receiptReportMoney(r.decrease)}'),
-          Text('رصيد آخر المدة: ${receiptReportMoney(r.closing)}',style:const TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),
+          Text('رصيد آخر المدة: ${receiptReportMoney(r.closing)}',style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
           Text('الرصيد الحالي: ${receiptReportMoney(r.current)}'),
           OutlinedButton.icon(onPressed:r.fromCache||r.pendingWrites?null:()=>printReport(r),icon:const Icon(Icons.picture_as_pdf),label:const Text('طباعة / حفظ كشف الحساب PDF')),
         ]))),
@@ -98,7 +98,7 @@ class _AccountStatementPageState extends State<AccountStatementPage> {
           ListView.builder(itemCount:r.rows.length,itemBuilder:(context,i){final row=r.rows[i];final delta=row['deltaCents'] as int;
             return ListTile(leading:Text('${i+1}'),title:Text('${movementName('${row['kind']}')} • ${row['referenceLabel'] ?? ''}'),
               subtitle:Text('${receiptReportStamp(row,r.to)}\nالرصيد: ${receiptReportMoney(row['periodBalance'] as int)}${'${row['reason'] ?? ''}'.isEmpty?'':'\n${row['reason']}'}'),
-              trailing:Text('${delta>=0?'+':'-'}${receiptReportMoney(delta.abs())}',style:TextStyle(color:delta>=0?Colors.redAccent:Colors.greenAccent)));})),
+              trailing:Text('${delta>=0?'+':'-'}${receiptReportMoney(delta.abs())}',style:TextStyle(color:delta>=0?homeGold:homeGold,fontWeight:FontWeight.w700)));})),
       ]);
     })),
   ]);

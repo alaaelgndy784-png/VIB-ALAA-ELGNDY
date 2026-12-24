@@ -343,13 +343,13 @@ class _InvoiceMovementReportPageState extends State<InvoiceMovementReportPage> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('فواتير: ${report.rows.length} • مرتجعات: ${report.returnedCount}',
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11)),
+                    style: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
                   Text('الإجمالي: ${movementReportMoney(report.totalCents)}',
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: gold, fontSize: 13, fontWeight: FontWeight.bold)),
+                    style: const TextStyle(color: homeGold, fontSize: 13, fontWeight: FontWeight.bold)),
                   Text('صافي الحركة: ${movementReportMoney(report.netCents)}',
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                    style: const TextStyle(color: homeGold, fontSize: 12, fontWeight: FontWeight.bold)),
                 ])))),
             IconButton(
               tooltip: 'شرح حساب التقرير والمرتجعات',
@@ -373,19 +373,19 @@ class _InvoiceMovementReportPageState extends State<InvoiceMovementReportPage> {
                 if (exporting) const SizedBox(width: 18, height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2))
                 else const Icon(Icons.picture_as_pdf, size: 22),
-                const Text('PDF', style: TextStyle(fontSize: 11)),
+                const Text('PDF', style: TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
               ]))),
           ])),
         if (!confirmed) const Padding(
           padding: EdgeInsets.symmetric(horizontal: 9, vertical: 2),
           child: Text('انتظر تأكيد البيانات من الخادم قبل الإرسال',
-            style: TextStyle(fontSize: 10))),
+            style: TextStyle(fontSize: 10,fontWeight:FontWeight.w700))),
         Expanded(child: report.rows.isEmpty ? const Center(child: Text('لا توجد فواتير في الفترة المختارة')) :
           ListView.builder(itemCount: report.rows.length, itemBuilder: (context, index) {
             final row = report.rows[index];
             return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('${index + 1}. فاتورة ${row.number}${row.data['status']=='cancelled' ? ' • ملغاة' : row.returned ? ' • مرتجعة بالكامل' : ''}'),
-              Text(row.customer, style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(row.customer, style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 16)),
               Text(movementReportDate(row.date)),
               Text('الإجمالي: ${movementReportMoney(row.totalCents)}'),
               Text('المدفوع: ${movementReportMoney(row.paidCents)} • الباقي: ${movementReportMoney(row.dueCents)}'),
@@ -518,24 +518,24 @@ class _DebtReportPageState extends State<DebtReportPage> {
       Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[
         Text(widget.suppliers ? 'إجمالي الدين عليك للموردين' : 'إجمالي الدين على العملاء',
           style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-        Text(movementReportMoney(report.debtCents),style:const TextStyle(color:Colors.greenAccent,fontSize:24,fontWeight:FontWeight.bold)),
+        Text(movementReportMoney(report.debtCents),style:const TextStyle(color:homeGold,fontSize:24,fontWeight:FontWeight.bold)),
         Text('عدد أصحاب الدين: ${debts.length}'),
         Text('${widget.suppliers ? 'أرصدة لك عند الموردين' : 'أرصدة للعملاء عندك'}: ${movementReportMoney(report.creditCents)}'),
-        const Text('الأرصدة الدائنة منفصلة ولا تقلل إجمالي الدين. التقرير للأرصدة الحالية وقت الإرسال.',textAlign:TextAlign.center,style:TextStyle(fontSize:12)),
+        const Text('الأرصدة الدائنة منفصلة ولا تقلل إجمالي الدين. التقرير للأرصدة الحالية وقت الإرسال.',textAlign:TextAlign.center,style:TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
         if(!confirmed)const Text('انتظر تأكيد الأرصدة من الخادم قبل الإرسال'),
       ]))),
       FilledButton.icon(onPressed:confirmed && !exporting ? output : null,
         icon:exporting ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.share),
         label:Text(exporting ? 'جاري تجهيز PDF…' : 'إرسال تقرير الذمم PDF / واتساب')),
       Expanded(child:ListView.builder(itemCount:debts.length + credits.length + 2,itemBuilder:(context,index) {
-        if(index==0)return ListTile(title:Text(debts.isEmpty ? 'لا توجد ديون حالية' : 'أصحاب الدين',style:const TextStyle(color:gold,fontWeight:FontWeight.bold)));
+        if(index==0)return ListTile(title:Text(debts.isEmpty ? 'لا توجد ديون حالية' : 'أصحاب الدين',style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)));
         if(index<=debts.length) {
           final row=debts[index-1];
-          return ListTile(leading:Text('$index'),title:Text(row.name,style:const TextStyle(color:Colors.greenAccent)),
+          return ListTile(leading:Text('$index'),title:Text(row.name,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
             subtitle:row.inactive ? const Text('حساب غير نشط وله رصيد قائم') : null,
             trailing:Text(movementReportMoney(row.balanceCents)));
         }
-        if(index==debts.length+1)return ListTile(title:Text(widget.suppliers ? 'أرصدة لك عند الموردين' : 'أرصدة للعملاء عندك',style:const TextStyle(color:gold,fontWeight:FontWeight.bold)));
+        if(index==debts.length+1)return ListTile(title:Text(widget.suppliers ? 'أرصدة لك عند الموردين' : 'أرصدة للعملاء عندك',style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)));
         final row=credits[index-debts.length-2];
         return ListTile(title:Text(row.name),trailing:Text(movementReportMoney(-row.balanceCents)),
           subtitle:row.inactive ? const Text('حساب غير نشط وله رصيد قائم') : null);
@@ -591,7 +591,7 @@ class InvoiceOverviewContent extends StatelessWidget {
     final due=(data['due'] as num?) ?? ((data['total'] as num?) ?? 0)-paid;
     return ListView(shrinkWrap:true,children:[
       Text(name.isEmpty ? (sales ? 'بدون عميل مسجل' : 'مورد غير مسمى') : name,
-        style:const TextStyle(color:Colors.greenAccent,fontWeight:FontWeight.bold,fontSize:18)),
+        style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold,fontSize:18)),
       Text('رقم الفاتورة: ${invoiceDisplayNumber(type,id,data)}'),
       Text(formatDate(data['createdAt'])),
       for(var i=0;i<items.length;i++)Card(child:Padding(padding:const EdgeInsets.all(10),
@@ -600,7 +600,7 @@ class InvoiceOverviewContent extends StatelessWidget {
           Text('العدد: ${items[i]['quantity'] ?? 0} • السعر: ${money(items[i][sales ? 'unitPrice' : 'unitCost'])}'),
           Text('إجمالي البند: ${money(items[i]['lineTotal'] ?? (((items[i]['quantity'] as num?) ?? 0) * ((items[i][sales ? 'unitPrice' : 'unitCost'] as num?) ?? 0)))} ج.م'),
         ]))),
-      Text('الإجمالي: ${money(data['total'])} ج.م',style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+      Text('الإجمالي: ${money(data['total'])} ج.م',style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
       Text('المدفوع مع السداد المرتبط: ${money(paid+receipt)} ج.م'),
       if(sales) for(final method in salePaymentMethodLabels.keys)
         if((tender[method]??0)>0) Text('${salePaymentMethodLabels[method]}: ${money(tender[method])} ج.م'),
@@ -684,7 +684,7 @@ Future<void> showInvoiceOverview(BuildContext context, String type, String id,
             if (historicalReadOnly) const Padding(
               padding: EdgeInsets.only(bottom: 6),
               child: Text('فاتورة قديمة للعرض ومشاركة PDF فقط — لا تعديل أو مرتجع',
-                textAlign: TextAlign.center, style: TextStyle(color: gold, fontSize: 12))),
+                textAlign: TextAlign.center, style: TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700))),
             if (type == 'sales' && !staffApp && !historicalReadOnly && saleInvoiceCanBeCancelled(data))
               Padding(padding: const EdgeInsets.only(bottom: 6),
                 child: SizedBox(width: double.infinity, height: 38,

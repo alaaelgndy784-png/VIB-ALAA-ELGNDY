@@ -66,7 +66,7 @@ class _AccountEntryDialogState extends State<AccountEntryDialog> {
               return amount != null && amount.isFinite ? null : 'اكتب رصيدًا صحيحًا';
             }),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 8),
-            child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+            child: Text(error!, style: const TextStyle(color: homeGold,fontWeight:FontWeight.w700))),
         ])))),
       actions: [TextButton(onPressed: saving ? null : () => Navigator.pop(context), child: const Text('إلغاء')),
         FilledButton(onPressed: saving ? null : save,

@@ -134,7 +134,7 @@ class _InventoryPriceAdjustmentState extends State<InventoryPriceAdjustment> {
   @override Widget build(BuildContext context) => PopScope(canPop: !saving, child: Scaffold(
     appBar: AppBar(title: const Text('زيادة / تخفيض أسعار الأصناف')),
     body: loading ? const Center(child:CircularProgressIndicator()) : Column(children:[
-      if (error.isNotEmpty) Padding(padding:const EdgeInsets.all(12),child:Text(error,style:const TextStyle(color:Colors.redAccent))),
+      if (error.isNotEmpty) Padding(padding:const EdgeInsets.all(12),child:Text(error,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700))),
       if (preview == null) ...[
         Flexible(child:SingleChildScrollView(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
           DropdownButtonFormField<String>(value:field,decoration:const InputDecoration(labelText:'الأسعار المطلوب تعديلها'),items:const[
@@ -217,7 +217,7 @@ class _InvoiceReturnPageState extends State<InvoiceReturnPage> {
       TextField(controller:number,decoration:const InputDecoration(labelText:'رقم الفاتورة أو رمزها الكامل'),onChanged:(_)=>setState((){}),onSubmitted:(_)=>find()),
       FilledButton.icon(onPressed:loading?null:find,icon:const Icon(Icons.search),label:Text(number.text.trim().isEmpty?'عرض الفواتير في الفترة':'بحث في الفترة')),
     ])))),
-    if(error.isNotEmpty)Text(error,style:const TextStyle(color:Colors.redAccent)),
+    if(error.isNotEmpty)Text(error,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
     if(loading)const CircularProgressIndicator(),
     Expanded(child:ListView(children:invoices.map((d){
       final data=d.data(),partial=(data['partialReturnTotal'] as num?)?.toDouble()??0;

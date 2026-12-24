@@ -100,7 +100,7 @@ class _VibMovementProductPickerListState
             autofocus: false,
             textDirection: TextDirection.rtl,
             textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 15),
+            style: const TextStyle(fontSize: 15,fontWeight:FontWeight.w700),
             decoration: InputDecoration(
               isDense: true,
               hintText: 'ابحث باسم الصنف أو الكود',
@@ -128,7 +128,7 @@ class _VibMovementProductPickerListState
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 7),
           child: Text('النتائج: ${matches.length} صنف',
-            style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            style: const TextStyle(color: Colors.white, fontSize: 12,fontWeight:FontWeight.w700)),
         ),
         const Divider(height: 1, color: Colors.white24),
         Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -151,7 +151,7 @@ class _VibMovementProductPickerListState
               padding: EdgeInsets.all(20),
               child: Text('مفيش صنف بالاسم أو الكود ده',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70)),
+                style: TextStyle(color: Colors.white,fontWeight:FontWeight.w700)),
             ))
           : ListView.separated(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -171,10 +171,10 @@ class _VibMovementProductPickerListState
                     textAlign: TextAlign.right,
                     style: const TextStyle(
                       color: Colors.white, fontSize: 14,
-                      fontWeight: FontWeight.w500, height: 1.25)),
+                      fontWeight: FontWeight.w700, height: 1.25)),
                   subtitle: Text('كود: ${product.code.isEmpty ? product.id : product.code}',
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                    style: const TextStyle(fontSize: 11, color: Colors.white,fontWeight:FontWeight.w700)),
                   trailing: widget.stockStream == null
                     ? const Icon(Icons.chevron_left, size: 19, color: gold)
                     : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -183,7 +183,7 @@ class _VibMovementProductPickerListState
                             ? NumberFormat('0.##', 'en_US').format(quantities[product.id]!)
                             : confirmed ? '0' : '—',
                           key: ValueKey('movement-stock-${product.id}'),
-                          style: const TextStyle(color: Color(0xFF39FF14),
+                          style: const TextStyle(color: homeGold,
                             fontSize: 16, fontWeight: FontWeight.bold))),
                         const SizedBox(width: 6),
                         const Icon(Icons.chevron_left, size: 19, color: gold),
