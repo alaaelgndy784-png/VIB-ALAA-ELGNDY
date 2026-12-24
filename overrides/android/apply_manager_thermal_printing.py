@@ -42,7 +42,7 @@ replace_once(
     """Future<void> printReceiptVoucher(BuildContext context, String id, Map<String, dynamic> data) async {
   try {
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
-    final bytes=await createReceiptVoucherPdf(id,data,font);
+    final bytes=await createReceiptVoucherPdf(id,data,font,digital:false);
     await Printing.layoutPdf(name: 'VIB-RECEIPT-$id.pdf', onLayout: (_) async => bytes);
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر طباعة سند القبض: $e')));
@@ -51,7 +51,7 @@ replace_once(
     """Future<void> printReceiptVoucher(BuildContext context, String id, Map<String, dynamic> data, {bool thermal=false}) async {
   try {
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
-    final bytes=await createReceiptVoucherPdf(id,data,font,thermal:thermal);
+    final bytes=await createReceiptVoucherPdf(id,data,font,digital:false,thermal:thermal);
     if(thermal) {
       final prefs=await SharedPreferences.getInstance();
       await _printPdfOnBluetoothThermal(context,bytes,printerMac:prefs.getString(_thermalPrinterMacKey));
@@ -66,13 +66,16 @@ replace_once(
 )
 
 replace_once(
-    "Future<Uint8List> createReceiptVoucherPdf(String id,Map<String,dynamic> data,pw.Font font) async {",
-    "Future<Uint8List> createReceiptVoucherPdf(String id,Map<String,dynamic> data,pw.Font font,{bool thermal=false}) async {",
+    "Future<Uint8List> createReceiptVoucherPdf(String id,Map<String,dynamic> data,pw.Font font,{bool digital=true}) async {",
+    "Future<Uint8List> createReceiptVoucherPdf(String id,Map<String,dynamic> data,pw.Font font,{bool digital=true,bool thermal=false}) async {",
     "customer receipt PDF signature",
 )
 
 replace_once(
     """  final number='${data['receiptNumber']??'VIB-RC-$date-${id.length>6?id.substring(0,6).toUpperCase():id.toUpperCase()}'}';
+  if(digital) return createVibGoldDigitalReceipt(
+    font:font,logo:logo,brand:brand,company:name,number:number,date:date,
+    data:data,before:before,paid:paid,after:after);
   pw.Widget detail(String label,String value,{bool strong=false})=>pw.Container(""",
     """  final number='${data['receiptNumber']??'VIB-RC-$date-${id.length>6?id.substring(0,6).toUpperCase():id.toUpperCase()}'}';
   if(thermal) {
@@ -104,6 +107,9 @@ replace_once(
       ])));
     return pdf.save();
   }
+  if(digital) return createVibGoldDigitalReceipt(
+    font:font,logo:logo,brand:brand,company:name,number:number,date:date,
+    data:data,before:before,paid:paid,after:after);
   pw.Widget detail(String label,String value,{bool strong=false})=>pw.Container(""",
     "customer receipt thermal layout",
 )
