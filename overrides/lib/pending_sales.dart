@@ -913,7 +913,7 @@ Future<void> reviewPendingSale(BuildContext context,DocumentReference<Map<String
               if(c.mounted)await showInvoiceSaveProblem(c,'تعذر إرسال التنبيه: $e',title:'طلب اعتماد الفاتورة',button:'تمام');
             } finally { if(c.mounted)update(()=>busy=false); }
           },
-          icon:const Icon(Icons.notifications_active,color:Colors.greenAccent),
+          icon:const Icon(Icons.notifications_active,color:homeGold),
           label:Text(busy?'جارٍ إرسال التنبيه…':'رنّ عند المدير')),
         if(owner && data['status']=='rejected')TextButton.icon(icon:const Icon(Icons.delete_outline,color:Colors.redAccent),label:const Text('مسح الطلب'),
           onPressed:busy?null:()async {update(()=>busy=true);final removed=await removeRejectedPendingSale(c,ref);if(!c.mounted)return;if(removed)Navigator.pop(c);else update(()=>busy=false);}),

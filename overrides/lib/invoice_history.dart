@@ -101,7 +101,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final invoiceDay = DateTime(createdAt.year, createdAt.month, createdAt.day);
-    if (_sameDay(invoiceDay, today)) return Colors.greenAccent;
+    if (_sameDay(invoiceDay, today)) return homeGold;
     final yesterday = DateTime(today.year, today.month, today.day - 1);
     if (_sameDay(invoiceDay, yesterday)) return Colors.redAccent;
     return gold;

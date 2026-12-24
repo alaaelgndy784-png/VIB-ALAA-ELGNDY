@@ -382,7 +382,7 @@ class InvoiceCompactTableLine extends StatelessWidget {
           Expanded(flex:5,child:InkWell(onTap:onEdit,child:Text(name,
             textDirection:TextDirection.rtl,style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w700)))),
           Expanded(flex:3,child:InkWell(onTap:onEdit,
-            child:value(p.toStringAsFixed(2),const Color(0xFFB9F6CA)))),
+            child:value(p.toStringAsFixed(2),const Color(0xFFFFF0CF)))),
           Expanded(flex:2,child:InkWell(onTap:onEdit,
             child:value('$q',const Color(0xFFFFF59D)))),
           Expanded(flex:3,child:InkWell(onTap:onEdit,
@@ -426,7 +426,7 @@ class InvoiceCompactReadOnlyLine extends StatelessWidget {
         child:Row(textDirection:TextDirection.rtl,children:[
           SizedBox(width:22,child:Text('$number',textAlign:TextAlign.center,style:TextStyle(color:homeGold,fontSize:11,fontWeight:FontWeight.w700))),
           Expanded(flex:5,child:Text(name,textDirection:TextDirection.rtl,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
-          Expanded(flex:3,child:value(price.toStringAsFixed(2),background:const Color(0xFFB9F6CA))),
+          Expanded(flex:3,child:value(price.toStringAsFixed(2),background:const Color(0xFFFFF0CF))),
           Expanded(flex:2,child:value('$quantity',background:const Color(0xFFFFF59D))),
           Expanded(flex:3,child:value((price*quantity).toStringAsFixed(2),background:const Color(0xFF90CAF9))),
           SizedBox(width:44,child:onDelete == null ? const SizedBox.shrink() : TextButton(

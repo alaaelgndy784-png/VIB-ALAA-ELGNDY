@@ -276,7 +276,7 @@ class _ChequeAgendaState extends State<ChequeAgenda> with WidgetsBindingObserver
                 color:awaiting ? const Color(0xFF3B2B16) : highlighted ? const Color(0xFF123B2D) : null,
                 shape:awaiting || highlighted
                   ? RoundedRectangleBorder(borderRadius:BorderRadius.circular(12),
-                      side:BorderSide(color:awaiting ? Colors.orangeAccent : Colors.greenAccent,width:2))
+                      side:BorderSide(color:awaiting ? Colors.orangeAccent : homeGold,width:2))
                   : null,
                 child:Padding(padding:const EdgeInsets.all(12),child:Column(
                   crossAxisAlignment:CrossAxisAlignment.stretch,children:[

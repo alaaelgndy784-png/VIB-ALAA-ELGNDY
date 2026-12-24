@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -194,12 +195,24 @@ void main() {
   });
 
   test('standalone receipt PDF contains the customer, amount and receipt reference',() async {
-    final pdf=await createReceiptVoucherPdf('RC-2026-001',{
-      'customerName':'عميل الاختبار','customerPhone':'01000000000','amount':125.5,
-      'balanceBefore':500,'balanceAfter':374.5,'actorName':'موظف','note':'سداد مستقل',
-      'receiptDate':Timestamp.fromDate(DateTime(2026,10,7,12)),'paymentMethod':'تحويل إنستا باي',
-    },font);
-    expect(pdf.length,greaterThan(1000));
-    expect(String.fromCharCodes(pdf.take(5)),'%PDF-');
+    final snapshot=<String,dynamic>{
+      'customerName':'معرض النور (تجريبي)','customerPhone':'01000000000','amount':10000.0,
+      'receiptNumber':1250,'balanceBefore':25000.0,'balanceAfter':15000.0,
+      'actorName':'موظف','note':'سداد مستقل تجريبي',
+      'receiptDate':Timestamp.fromDate(DateTime(2026,12,25,12)),'paymentMethod':'نقدي',
+    };
+    final original=Map<String,dynamic>.from(snapshot);
+    for(final digital in [true,false]) {
+      final pdf=await createReceiptVoucherPdf('RC-2026-001',snapshot,font,digital:digital);
+      expect(pdf.length,greaterThan(1000));
+      expect(String.fromCharCodes(pdf.take(5)),'%PDF-');
+      Directory('dist').createSync(recursive:true);
+      File('dist/VIB-RECEIPT-${digital?'GOLD-SHARE':'PRINT'}.pdf').writeAsBytesSync(pdf);
+    }
+    expect(snapshot,original);
+    for(final after in [-5301.04,0.0]) {
+      final pdf=await createReceiptVoucherPdf('RC-CREDIT',{...snapshot,'balanceAfter':after},font);
+      expect(String.fromCharCodes(pdf.take(5)),'%PDF-');
+    }
   });
 }

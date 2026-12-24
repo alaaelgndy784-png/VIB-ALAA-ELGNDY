@@ -147,7 +147,7 @@ class _ProductImportScreenState extends State<ProductImportScreen> {
           itemCount: targets.length, itemBuilder: (context, index) {
             final t = targets[index], r = t.row;
             return ListTile(title: Text('${index + 1}. ${r.name}'), subtitle: Text('شراء ${(r.purchaseCents / 100).toStringAsFixed(2)} • بيع ${(r.saleCents / 100).toStringAsFixed(2)} ج.م\n${t.alreadyApplied ? 'سبق إضافته؛ الرصيد الحالي محفوظ' : 'الرصيد: ${t.beforeQuantity} ← ${r.quantity}${t.requiresReactivation ? '\nصنف مؤرشف — سيعاد تفعيله بنفس السجل' : ''}'}'),
-              trailing: t.alreadyApplied ? const Icon(Icons.check_circle, color: Colors.green) : null);
+              trailing: t.alreadyApplied ? const Icon(Icons.check_circle, color: gold) : null);
           })),
         Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: busy || finished || targets.isEmpty ? null : addProducts,

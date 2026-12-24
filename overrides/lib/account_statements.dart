@@ -202,7 +202,7 @@ Future<Uint8List> createProductTracePdf(
   final pdf=pw.Document();
   const header=PdfColor.fromInt(0xFF283B46);
   const border=PdfColor.fromInt(0xFF687985);
-  const greenBg=PdfColor.fromInt(0xFFD8F9D9);
+  const greenBg=PdfColor.fromInt(0xFFFFF0CF);
   const pinkBg=PdfColor.fromInt(0xFFFFE2D5);
   const stripe=PdfColor.fromInt(0xFFF3F5F7);
   pw.Widget cell(String value,{bool head=false,PdfColor? bg,bool bold=false})=>

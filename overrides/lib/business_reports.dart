@@ -408,7 +408,7 @@ Future<Uint8List> createInvoiceMovementReportPdf(InvoiceMovementReport report, p
   const navy = PdfColor.fromInt(0xFF14263D), accent = PdfColor.fromInt(0xFFB58A38);
   pw.Widget cell(String value, {bool header = false, bool customer = false}) => pw.Padding(
     padding: const pw.EdgeInsets.all(5), child: pw.Text(value, textAlign: pw.TextAlign.right,
-      style: pw.TextStyle(fontSize: 9, color: header ? PdfColors.white : customer ? const PdfColor.fromInt(0xFF006B3C) : PdfColors.black)));
+      style: pw.TextStyle(fontSize: 9, color: header ? PdfColors.white : customer ? const PdfColor.fromInt(0xFF785315) : PdfColors.black)));
   pdf.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, maxPages: 1000,
     theme: pw.ThemeData.withFont(base: font, bold: font), textDirection: pw.TextDirection.rtl,
     footer: (context) => pw.Text('${context.pageNumber} / ${context.pagesCount}', textAlign: pw.TextAlign.center),

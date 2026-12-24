@@ -193,7 +193,7 @@ class _VibBootstrapState extends State<VibBootstrap> {
 const gold = Color(0xFFD6AC55);
 const vibBlue = Color(0xFF64B5F6);
 const vibNeonBlue = Color(0xFF00E5FF);
-const vibNeon = Color(0xFFB2FF59);
+const vibNeon = Color(0xFFFFD66E);
 const vibRed = Color(0xFFFF6B6B);
 final db = FirebaseFirestore.instance;
 Timestamp? activeResetAt;
@@ -1195,7 +1195,7 @@ class _LoginPageState extends State<LoginPage> {
                     },
                     contentPadding: const EdgeInsets.symmetric(horizontal: 3),
                     dense: true,
-                    activeThumbColor: const Color(0xFF31E59A),
+                    activeThumbColor: const Color(0xFFFFD66E),
                     title: const Text('رنة الدخول', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
                     secondary: const Icon(Icons.music_note_rounded, color: gold, size: 21),
                   ),
@@ -1952,7 +1952,7 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
             DashboardMetric(label: 'عدد الفواتير', collection: 'sales', valueField: 'total', actorId: widget.actorId, selectedDay: metricDay,
               accent: const Color(0xFF55B8FF), icon: Icons.description_outlined, count: true),
             DashboardMetric(label: 'المحصل اليوم', collection: 'receipts', valueField: 'amount', actorId: widget.actorId, selectedDay: metricDay,
-              accent: const Color(0xFF45D483), icon: Icons.volunteer_activism_outlined),
+              accent: const Color(0xFFD6AC55), icon: Icons.volunteer_activism_outlined),
           ];
     final title = owner ? 'ملخص الفواتير' : 'ملخص اليوم';
     return Container(
@@ -2089,7 +2089,7 @@ class DashboardWelcome extends StatelessWidget {
                   textAlign: TextAlign.left,
                   style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
               const Row(children: [
-                Icon(Icons.circle, size: 8, color: Color(0xFF45D483)),
+                Icon(Icons.circle, size: 8, color: Color(0xFFD6AC55)),
                 SizedBox(width: 6),
                 Text('متصل', style: TextStyle(color: Colors.white, fontSize: 12,fontWeight:FontWeight.w700)),
               ]),
@@ -2314,7 +2314,7 @@ class DashboardActivity {
 
   Color get accent => switch (kind) {
     'sale' || 'purchase' => const Color(0xFFFF922E),
-    'receipt' || 'supplierPayment' => const Color(0xFF31E59A),
+    'receipt' || 'supplierPayment' => const Color(0xFFFFD66E),
     _ => Colors.white,
   };
 
@@ -2328,7 +2328,7 @@ class DashboardActivity {
 
   Color statusColor({required bool owner}) {
     final value = status(owner: owner);
-    return value == 'إرسال للمدير' ? const Color(0xFF2587FF) : const Color(0xFF31DFA0);
+    return value == 'إرسال للمدير' ? const Color(0xFF2587FF) : const Color(0xFFFFD66E);
   }
 }
 
@@ -3930,7 +3930,7 @@ class _StaffState extends State<Staff> {
       return ListView.builder(itemCount:rows.length,itemBuilder:(context,i){final row=rows[i],data=row.data(),employee=data['role']=='employee';
         final online=employee && staffPresenceIsOnline(presence[row.id],now);
         return ListTile(title:Row(children:[
-          if(employee) Padding(padding:const EdgeInsetsDirectional.only(end:7),child:Tooltip(message:online?'متصل الآن':'غير متصل',child:Container(width:10,height:10,decoration:BoxDecoration(color:online?Colors.greenAccent:Colors.grey,borderRadius:BorderRadius.circular(8))))),
+          if(employee) Padding(padding:const EdgeInsetsDirectional.only(end:7),child:Tooltip(message:online?'متصل الآن':'غير متصل',child:Container(width:10,height:10,decoration:BoxDecoration(color:online?homeGold:Colors.grey,borderRadius:BorderRadius.circular(8))))),
           Expanded(child:Text('${i+1}. ${data['name'] ?? data['phone'] ?? row.id}',overflow:TextOverflow.ellipsis,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700))),
         ]),
           subtitle:Text(data['role']=='owner'?'المدير':data['role']=='pending'?'بانتظار التفعيل':'${data['branchId'] ?? ''} • ${data['canPurchase']==true?'المشتريات مسموحة':'المشتريات ممنوعة'}',style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
@@ -4472,7 +4472,7 @@ class _InventoryAuditState extends State<InventoryAudit> {
                     ),
                     IconButton(
                       tooltip: 'تصحيح سعر شراء الصنف',
-                      icon: const Icon(Icons.price_check, color: Color(0xFF66DE91)),
+                      icon: const Icon(Icons.price_check, color: Color(0xFFFFD66E)),
                       onPressed: () => correctInventoryPurchaseCost(context, p.id, data),
                     ),
                     IconButton(
@@ -5340,7 +5340,7 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
       style:TextStyle(fontSize:13,color:staffApp ? (integer ? homeGold : homeGold) : null,fontWeight:FontWeight.w700),
       onTapAlwaysCalled: true, onTap: () => selectInvoiceNumberText(controller),
       keyboardType: TextInputType.numberWithOptions(decimal: !integer),
-      decoration: InputDecoration(filled:staffApp,fillColor:staffApp ? (integer ? const Color(0xFF665C16) : const Color(0xFF164B2A)) : null,labelText: label, floatingLabelBehavior: FloatingLabelBehavior.always,
+      decoration: InputDecoration(filled:staffApp,fillColor:staffApp ? (integer ? const Color(0xFF665C16) : const Color(0xFF4A3514)) : null,labelText: label, floatingLabelBehavior: FloatingLabelBehavior.always,
         labelStyle: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700), isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8), border: const OutlineInputBorder()),
       onChanged: (_) => onChanged());
@@ -5463,8 +5463,8 @@ class ManagerSaleSettlementPanel extends StatelessWidget {
       ]),
       if(!valid) const Text('اكتب مبلغًا من صفر حتى صافي الفاتورة',style:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
       if(valid) ...[
-        row('المدفوع',payment,color:Colors.greenAccent),
-        row('باقي هذه الفاتورة',due,strong:true,color:due>0?Colors.redAccent:Colors.greenAccent),
+        row('المدفوع',payment,color:homeGold),
+        row('باقي هذه الفاتورة',due,strong:true,color:due>0?Colors.redAccent:homeGold),
         row('رصيد العميل بعد الفاتورة',previousBalance+due,strong:true,color:gold),
         Text(due>0?'نوع الفاتورة: آجل':'نوع الفاتورة: نقدي',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
       ],
@@ -5500,22 +5500,20 @@ class PurchaseSettlementPanel extends StatelessWidget {
         Expanded(child: ChoiceChip(
           label: Text('نقدي', style: TextStyle(fontSize: 12,
             fontWeight: salesMode ? FontWeight.bold : null,
-            color: salesMode ? Colors.black : null)),
-          backgroundColor: salesMode ? const Color(0xFF39FF14) : null,
-          selectedColor: salesMode ? const Color(0xFF39FF14) : null,
-          side: salesMode ? BorderSide(color: !credit ? const Color(0xFF123F82) : Colors.black45,
-            width: !credit ? 3.5 : 0.8) : null,
+            color: salesMode ? (!credit ? Colors.black : homeGold) : null)),
+          backgroundColor: salesMode ? const Color(0xFF151515) : null,
+          selectedColor: salesMode ? homeGold : null,
+          side: salesMode ? BorderSide(color: gold, width: !credit ? 2 : 0.8) : null,
           showCheckmark: false, selected: !credit,
           onSelected: enabled ? (_) => onModeChanged(false) : null)),
         const SizedBox(width: 6),
         Expanded(child: ChoiceChip(
           label: Text('آجل', style: TextStyle(fontSize: 12,
             fontWeight: salesMode ? FontWeight.bold : null,
-            color: salesMode ? Colors.white : null)),
-          backgroundColor: salesMode ? const Color(0xFFE53935) : null,
-          selectedColor: salesMode ? const Color(0xFFE53935) : null,
-          side: salesMode ? BorderSide(color: credit ? const Color(0xFF123F82) : Colors.black45,
-            width: credit ? 3.5 : 0.8) : null,
+            color: salesMode ? (credit ? Colors.black : homeGold) : null)),
+          backgroundColor: salesMode ? const Color(0xFF151515) : null,
+          selectedColor: salesMode ? homeGold : null,
+          side: salesMode ? BorderSide(color: gold, width: credit ? 2 : 0.8) : null,
           showCheckmark: false, selected: credit,
           onSelected: enabled ? (_) => onModeChanged(true) : null)),
       ]),
@@ -6201,7 +6199,7 @@ class ReceiptVouchers extends StatelessWidget {
                       style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 13))),
                   Wrap(alignment: WrapAlignment.start, spacing: 2, runSpacing: 0, children: [
                     IconButton(visualDensity: VisualDensity.compact, tooltip: 'إرسال سند القبض PDF للعميل',
-                      icon: const Icon(Icons.share, color: Colors.greenAccent, size: 21),
+                      icon: const Icon(Icons.share, color: homeGold, size: 21),
                       onPressed: () => shareReceiptVoucher(context, row.id, data)),
                     IconButton(visualDensity: VisualDensity.compact, tooltip: 'طباعة / حفظ PDF',
                       icon: const Icon(Icons.picture_as_pdf, size: 21),
@@ -6835,7 +6833,7 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
             return _vibInvoicePanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               Text('${data['name'] ?? ''}',style:const TextStyle(color:homeGold,fontSize:17,fontWeight:FontWeight.bold)),
               _vibMoneyRow('الرصيد قبل السداد',vibReceiptCurrency(balance)),
-              if(valid) _vibMoneyRow('الرصيد بعد السداد',vibReceiptCurrency(((balance*100).round()-(entered*100).round())/100),valueColor:Colors.greenAccent,bold:true),
+              if(valid) _vibMoneyRow('الرصيد بعد السداد',vibReceiptCurrency(((balance*100).round()-(entered*100).round())/100),valueColor:homeGold,bold:true),
             ]));
           },
         ),
@@ -6939,7 +6937,7 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
                 content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                   _vibMoneyRow('رقم السند','${saved['receiptNumber']}'),
                   _vibMoneyRow('المبلغ المدفوع',vibReceiptCurrency(saved['amount']),valueColor:gold,bold:true),
-                  _vibMoneyRow('الرصيد بعد السداد',vibReceiptCurrency(saved['balanceAfter']),valueColor:Colors.greenAccent,bold:true),
+                  _vibMoneyRow('الرصيد بعد السداد',vibReceiptCurrency(saved['balanceAfter']),valueColor:homeGold,bold:true),
                 ]),
                 actions:[
                   TextButton(onPressed:()=>Navigator.pop(resultDialog),child:const Text('تم')),
@@ -6966,7 +6964,7 @@ Future<void> createReceiptVoucher(BuildContext context, String branchId, {requir
 Future<void> printReceiptVoucher(BuildContext context, String id, Map<String, dynamic> data) async {
   try {
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
-    final bytes=await createReceiptVoucherPdf(id,data,font);
+    final bytes=await createReceiptVoucherPdf(id,data,font,digital:false);
     await Printing.layoutPdf(name: 'VIB-RECEIPT-$id.pdf', onLayout: (_) async => bytes);
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر طباعة سند القبض: $e')));
@@ -6983,7 +6981,7 @@ Future<void> shareReceiptVoucher(BuildContext context,String id,Map<String,dynam
   }
 }
 
-Future<Uint8List> createReceiptVoucherPdf(String id,Map<String,dynamic> data,pw.Font font) async {
+Future<Uint8List> createReceiptVoucherPdf(String id,Map<String,dynamic> data,pw.Font font,{bool digital=true}) async {
   final pdf=pw.Document();
   Map<String,dynamic> brand={};
   try {
@@ -7006,6 +7004,9 @@ Future<Uint8List> createReceiptVoucherPdf(String id,Map<String,dynamic> data,pw.
   final paid=(data['amount'] as num?)?.toDouble()??0;
   final after=(data['balanceAfter'] as num?)?.toDouble()??(before-paid);
   final number='${data['receiptNumber']??'VIB-RC-$date-${id.length>6?id.substring(0,6).toUpperCase():id.toUpperCase()}'}';
+  if(digital) return createVibGoldDigitalReceipt(
+    font:font,logo:logo,brand:brand,company:name,number:number,date:date,
+    data:data,before:before,paid:paid,after:after);
   pw.Widget detail(String label,String value,{bool strong=false})=>pw.Container(
     margin:const pw.EdgeInsets.only(bottom:8),padding:const pw.EdgeInsets.symmetric(horizontal:12,vertical:10),
     decoration:pw.BoxDecoration(color:strong?const PdfColor(0.97,0.94,0.87):const PdfColor(0.99,0.99,0.99),
@@ -8129,7 +8130,7 @@ Future<void> invoiceActions(BuildContext context, String type, String id, Map<St
     if (type != 'sales' && !returned && profile?['role'] == 'owner') ListTile(leading: const Icon(Icons.playlist_add, color: gold), title: const Text('تعديل فاتورة مشتريات — إضافة أو تعديل أصناف'), onTap: () { Navigator.pop(c); appendInvoiceDialog(context, type, id, replacePurchase: true); }),
     if(canPrint && data['internalNumber'] is int)ListTile(leading:const Icon(Icons.qr_code,color:gold),title:const Text('طباعة باركود الفاتورة'),onTap:(){Navigator.pop(c);printInvoiceBarcode(context,type,id,data);}),
     if (canPrint) ListTile(leading: const Icon(Icons.print, color: gold), title: Text(data['printedAt'] == null ? 'طباعة الفاتورة' : 'إعادة طباعة الفاتورة'), onTap: () { Navigator.pop(c); selectInvoicePaper(context, type, id, data); }),
-    if (type == 'sales') ListTile(leading: const Icon(Icons.chat, color: Colors.greenAccent), title: const Text('إرسال الفاتورة PDF على واتساب'), onTap: () { Navigator.pop(c); sendInvoiceWhatsApp(context, id, data); }),
+    if (type == 'sales') ListTile(leading: const Icon(Icons.chat, color: homeGold), title: const Text('إرسال الفاتورة PDF على واتساب'), onTap: () { Navigator.pop(c); sendInvoiceWhatsApp(context, id, data); }),
     if (!returned && profile?['role'] == 'owner') ListTile(leading: const Icon(Icons.assignment_return, color: Colors.orangeAccent), title: const Text('إرجاع صنف من الفاتورة'), onTap: () { Navigator.pop(c); type=='sales' ? confirmPartialSalesReturn(context, id) : confirmPartialPurchaseReturn(context,id); }),
     if (type == 'sales' && profile?['role'] == 'owner' &&
         saleInvoiceCanBeCancelled(data))
@@ -8599,7 +8600,7 @@ Future<void> showInvoiceSaveProblem(BuildContext context, String message, {Strin
     builder: (dialog) => Directionality(textDirection: TextDirection.rtl,
       child: AlertDialog(
         title: Row(children: [
-          Icon(success ? Icons.check_circle_outline : Icons.error_outline, color: success ? Colors.green : Colors.orangeAccent), const SizedBox(width: 8),
+          Icon(success ? Icons.check_circle_outline : Icons.error_outline, color: success ? gold : Colors.orangeAccent), const SizedBox(width: 8),
           Expanded(child: Text(title)),
         ]),
         content: SingleChildScrollView(child: SelectableText(message)),
@@ -8616,7 +8617,7 @@ class InvoiceSavedDialog extends StatelessWidget {
     canPop: false,
     child: AlertDialog(
       title: const Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.check_circle, color: Colors.greenAccent, size: 52),
+        Icon(Icons.check_circle, color: homeGold, size: 52),
         SizedBox(height: 12),
         Text('تم حفظ الفاتورة بنجاح', textAlign: TextAlign.center),
       ]),
@@ -9669,7 +9670,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
       return Row(textDirection:TextDirection.rtl,children:[
         _ledgerCell(date,dateWidth,heading:heading,tint:base),
         _ledgerCell(incoming,movementWidth,heading:heading,
-          tint:heading?base:incoming.isNotEmpty?const Color(0xFFD8F9D9):base),
+          tint:heading?base:incoming.isNotEmpty?const Color(0xFFFFF0CF):base),
         _ledgerCell(outgoing,movementWidth,heading:heading,
           tint:heading?base:outgoing.isNotEmpty?const Color(0xFFFFE2D5):base),
         _ledgerCell(balance,balanceWidth,heading:heading,tint:base,bold:true),
@@ -9868,7 +9869,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
                                       snap.data!.metadata.hasPendingWrites
                                     ? null :()=>_shareMovementReportWhatsApp(
                                       context,productName,productCode,rows,parties,totals),
-                                  icon:const Icon(Icons.chat,size:16,color:Colors.greenAccent),
+                                  icon:const Icon(Icons.chat,size:16,color:homeGold),
                                   label:const Text('واتساب PDF',
                                     style:TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
                                 ),
