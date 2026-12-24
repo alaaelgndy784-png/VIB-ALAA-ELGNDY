@@ -13,9 +13,9 @@ class InventoryProductCard extends StatelessWidget {
     required this.quantity, required this.unitPrice, this.priceLabel = 'سعر البيع', this.employee=false, this.compactPriceBoxes=false,
     this.quantityMessage, this.detail, this.actions = const [], this.onTap});
 
-  static const quantityColor = Color(0xFF66DE91);
-  static const priceColor = Color(0xFF80BEFF);
-  static const totalColor = Color(0xFFFFD166);
+  static const quantityColor = Colors.white;
+  static const priceColor = Color(0xFFFFD66E);
+  static const totalColor = Color(0xFFFFD66E);
 
   Widget box(String label, String value, Color color) => Container(
     padding: EdgeInsets.symmetric(horizontal: compactPriceBoxes ? 3 : 5,
@@ -25,7 +25,7 @@ class InventoryProductCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(compactPriceBoxes ? 5 : 6)),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, textAlign: TextAlign.center,
-        style: TextStyle(color: color, fontSize: compactPriceBoxes ? 10 : 11))),
+        style: TextStyle(color: color, fontSize: compactPriceBoxes ? 10 : 11,fontWeight:FontWeight.w700))),
       SizedBox(height: compactPriceBoxes ? 1 : 2),
       FittedBox(fit: BoxFit.scaleDown, child: Text(value, maxLines: 1,
         textDirection: num.tryParse(value) != null ? TextDirection.ltr : null,
@@ -39,7 +39,7 @@ class InventoryProductCard extends StatelessWidget {
     final total = q != null && q.isFinite && p != null && p.isFinite ? q * p : null;
     final qty = q == null ? quantityMessage ?? 'غير متاح' : q.toString();
     final price = p != null && p.isFinite ? p.toStringAsFixed(2) : 'غير مسجل';
-    return Card(margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    return Card(color:const Color(0xFF151515),margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.all(8), child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -48,10 +48,10 @@ class InventoryProductCard extends StatelessWidget {
               decoration: BoxDecoration(color: totalColor.withValues(alpha: .15), borderRadius: BorderRadius.circular(8)),
               child: Text('$number', style: const TextStyle(color: totalColor, fontSize: 12, fontWeight: FontWeight.bold))),
             const SizedBox(width: 6),
-            Expanded(child: Text(name, style: TextStyle(color:employee ? Colors.lightBlueAccent : null,fontSize:15,fontWeight:FontWeight.w600))),
+            Expanded(child: Text(name, style: TextStyle(color:employee?totalColor:Colors.white,fontSize:15,fontWeight:FontWeight.w700))),
           ]),
-          if(employee) Padding(padding:const EdgeInsets.only(top:4),child:Text('المتاح: $qty',style:const TextStyle(color:Colors.redAccent,fontSize:12))),
-          if(detail != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(detail!, style: const TextStyle(fontSize: 12))),
+          if(employee) Padding(padding:const EdgeInsets.only(top:4),child:Text('المتاح: $qty',style:const TextStyle(color:totalColor,fontSize:12,fontWeight:FontWeight.w700))),
+          if(detail != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(detail!, style: const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
           SizedBox(height: compactPriceBoxes ? 3 : 6),
           Align(alignment: AlignmentDirectional.centerStart, child: ConstrainedBox(
             key: const ValueKey('inventory-price-boxes'),

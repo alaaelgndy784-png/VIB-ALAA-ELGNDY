@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/main.dart';
 
 void main() {
-  testWidgets('customer choices show avatar, name and green debt on one row without numbering', (tester) async {
+  testWidgets('customer choices show avatar, name and gold debt on one row without numbering', (tester) async {
     tester.view.physicalSize = const Size(360, 640); tester.view.devicePixelRatio = 1;
     addTearDown(() { tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); });
     var selected = false;
@@ -30,7 +30,7 @@ void main() {
     expect(name.left, greaterThan(debt.right));
     expect(avatar.center.dy, closeTo(name.center.dy, 1));
     expect(debt.center.dy, closeTo(name.center.dy, 1));
-    expect(tester.widget<Text>(find.text('82502.70 ج.م')).style!.color, Colors.greenAccent);
+    expect(tester.widget<Text>(find.text('82502.70 ج.م')).style!.color, homeGold);
     await tester.tap(find.text('الحاج أحمد محمود بورسعيد')); await tester.pump();
     expect(selected, isTrue);
   });

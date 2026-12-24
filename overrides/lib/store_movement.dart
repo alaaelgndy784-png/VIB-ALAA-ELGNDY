@@ -237,7 +237,7 @@ class _StoreMovementReportPageState extends State<StoreMovementReportPage> {
       child: SafeArea(child: SizedBox(height: MediaQuery.sizeOf(sheet).height * .72, child: Column(children: [
         Padding(padding: const EdgeInsets.all(16), child: Column(children: [
           Text(row.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-          Text(movementReportMoney(row.amountCents), style: const TextStyle(color: gold, fontSize: 20)),
+          Text(movementReportMoney(row.amountCents), style: const TextStyle(color:homeGold,fontSize:20,fontWeight:FontWeight.w700)),
           Text('الفترة من ${DateFormat('dd/MM/yyyy').format(from)} إلى ${DateFormat('dd/MM/yyyy').format(to)}'),
         ])),
         Expanded(child: row.entries.isEmpty ? const Center(child: Text('لا توجد تفاصيل في الفترة')) : ListView.builder(
@@ -272,15 +272,15 @@ class _StoreMovementReportPageState extends State<StoreMovementReportPage> {
       return ListView(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), children: [
         for (final section in sections.entries) ...[
           Padding(padding: const EdgeInsetsDirectional.only(top: 10, bottom: 3), child: Text(section.key,
-            style: const TextStyle(color: Colors.redAccent, fontSize: 19, fontWeight: FontWeight.bold))),
+            style: const TextStyle(color:homeGold,fontSize:19, fontWeight: FontWeight.bold))),
           for (final title in section.value)
-            Card(child: ListTile(dense: true, title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Card(child: ListTile(dense: true, title: Text(title, style: const TextStyle(fontWeight:FontWeight.w700)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(movementReportMoney(summary[title].amountCents), style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                Text(movementReportMoney(summary[title].amountCents), style: const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
                 const SizedBox(width: 4), const Icon(Icons.chevron_left, color: Color(0xFF64B5F6)),
               ]), onTap: () => showDetails(summary[title]))),
         ],
-        const Padding(padding: EdgeInsets.all(10), child: Text('أرصدة الصندوق والعملاء والموردين تظهر كأرصدة اليوم. باقي البنود محسوبة داخل الفترة المختارة. الأرباح تقديرية بحسب تكلفة الأصناف المحفوظة في الفواتير؛ وتظهر طرق الدفع والضرائب المسجلة فقط.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12))),
+        const Padding(padding: EdgeInsets.all(10), child: Text('أرصدة الصندوق والعملاء والموردين تظهر كأرصدة اليوم. باقي البنود محسوبة داخل الفترة المختارة. الأرباح تقديرية بحسب تكلفة الأصناف المحفوظة في الفواتير؛ وتظهر طرق الدفع والضرائب المسجلة فقط.', textAlign: TextAlign.center, style: TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
       ]);
     })),
   ]);

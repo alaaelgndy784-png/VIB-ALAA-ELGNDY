@@ -3535,10 +3535,10 @@ Future<void> _groupedSaleDialog(BuildContext context, {required bool owner, requ
                 stream:invoiceMainStock(lines[i].productId!),
                 builder:(context,available) => Container(
                   padding:const EdgeInsets.fromLTRB(12,3,12,5),
-                  color:const Color(0xFFE5F3FF),
+                  color:const Color(0xFF151515),
                   child:Text('رصيد الصنف بالمخزون الرئيسي: ${available.hasError ? 'تعذر قراءة الرصيد — افتح المنتجات للتأكد من الاتصال' : !available.hasData ? 'جارٍ التحميل' : available.data}',
                     style:TextStyle(fontSize:12,fontWeight:FontWeight.bold,
-                      color:available.hasError ? homeGold : Colors.black)),
+                      color:available.hasError?homeGold:Colors.white)),
                 ),
               ),
             ],

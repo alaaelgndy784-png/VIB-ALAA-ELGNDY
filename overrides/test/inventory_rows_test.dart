@@ -13,7 +13,7 @@ void main() {
     await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
   for(final width in [360.0,564.0]) {
-    testWidgets('numbered inventory with long names and colored quantity price total at $width', (tester) async {
+    testWidgets('numbered inventory with long names and gold-white quantity price total at $width', (tester) async {
       tester.view.physicalSize=Size(width,900);tester.view.devicePixelRatio=1;
       addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
       final key=GlobalKey(); int quantity=12;
@@ -28,7 +28,9 @@ void main() {
       await tester.pumpWidget(screen());await tester.pumpAndSettle();
       expect(find.text('1'),findsOneWidget);expect(find.text('2'),findsOneWidget);expect(find.text('3'),findsOneWidget);
       expect(find.text('306.00'),findsOneWidget);expect(find.text('-66.00'),findsOneWidget);
-      expect(tester.widget<Text>(find.text('12')).style!.color,InventoryProductCard.quantityColor);
+      expect(tester.widget<Text>(find.text('12')).style!.color,Colors.white);
+      expect(InventoryProductCard.priceColor,const Color(0xFFFFD66E));
+      expect(InventoryProductCard.totalColor,const Color(0xFFFFD66E));
       expect(tester.widget<Text>(find.text('25.50')).style!.color,InventoryProductCard.priceColor);
       expect(tester.widget<Text>(find.text('306.00')).style!.color,InventoryProductCard.totalColor);
       expect(tester.takeException(),isNull);

@@ -284,7 +284,7 @@ void main() {
     expect(r.opening,20);expect(r.closing,18);expect(r.incoming,3);expect(r.outgoing,5);expect(r.gap,0);
     expect(summarizeProductPeriod(rows,7,range).gap,-1);
   });
-  testWidgets('employee product colours and compact fields render on narrow phone',(tester) async {
+  testWidgets('employee gold-white product text and compact fields render on narrow phone',(tester) async {
     staffApp=true;addTearDown(()=>staffApp=false);
     tester.view.physicalSize=const Size(360,740);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
@@ -297,9 +297,9 @@ void main() {
         InvoiceCompactTableLine(number:1,name:'محول الفاتورة',price:price,quantity:qty),
       ])))));
     await tester.pumpAndSettle();expect(tester.takeException(),isNull);
-    expect(tester.widget<Text>(find.text('محول البحث')).style!.color,vibBlue);
-    expect(tester.widget<Text>(find.text('المتاح: 12').last).style!.color,vibRed);
-    expect(tester.widget<Text>(find.text('تكلفة الوحدة: 200.00 ج.م')).style!.color,vibNeon);
+    expect(tester.widget<Text>(find.text('محول البحث')).style!.color,homeGold);
+    expect(tester.widget<Text>(find.text('المتاح: 12').last).style!.color,homeGold);
+    expect(tester.widget<Text>(find.text('تكلفة الوحدة: 200.00 ج.م')).style!.color,homeGold);
     await tester.runAsync(() async {final image=await (boundary.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio:1);
       final bytes=await image.toByteData(format:ui.ImageByteFormat.png);Directory('dist').createSync(recursive:true);File('dist/VIB-EMPLOYEE-COLOURS.png').writeAsBytesSync(bytes!.buffer.asUint8List());image.dispose();});
   });
