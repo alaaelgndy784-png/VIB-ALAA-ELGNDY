@@ -7612,8 +7612,8 @@ class _AppSettingsState extends State<AppSettings> {
     Card(child: ListTile(leading: const Icon(Icons.upload_file, color: gold), title: const Text('إضافة الأصناف من ملف'), subtitle: const Text('إضافة أسماء الأصناف وأسعار الشراء والبيع والكميات من ملف الأصناف المجهّز.'), onTap: () => openProductImport(context))),
     Card(child: ListTile(
       leading: const Icon(Icons.cloud_download, color: gold),
-      title: const Text('سحب نسخة احتياطية من Google Drive'),
-      subtitle: const Text('اختر ملف VIB Backup من Google Drive أو ملفات الهاتف لاسترجاع البيانات.'),
+      title: const Text('فحص نسخة احتياطية من Google Drive'),
+      subtitle: const Text('افحص بنية ملف VIB Backup دون حذف أو استبدال البيانات الحالية.'),
       onTap: () => restoreFromDrive(context),
     )),
     const SizedBox(height: 10),
@@ -7644,6 +7644,31 @@ const _backupCollections = <String>[
   'branches',
   'settings',
 ];
+// Voucher cancellations affect the actual paid totals and must be backed up.
+const _backupV2Collections = <String>[..._backupCollections, 'voucherCancellations'];
+
+Map<String, dynamic> validateVibBackup(Map<String, dynamic> payload) {
+  if (payload['app'] != 'VIB Sales' || payload['projectId'] != _vibProjectId ||
+      (payload['version'] != 1 && payload['version'] != 2) || payload['collections'] is! Map) {
+    throw const FormatException('هذه النسخة ليست نسخة VIB Sales صالحة لهذا المشروع');
+  }
+  final collections = Map<String, dynamic>.from(payload['collections'] as Map);
+  final requiredCollections = payload['version'] == 2 ? _backupV2Collections : _backupCollections;
+  for (final name in requiredCollections) {
+    final docs = collections[name];
+    if (docs is! Map) throw FormatException('النسخة ناقصة: $name');
+    for (final entry in docs.entries) {
+      if (entry.key is! String || (entry.key as String).isEmpty ||
+          (entry.key as String).contains('/') || entry.value is! Map) {
+        throw FormatException('سجل غير صالح داخل $name');
+      }
+      // Decode now, before any destructive write, to catch malformed data.
+      Map<String, dynamic>.from(_decodeBackupValue(entry.value) as Map);
+    }
+  }
+  return collections;
+}
+
 
 dynamic _encodeBackupValue(dynamic value) {
   if (value is Timestamp) {
@@ -7674,8 +7699,8 @@ Future<void> backupToDrive(BuildContext context) async {
   final notice = messenger.showSnackBar(const SnackBar(content: Text('جاري تجهيز النسخة الاحتياطية...'), duration: Duration(minutes: 2)));
   try {
     final collections = <String, dynamic>{};
-    for (final name in _backupCollections) {
-      final snap = await db.collection(name).get();
+    for (final name in _backupV2Collections) {
+      final snap = await db.collection(name).get(const GetOptions(source: Source.server));
       collections[name] = {
         for (final doc in snap.docs) doc.id: _encodeBackupValue(doc.data()),
       };
@@ -7683,7 +7708,7 @@ Future<void> backupToDrive(BuildContext context) async {
 
     final payload = {
       'app': 'VIB Sales',
-      'version': 1,
+      'version': 2,
       'createdAt': DateTime.now().toIso8601String(),
       'projectId': _vibProjectId,
       'collections': collections,
@@ -7699,19 +7724,6 @@ Future<void> backupToDrive(BuildContext context) async {
   } catch (e) {
     notice.close();
     if (context.mounted) messenger.showSnackBar(SnackBar(content: Text('تعذر إنشاء النسخة الاحتياطية: $e')));
-  }
-}
-
-Future<void> _clearCollectionForRestore(String name) async {
-  while (true) {
-    final snap = await db.collection(name).limit(400).get();
-    if (snap.docs.isEmpty) break;
-    final batch = db.batch();
-    for (final doc in snap.docs) {
-      batch.delete(doc.reference);
-    }
-    await batch.commit();
-    if (snap.docs.length < 400) break;
   }
 }
 
@@ -7736,57 +7748,27 @@ Future<void> restoreFromDrive(BuildContext context) async {
     final raw = jsonDecode(utf8.decode(bytes));
     if (raw is! Map) throw const FormatException('صيغة غير صحيحة');
     payload = Map<String, dynamic>.from(raw);
-    if (payload['app'] != 'VIB Sales' || payload['collections'] is! Map) throw const FormatException('الملف ليس نسخة VIB Sales');
+    validateVibBackup(payload);
   } catch (e) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ملف النسخة الاحتياطية غير صالح: $e')));
     return;
   }
 
-  final yes = await showDialog<bool>(
+  // Existing security rules deliberately forbid deleting receipts and stock/account
+  // movements. A client-side clear-and-replace would partially destroy live data
+  // before hitting those rules. Keep this operation read-only and fail closed.
+  if (!context.mounted) return;
+  await showDialog<void>(
     context: context,
     builder: (c) => AlertDialog(
-      title: const Text('استرجاع النسخة الاحتياطية'),
-      content: const Text('سيتم استبدال بيانات التشغيل الحالية بالبيانات الموجودة داخل ملف النسخة الاحتياطية. تسجيل الدخول لن يتم حذفه.'),
+      title: const Text('تم فحص النسخة الاحتياطية'),
+      content: Text('تم التأكد من بنية الملف. لم يتم تغيير بياناتك الحالية. الاسترجاع الكامل يحتاج إجراء استرجاع آمن من الخادم لأن السجلات المالية محمية من الحذف.' +
+        (payload['version'] == 1 ? '\nتنبيه: النسخة القديمة لا تشمل سجلات إلغاء السندات.' : '')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('استرجاع')),
+        FilledButton(onPressed: () => Navigator.pop(c), child: const Text('حسنًا')),
       ],
     ),
-  ) ?? false;
-  if (!yes || !context.mounted) return;
-
-  final messenger = ScaffoldMessenger.of(context);
-  final notice = messenger.showSnackBar(const SnackBar(content: Text('جاري استرجاع النسخة الاحتياطية...'), duration: Duration(minutes: 3)));
-
-  try {
-    final collections = Map<String, dynamic>.from(payload['collections'] as Map);
-    for (final name in _backupCollections) {
-      await _clearCollectionForRestore(name);
-      final rawDocs = collections[name];
-      if (rawDocs is! Map || rawDocs.isEmpty) continue;
-
-      var batch = db.batch();
-      var count = 0;
-      for (final entry in rawDocs.entries) {
-        final data = entry.value;
-        if (data is! Map) continue;
-        batch.set(db.collection(name).doc('${entry.key}'), Map<String, dynamic>.from(_decodeBackupValue(data) as Map));
-        count++;
-        if (count == 400) {
-          await batch.commit();
-          batch = db.batch();
-          count = 0;
-        }
-      }
-      if (count > 0) await batch.commit();
-    }
-
-    notice.close();
-    if (context.mounted) messenger.showSnackBar(const SnackBar(content: Text('تم استرجاع النسخة الاحتياطية بنجاح')));
-  } catch (e) {
-    notice.close();
-    if (context.mounted) messenger.showSnackBar(SnackBar(content: Text('تعذر استرجاع النسخة الاحتياطية: $e')));
-  }
+  );
 }
 
 Future<void> resetProgram(BuildContext context) async {

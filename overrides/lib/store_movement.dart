@@ -2,7 +2,7 @@ part of 'main.dart';
 
 class StoreMovementRow {
   final String title;
-  final int amountCents;
+  final int? amountCents;
   final List<Map<String, dynamic>> entries;
   const StoreMovementRow(this.title, this.amountCents, this.entries);
 }
@@ -48,10 +48,15 @@ StoreMovementSummary summarizeStoreMovement({
   if (!movementReportBoundary(to, next: true).isAfter(movementReportBoundary(from))) {
     throw StateError('تاريخ النهاية يجب أن يكون بعد البداية أو في نفس اليوم');
   }
-  final periodSales = sales.where((r) => _storeInPeriod(r, from, to)).toList();
-  final periodPurchases = purchases.where((r) => _storeInPeriod(r, from, to)).toList();
-  final periodSalesReturns = salesReturns.where((r) => _storeInPeriod(r, from, to)).toList();
-  final periodPurchaseReturns = purchaseReturns.where((r) => _storeInPeriod(r, from, to)).toList();
+  bool posted(Map<String, dynamic> row) =>
+      !const ['cancelled', 'canceled', 'void', 'deleted', 'pending'].contains(row['status']);
+  bool postedInPeriod(Map<String, dynamic> row) => posted(row) && _storeInPeriod(row, from, to);
+  // Match ProfitBreakdownReport: cancelled originals and their audit reversals
+  // are both excluded. Genuine returns still count on their own return date.
+  final periodSales = sales.where(postedInPeriod).toList();
+  final periodPurchases = purchases.where(postedInPeriod).toList();
+  final periodSalesReturns = salesReturns.where((r) => postedInPeriod(r) && !isCancellationReturn(r)).toList();
+  final periodPurchaseReturns = purchaseReturns.where((r) => postedInPeriod(r) && !isCancellationReturn(r)).toList();
   final periodExpenses = expenses.where((r) => _storeInPeriod(r, from, to)).toList();
   final periodMovements = movements.where((r) => _storeInPeriod(r, from, to)).toList();
   final periodReceipts = receipts.where((r) => _storeInPeriod(r, from, to, dateKey: 'receiptDate') &&
@@ -125,26 +130,27 @@ StoreMovementSummary summarizeStoreMovement({
     return value + discount;
   });
   final salesTax = sum(periodSales, 'taxAmount') + sum(periodSales, 'tax');
-  int costOf(List<Map<String, dynamic>> invoices) {
+  int? costOf(List<Map<String, dynamic>> invoices) {
     var total = 0;
     for (final invoice in invoices) {
       final items = invoice['items'];
       if (items is List && items.isNotEmpty) {
         for (final item in items) {
-          if (item is! Map) continue;
-          final quantity = (item['quantity'] as num?)?.toDouble() ?? 0;
-          final unitCost = (item['purchasePriceAtSale'] as num?)?.toDouble() ?? (item['purchasePrice'] as num?)?.toDouble();
-          if (unitCost != null) total += _storeCents(quantity * unitCost);
+          if (item is! Map) return null;
+          final lineCost = recordedProfitLineCostCents(item['quantity'], item['purchasePriceAtSale']);
+          if (lineCost == null) return null;
+          total += lineCost;
         }
       } else {
-        final quantity = (invoice['quantity'] as num?)?.toDouble() ?? 0;
-        final unitCost = (invoice['purchasePriceAtSale'] as num?)?.toDouble();
-        if (unitCost != null) total += _storeCents(quantity * unitCost);
+        final lineCost = recordedProfitLineCostCents(invoice['quantity'], invoice['purchasePriceAtSale']);
+        if (lineCost == null) return null;
+        total += lineCost;
       }
     }
     return total;
   }
-  final grossProfit = salesTotal - salesReturnsCents - costOf(periodSales) + costOf(periodSalesReturns);
+  final saleCost = costOf(periodSales), returnCost = costOf(periodSalesReturns);
+  final grossProfit = saleCost == null || returnCost == null ? null : salesTotal - salesReturnsCents - saleCost + returnCost;
   final rows = <StoreMovementRow>[
     StoreMovementRow('إجمالي المشتريات', purchaseTotal, periodPurchases),
     StoreMovementRow('إجمالي المشتريات نقدًا', purchasePaid, withAmount(periodPurchases, (row) => _storeCents(row['cashPosted'] == true ? row['paid'] : row['cashPaidPosted'] ?? row['paid']))),
@@ -162,8 +168,8 @@ StoreMovementSummary summarizeStoreMovement({
     StoreMovementRow('إجمالي المتبقي عند العملاء من الفواتير', customerBalance - customerOpening, customersByInvoiceBalance),
     StoreMovementRow('إجمالي المتبقي عند العملاء من الأرصدة الافتتاحية', customerOpening, customersByOpening),
     StoreMovementRow('إجمالي السداد من العملاء', sum(periodReceipts, 'amount'), withAmount(periodReceipts, (row) => _storeCents(row['amount']))),
-    StoreMovementRow('إجمالي الأرباح', grossProfit, periodSales),
-    StoreMovementRow('إجمالي الأرباح بعد خصم المصروفات', grossProfit - expenseCents, [...periodSales, ...periodExpenses]),
+    StoreMovementRow('إجمالي الأرباح', grossProfit, [...periodSales, ...periodSalesReturns]),
+    StoreMovementRow('إجمالي الأرباح بعد خصم المصروفات', grossProfit == null ? null : grossProfit - expenseCents, [...periodSales, ...periodSalesReturns, ...periodExpenses]),
     StoreMovementRow('الرصيد في الصندوق', (cashBalance * 100).round(), cashPeriodMovements),
     StoreMovementRow('حركة الصندوق خلال الفترة', cashPeriodDelta, cashPeriodMovements),
     StoreMovementRow('إجمالي المبيعات', salesTotal, periodSales),
@@ -227,17 +233,20 @@ class _StoreMovementReportPageState extends State<StoreMovementReportPage> {
     return summarizeStoreMovement(from: from, to: to, sales: data(0), purchases: data(1), salesReturns: data(2),
       purchaseReturns: data(3), movements: movementRows, receipts: receiptRows.values.toList(),
       expenses: movementRows.where((row) => row['accountType'] == 'expenses').toList(),
-      customers: data(7), suppliers: data(8), cashBalance: cash is num ? cash.toDouble() : 0,
+      customers: (snapshots[7] as QuerySnapshot<Map<String,dynamic>>).docs.map((doc) => <String,dynamic>{...doc.data(), 'id': doc.id}).toList(),
+      suppliers: (snapshots[8] as QuerySnapshot<Map<String,dynamic>>).docs.map((doc) => <String,dynamic>{...doc.data(), 'id': doc.id}).toList(), cashBalance: cash is num ? cash.toDouble() : 0,
       cancelledReceiptIds: cancelledReceipts,
       cancelledSupplierPaymentIds: cancelledPayments);
   }
+  String _displayStoreAmount(StoreMovementRow row) => row.amountCents == null
+      ? 'غير مكتمل' : movementReportMoney(row.amountCents!);
   void showDetails(StoreMovementRow row) {
     showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (sheet) => Directionality(
       textDirection: TextDirection.rtl,
       child: SafeArea(child: SizedBox(height: MediaQuery.sizeOf(sheet).height * .72, child: Column(children: [
         Padding(padding: const EdgeInsets.all(16), child: Column(children: [
           Text(row.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-          Text(movementReportMoney(row.amountCents), style: const TextStyle(color:homeGold,fontSize:20,fontWeight:FontWeight.w700)),
+          Text(_displayStoreAmount(row), style: const TextStyle(color:homeGold,fontSize:20,fontWeight:FontWeight.w700)),
           Text('الفترة من ${DateFormat('dd/MM/yyyy').format(from)} إلى ${DateFormat('dd/MM/yyyy').format(to)}'),
         ])),
         Expanded(child: row.entries.isEmpty ? const Center(child: Text('لا توجد تفاصيل في الفترة')) : ListView.builder(
@@ -276,11 +285,11 @@ class _StoreMovementReportPageState extends State<StoreMovementReportPage> {
           for (final title in section.value)
             Card(child: ListTile(dense: true, title: Text(title, style: const TextStyle(fontWeight:FontWeight.w700)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(movementReportMoney(summary[title].amountCents), style: const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
+                Text(_displayStoreAmount(summary[title]), style: const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
                 const SizedBox(width: 4), const Icon(Icons.chevron_left, color: Color(0xFF64B5F6)),
               ]), onTap: () => showDetails(summary[title]))),
         ],
-        const Padding(padding: EdgeInsets.all(10), child: Text('أرصدة الصندوق والعملاء والموردين تظهر كأرصدة اليوم. باقي البنود محسوبة داخل الفترة المختارة. الأرباح تقديرية بحسب تكلفة الأصناف المحفوظة في الفواتير؛ وتظهر طرق الدفع والضرائب المسجلة فقط.', textAlign: TextAlign.center, style: TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
+        const Padding(padding: EdgeInsets.all(10), child: Text('أرصدة الصندوق والعملاء والموردين تظهر كأرصدة اليوم. باقي البنود محسوبة داخل الفترة المختارة. الأرباح تعتمد على تكلفة الأصناف المحفوظة في الفواتير، وتظهر غير مكتملة عند غياب تكلفة. الفواتير الملغاة وعكسها مستبعدان؛ وتظهر طرق الدفع والضرائب المسجلة فقط.', textAlign: TextAlign.center, style: TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
       ]);
     })),
   ]);

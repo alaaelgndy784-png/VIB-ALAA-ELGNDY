@@ -18,7 +18,7 @@ void main() {
       ],
       purchases: [{'id':'p1','createdAt':Timestamp.fromDate(start),'total':100,'paid':40,'due':60,
         'cashPosted':true,'cardPaid':20,'chequePaid':5}],
-      salesReturns: [{'id':'sr1','createdAt':Timestamp.fromDate(start.add(const Duration(days:1))),'total':20}],
+      salesReturns: [{'id':'sr1','createdAt':Timestamp.fromDate(start.add(const Duration(days:1))),'total':20,'items':[{'quantity':1,'purchasePriceAtSale':0}]}],
       purchaseReturns: const [],
       expenses: [{'id':'e1','createdAt':Timestamp.fromDate(start),'amount':10}],
       movements: [
@@ -83,4 +83,61 @@ void main() {
     expect(report['إجمالي السداد للموردين'].entries, hasLength(1));
   });
 
+
+  test('cancellation audit rows never inflate invoice totals, even across dates', () {
+    final day = DateTime(2026, 12, 24);
+    final at = Timestamp.fromDate(movementReportBoundary(day).add(const Duration(hours: 5)));
+    Map<String,dynamic> sale(String id, int total, String status) => {
+      'id':id,'createdAt':at,'status':status,'total':total,'paid':0,'due':total,
+      'items':[{'quantity':1,'purchasePriceAtSale':50}],
+    };
+    final report = summarizeStoreMovement(
+      from:day,to:day,
+      sales:[sale('posted',100,'completed'),sale('void',200,'cancelled'),sale('draft',300,'pending')],
+      purchases:[{'createdAt':at,'status':'completed','total':70,'paid':0,'due':70},
+        {'createdAt':at,'status':'cancelled','total':222,'paid':0,'due':222}],
+      salesReturns:[
+        {'createdAt':at,'returnType':'cancellation','total':200,'items':[{'quantity':1,'purchasePriceAtSale':50}]},
+        {'createdAt':at,'returnType':'partial','total':20,'items':[{'quantity':1,'purchasePriceAtSale':10}]},
+      ],
+      purchaseReturns:[{'createdAt':at,'returnType':'cancellation','total':222}],
+      expenses:[],movements:[],receipts:[],customers:[],suppliers:[],cashBalance:0,
+    );
+    expect(report['إجمالي المبيعات'].amountCents,10000);
+    expect(report['إجمالي مرتجع المبيعات'].amountCents,2000);
+    expect(report['إجمالي المشتريات'].amountCents,7000);
+    expect(report['إجمالي مرتجع المشتريات'].amountCents,0);
+    expect(report['إجمالي الأرباح'].amountCents,4000);
+  });
+
+  test('missing recorded cost does not turn into an inflated profit', () {
+    final day=DateTime(2026,12,24);
+    final at=Timestamp.fromDate(movementReportBoundary(day));
+    final report=summarizeStoreMovement(from:day,to:day,
+      sales:[{'createdAt':at,'status':'completed','total':100,'paid':0,'due':100,
+        'items':[{'quantity':2,'unitPrice':50,'purchasePrice':20}]}],
+      purchases:[],salesReturns:[],purchaseReturns:[],expenses:[],movements:[],receipts:[],
+      customers:[],suppliers:[],cashBalance:0);
+    expect(report['إجمالي المبيعات'].amountCents,10000);
+    expect(report['إجمالي الأرباح'].amountCents,isNull);
+    expect(report['إجمالي الأرباح بعد خصم المصروفات'].amountCents,isNull);
+  });
+
+  test('backup validates all collection shapes before restore and requires voucher cancellations in v2', () {
+    final collections = <String,dynamic>{
+      for(final key in ['products','stock','stockMovements','stockAdjustments','sales','purchases',
+        'salesReturns','purchaseReturns','customers','suppliers','accountMovements','receipts','branches','settings'])
+        key: <String,dynamic>{},
+    };
+    final v1=<String,dynamic>{'app':'VIB Sales','projectId':'vib-sales','version':1,'collections':collections};
+    expect(validateVibBackup(v1),contains('sales'));
+    final v2={...v1,'version':2};
+    expect(()=>validateVibBackup(v2),throwsFormatException);
+    collections['voucherCancellations']=<String,dynamic>{};
+    expect(validateVibBackup(v2),contains('voucherCancellations'));
+    collections['sales']={'broken':null};
+    expect(()=>validateVibBackup(v2),throwsFormatException);
+    collections.remove('purchases');
+    expect(()=>validateVibBackup(v1),throwsFormatException);
+  });
 }
