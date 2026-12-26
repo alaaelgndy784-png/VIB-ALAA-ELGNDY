@@ -3948,7 +3948,7 @@ Future<void> deleteEmployee(BuildContext context,String id,Map<String,dynamic> d
 
 class Management extends StatelessWidget {
   const Management({super.key});
-  Widget option(BuildContext context, String title, IconData icon, Widget page) =>
+  Widget option(BuildContext context, String title, IconData icon, Widget page, {bool highlight = false}) =>
     Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: VibGoldMenuTile(

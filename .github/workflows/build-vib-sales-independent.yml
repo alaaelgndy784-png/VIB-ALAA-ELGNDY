@@ -159,6 +159,11 @@ jobs:
           if [ "$APP" = manager ]; then python3 ../overrides/android/generate_short_approval_sound.py; fi
           flutter pub get
 
+      - name: Verify actual gold settings and module menu
+        if: matrix.app == 'manager'
+        working-directory: VIB-SALES-INDEPENDENT
+        run: flutter test test/manager_sections_test.dart
+
       - name: Verify invoice PDF rendering
         if: matrix.app == 'manager'
         working-directory: VIB-SALES-INDEPENDENT

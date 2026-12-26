@@ -286,7 +286,7 @@ class _StoreMovementReportPageState extends State<StoreMovementReportPage> {
             Card(child: ListTile(dense: true, title: Text(title, style: const TextStyle(fontWeight:FontWeight.w700)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(_displayStoreAmount(summary[title]), style: const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
-                const SizedBox(width: 4), const Icon(Icons.chevron_left, color: Color(0xFF64B5F6)),
+                const SizedBox(width: 4), const Icon(Icons.chevron_left, color: Color(0xFFFFD66E)),
               ]), onTap: () => showDetails(summary[title]))),
         ],
         const Padding(padding: EdgeInsets.all(10), child: Text('أرصدة الصندوق والعملاء والموردين تظهر كأرصدة اليوم. باقي البنود محسوبة داخل الفترة المختارة. الأرباح تعتمد على تكلفة الأصناف المحفوظة في الفواتير، وتظهر غير مكتملة عند غياب تكلفة. الفواتير الملغاة وعكسها مستبعدان؛ وتظهر طرق الدفع والضرائب المسجلة فقط.', textAlign: TextAlign.center, style: TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
