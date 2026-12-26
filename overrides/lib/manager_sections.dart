@@ -142,17 +142,42 @@ class VibManagerSectionPage extends StatelessWidget {
   Widget build(BuildContext context) => ListView.separated(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     itemCount: section.actions.length,
-    separatorBuilder: (_, __) => const SizedBox(height: 6),
+    separatorBuilder: (_, __) => const SizedBox(height: 8),
     itemBuilder: (context, index) {
       final action = section.actions[index];
-      return Card(
-        margin: EdgeInsets.zero,
-        child: ListTile(
-          key: ValueKey('vib-action-${section.id}-$index'),
-          leading: Icon(action.icon, color: gold),
-          title: Text(action.title),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => action.run(context),
+      return VibGoldPanel(
+        radius: 16,
+        thickness: 1.6,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey('vib-action-${section.id}-$index'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => action.run(context),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  child: Row(children: [
+                    homeGoldIcon(action.icon, size: 30),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(action.title,
+                      style: const TextStyle(
+                        color: Colors.white, fontSize: 19,
+                        fontWeight: FontWeight.w900, height: 1.25),
+                      softWrap: true,
+                    )),
+                    const SizedBox(width: 8),
+                    homeGoldIcon(Icons.chevron_left, size: 24),
+                  ]),
+                ),
+              ),
+            ),
+          ),
         ),
       );
     },

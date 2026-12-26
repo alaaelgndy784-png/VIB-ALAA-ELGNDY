@@ -40,4 +40,46 @@ void main() {
     expect(openedPage, isA<Sales>());
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('metallic section tiles have bold white labels and preserve all staff actions', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final original = vibManagerSections('test-user', 'main', (_, __) {})
+        .singleWhere((section) => section.id == 'staff');
+    expect(original.actions.map((action) => action.title), [
+      'الموظفون والصلاحيات', 'تحصيلات الموظفين', 'زيارات الموظفين',
+      'تجميع النواقص', 'اعتماد فواتير المبيعات', 'اعتماد سندات القبض',
+      'المحادثة مع الموظفين',
+    ]);
+    final tapped = <String>[];
+    final section = VibManagerSection(original.id, original.title, original.icon, [
+      for (final action in original.actions)
+        VibManagerAction(action.title, action.icon, (_) => tapped.add(action.title)),
+    ]);
+    for (final width in [320.0, 360.0, 564.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.25)),
+          child: child!,
+        ),
+        home: Scaffold(body: VibManagerSectionPage(section: section)),
+      ));
+      await tester.pump();
+      tapped.clear();
+      for (var i = 0; i < section.actions.length; i++) {
+        final tile = find.byKey(ValueKey('vib-action-staff-$i'));
+        await tester.ensureVisible(tile);
+        final label = find.descendant(of: tile, matching: find.byType(Text));
+        expect(tester.widget<Text>(label).style!.color, Colors.white);
+        expect(tester.widget<Text>(label).style!.fontWeight, FontWeight.w900);
+        expect(find.descendant(of: tile, matching: find.byType(ShaderMask)), findsNWidgets(2));
+        await tester.tap(tile);
+        expect(tester.takeException(), isNull);
+      }
+      expect(tapped, section.actions.map((action) => action.title).toList());
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }
