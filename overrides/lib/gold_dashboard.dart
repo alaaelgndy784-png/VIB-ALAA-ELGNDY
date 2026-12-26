@@ -182,7 +182,7 @@ class VibGoldDashboard extends StatelessWidget {
                 Container(width:660*scale,height:4*scale,decoration:const BoxDecoration(
                   gradient:LinearGradient(colors:[Colors.black,Color(0xFFFFD94C),Colors.black]))),
                 SizedBox(height:15*scale),
-                Text('علاء الجندي',textScaler:TextScaler.noScaling,style:TextStyle(color:homeGold,fontSize:54*scale,fontWeight:FontWeight.bold)),
+                VibGoldManagerName(scale:scale,showBusinessDetails:true),
               ]),
             )),
             for(var i=0;i<sections.length && i<10;i++)

@@ -21,6 +21,9 @@ void main(){
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
       child:VibGoldDashboard(staff:true,sections:sections,onOpen:(section)=>tapped.add(section.id))))));
     await tester.pump();
+    expect(find.text('ALAA ELGNDY'),findsOneWidget);
+    expect(find.text('132-148'),findsOneWidget);
+    expect(find.text('482-117-702'),findsOneWidget);
     for(final section in sections){
       final tile=find.byKey(ValueKey('vib-section-${section.id}'));
       await tester.ensureVisible(tile); await tester.tap(tile);
