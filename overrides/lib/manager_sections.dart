@@ -135,6 +135,51 @@ class VibManagerModuleHub extends StatelessWidget {
   }
 }
 
+// One shared menu presentation for both the dashboard modules and the legacy
+// Settings navigation. Icons use the same metallic shader as the dashboard.
+class VibGoldMenuTile extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final VoidCallback onTap;
+  const VibGoldMenuTile({super.key, required this.title, required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => VibGoldPanel(
+    radius: 16,
+    thickness: 1.6,
+    child: Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Row(children: [
+                homeGoldIcon(icon, size: 30),
+                const SizedBox(width: 12),
+                Expanded(child: Text(title,
+                  style: const TextStyle(
+                    color: Colors.white, fontSize: 19,
+                    fontWeight: FontWeight.w900, height: 1.25),
+                  softWrap: true,
+                )),
+                const SizedBox(width: 8),
+                homeGoldIcon(Icons.chevron_left, size: 24),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class VibManagerSectionPage extends StatelessWidget {
   final VibManagerSection section;
   const VibManagerSectionPage({super.key, required this.section});
@@ -145,40 +190,11 @@ class VibManagerSectionPage extends StatelessWidget {
     separatorBuilder: (_, __) => const SizedBox(height: 8),
     itemBuilder: (context, index) {
       final action = section.actions[index];
-      return VibGoldPanel(
-        radius: 16,
-        thickness: 1.6,
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: ValueKey('vib-action-${section.id}-$index'),
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => action.run(context),
-            child: Directionality(
-              textDirection: TextDirection.rtl,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 64),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  child: Row(children: [
-                    homeGoldIcon(action.icon, size: 30),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(action.title,
-                      style: const TextStyle(
-                        color: Colors.white, fontSize: 19,
-                        fontWeight: FontWeight.w900, height: 1.25),
-                      softWrap: true,
-                    )),
-                    const SizedBox(width: 8),
-                    homeGoldIcon(Icons.chevron_left, size: 24),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        ),
+      return VibGoldMenuTile(
+        key: ValueKey('vib-action-${section.id}-$index'),
+        title: action.title,
+        icon: action.icon,
+        onTap: () => action.run(context),
       );
     },
   );

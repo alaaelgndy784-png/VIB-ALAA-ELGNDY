@@ -278,7 +278,7 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
   Widget amount(String label, String value, {bool strong = false, bool negative = false}) =>
     Container(margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-      decoration: strong ? BoxDecoration(color: const Color(0xFF141B25),
+      decoration: strong ? BoxDecoration(color: const Color(0xFF15120C),
         border: Border.all(color: gold.withValues(alpha: .45)),
         borderRadius: BorderRadius.circular(9)) : null,
       child: Row(children: [

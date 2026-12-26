@@ -106,7 +106,7 @@ class EmployeeSaleEntryBalanceStrip extends StatelessWidget {
     return Container(
       key:const ValueKey('staff-sale-entry-balances'),
       padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
-      decoration:const BoxDecoration(color:Color(0xFF142235)),
+      decoration:const BoxDecoration(color:Color(0xFF15120C)),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[
           Expanded(child:Text(name.isEmpty ? 'العميل: لم يتم اختياره' : 'العميل: $name',
@@ -145,7 +145,7 @@ class EmployeeSaleCheckoutSummary extends StatelessWidget {
       ]));
     return Card(
       key:const ValueKey('employee-sale-checkout-review'),
-      color:const Color(0xFF17212C),
+      color:const Color(0xFF242015),
       margin:const EdgeInsets.fromLTRB(6,6,6,10),
       child:Padding(padding:const EdgeInsets.all(10),
         child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -306,10 +306,10 @@ class _InvoiceProductSearchListState extends State<InvoiceProductSearchList> {
             return InkWell(key:ValueKey('product-choice-${product.id}'),onTap:()=>widget.onSelect(product.id),
               borderRadius:BorderRadius.circular(10),
               child:Container(padding:const EdgeInsets.symmetric(vertical:8,horizontal:8),
-                decoration:BoxDecoration(color:const Color(0xFF102A43),borderRadius:BorderRadius.circular(10)),
+                decoration:BoxDecoration(color:const Color(0xFF242015),borderRadius:BorderRadius.circular(10)),
                 child:Row(textDirection:TextDirection.rtl,children:[
                   Container(width:28,height:28,alignment:Alignment.center,
-                    decoration:BoxDecoration(color:const Color(0xFF174A7E),borderRadius:BorderRadius.circular(8)),
+                    decoration:BoxDecoration(color:const Color(0xFF76500D),borderRadius:BorderRadius.circular(8)),
                     child:Text('${index+1}'.replaceAllMapped(RegExp(r'\d'),(match)=>String.fromCharCode(0x0660+int.parse(match[0]!))),
                       style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.bold))),
                   const SizedBox(width:8),
@@ -386,7 +386,7 @@ class InvoiceCompactTableLine extends StatelessWidget {
           Expanded(flex:2,child:InkWell(onTap:onEdit,
             child:value('$q',const Color(0xFFFFF59D)))),
           Expanded(flex:3,child:InkWell(onTap:onEdit,
-            child:value((p*q).toStringAsFixed(2),const Color(0xFF90CAF9)))),
+            child:value((p*q).toStringAsFixed(2),const Color(0xFFFFE69A)))),
           Expanded(flex:3,child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),
             child:TextField(key:ValueKey('purchase-sale-price-$number'),controller:sellingPrice,
               enabled:sellingPriceEditable,textAlign:TextAlign.center,
@@ -428,7 +428,7 @@ class InvoiceCompactReadOnlyLine extends StatelessWidget {
           Expanded(flex:5,child:Text(name,textDirection:TextDirection.rtl,style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
           Expanded(flex:3,child:value(price.toStringAsFixed(2),background:const Color(0xFFFFF0CF))),
           Expanded(flex:2,child:value('$quantity',background:const Color(0xFFFFF59D))),
-          Expanded(flex:3,child:value((price*quantity).toStringAsFixed(2),background:const Color(0xFF90CAF9))),
+          Expanded(flex:3,child:value((price*quantity).toStringAsFixed(2),background:const Color(0xFFFFE69A))),
           SizedBox(width:44,child:onDelete == null ? const SizedBox.shrink() : TextButton(
             key:ValueKey('remove-draft-invoice-line-$number'),
             style:TextButton.styleFrom(foregroundColor:homeGold,

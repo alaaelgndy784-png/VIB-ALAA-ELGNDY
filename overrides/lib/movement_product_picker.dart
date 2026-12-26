@@ -114,7 +114,7 @@ class _VibMovementProductPickerListState
                 },
               ),
               filled: true,
-              fillColor: const Color(0xFF282D39),
+              fillColor: const Color(0xFF242015),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(11),
                 borderSide: const BorderSide(color: Colors.white24)),

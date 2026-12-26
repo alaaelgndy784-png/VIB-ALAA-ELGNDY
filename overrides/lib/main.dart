@@ -191,8 +191,9 @@ class _VibBootstrapState extends State<VibBootstrap> {
 }
 
 const gold = Color(0xFFD6AC55);
-const vibBlue = Color(0xFF64B5F6);
-const vibNeonBlue = Color(0xFF00E5FF);
+// Legacy color names retained for old widgets; both now use VIB gold.
+const vibBlue = Color(0xFFFFD66E);
+const vibNeonBlue = Color(0xFFFFD66E);
 const vibNeon = Color(0xFFFFD66E);
 const vibRed = Color(0xFFFF6B6B);
 final db = FirebaseFirestore.instance;
@@ -546,14 +547,14 @@ class VibApp extends StatelessWidget {
       iconTheme: const IconThemeData(color: gold),
       inputDecorationTheme: const InputDecorationTheme(labelStyle: TextStyle(color:homeGold,fontWeight:FontWeight.w700),hintStyle:TextStyle(color:Colors.white,fontWeight:FontWeight.w700),errorStyle:TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF050D19),
-        indicatorColor: const Color(0xFF102D67),
+        backgroundColor: const Color(0xFF080808),
+        indicatorColor: const Color(0xFF3B2A10),
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF247BFF), width: 1),
+          side: const BorderSide(color: Color(0xFFD6AC55), width: 1),
         ),
         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-          color: states.contains(WidgetState.selected) ? const Color(0xFF66B8FF) : const Color(0xFF8795AA),
+          color: states.contains(WidgetState.selected) ? const Color(0xFFFFD66E) : const Color(0xFFD6AC55),
         )),
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
           color: states.contains(WidgetState.selected) ? homeGold : Colors.white,
@@ -1054,7 +1055,7 @@ class _LoginPageState extends State<LoginPage> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF030B17),
+    backgroundColor: const Color(0xFF080808),
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -1067,11 +1068,11 @@ class _LoginPageState extends State<LoginPage> {
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF0D1B2D), Color(0xFF06101C)],
+                  colors: [Color(0xFF17130C), Color(0xFF080808)],
                 ),
                 borderRadius: BorderRadius.circular(26),
-                border: Border.all(color: const Color(0xFF174B84), width: 1.1),
-                boxShadow: const [BoxShadow(color: Color(0x33247BFF), blurRadius: 24)],
+                border: Border.all(color: const Color(0xFF9B741E), width: 1.1),
+                boxShadow: const [BoxShadow(color: Color(0x33D6AC55), blurRadius: 24)],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1116,13 +1117,13 @@ class _LoginPageState extends State<LoginPage> {
                     textDirection: TextDirection.ltr,
                     decoration: InputDecoration(
                       labelText: 'رقم الهاتف المصري',
-                      prefixIcon: const Icon(Icons.phone_android_rounded, color: Color(0xFF76B7FF)),
+                      prefixIcon: const Icon(Icons.phone_android_rounded, color: Color(0xFFFFD66E)),
                       filled: true,
-                      fillColor: const Color(0xFF071321),
+                      fillColor: const Color(0xFF15120C),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: Color(0xFF29425F))),
+                        borderSide: const BorderSide(color: Color(0xFF76500D))),
                       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: Color(0xFF2587FF), width: 1.4)),
+                        borderSide: const BorderSide(color: Color(0xFFD6AC55), width: 1.4)),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -1133,13 +1134,13 @@ class _LoginPageState extends State<LoginPage> {
                     textDirection: TextDirection.ltr,
                     decoration: InputDecoration(
                       labelText: 'الرقم السري',
-                      prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF76B7FF)),
+                      prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFFFFD66E)),
                       filled: true,
-                      fillColor: const Color(0xFF071321),
+                      fillColor: const Color(0xFF15120C),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: Color(0xFF29425F))),
+                        borderSide: const BorderSide(color: Color(0xFF76500D))),
                       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(color: Color(0xFF2587FF), width: 1.4)),
+                        borderSide: const BorderSide(color: Color(0xFFD6AC55), width: 1.4)),
                     ),
                   ),
                   if (error != null) ...[
@@ -1158,13 +1159,13 @@ class _LoginPageState extends State<LoginPage> {
                     child: FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: gold,
-                        foregroundColor: const Color(0xFF12151C),
+                        foregroundColor: const Color(0xFF151515),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                       ),
                       onPressed: busy ? null : () => login(create: false),
                       child: busy
-                          ? const SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF12151C)))
+                          ? const SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF151515)))
                           : const Text('تسجيل الدخول'),
                     ),
                   ),
@@ -1180,12 +1181,12 @@ class _LoginPageState extends State<LoginPage> {
                     controlAffinity: ListTileControlAffinity.trailing,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 3),
                     dense: true,
-                    activeColor: const Color(0xFF56A8FF),
+                    activeColor: const Color(0xFFFFD66E),
                     title: const Text('نسخ نسخة احتياطية إلى Google Drive',
                       style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
                     subtitle: const Text('يظهر خيار Drive بعد دخول المدير',
                       style: TextStyle(color: Colors.white, fontSize: 11,fontWeight:FontWeight.w700)),
-                    secondary: const Icon(Icons.cloud_upload_outlined, color: Color(0xFF56A8FF), size: 21),
+                    secondary: const Icon(Icons.cloud_upload_outlined, color: Color(0xFFFFD66E), size: 21),
                   ),
                   SwitchListTile(
                     value: playLoginChime,
@@ -1207,7 +1208,7 @@ class _LoginPageState extends State<LoginPage> {
                     subtitle: const Text('اختار نغمة رسالة قصيرة؛ تشتغل مرة واحدة بعد فتح المدير.'),
                     onTap: () => vibChooseManagerRingtone(context),
                   ),
-                  const Divider(color: Color(0x332B4967), height: 15),
+                  const Divider(color: Color(0x3376500D), height: 15),
                   TextButton.icon(
                     onPressed: busy ? null : recoverPasswordByBiometric,
                     icon: const Icon(Icons.fingerprint, size: 20),
@@ -1275,15 +1276,20 @@ final homeGoldButtonStyle=OutlinedButton.styleFrom(
   backgroundColor:const Color(0xFF100E08),
   minimumSize:const Size(0,48),padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
   textStyle:const TextStyle(fontWeight:FontWeight.w800,fontSize:15));
-const managerNavy = Color(0xFF030B17);
-const managerSurface = Color(0xFF091726);
-const managerBorder = Color(0xFF263B56);
+const managerNavy = Color(0xFF080808);
+const managerSurface = Color(0xFF15120C);
+const managerBorder = Color(0xFF76500D);
 ThemeData managerTheme(BuildContext context) => Theme.of(context).copyWith(
   scaffoldBackgroundColor:Colors.black,
   colorScheme:Theme.of(context).colorScheme.copyWith(surface:const Color(0xFF151515),primary:homeGold,secondary:homeGold,
     onSurface:Colors.white,onSurfaceVariant:Colors.white),
-  appBarTheme:const AppBarTheme(backgroundColor:Colors.black,foregroundColor:homeGold,centerTitle:true,elevation:0),
+  appBarTheme:const AppBarTheme(backgroundColor:Colors.black,foregroundColor:homeGold,centerTitle:true,elevation:0,
+    titleTextStyle:TextStyle(color:homeGold,fontSize:22,fontWeight:FontWeight.w900)),
   cardTheme:const CardThemeData(color:Color(0xFF151515),elevation:0),
+  iconTheme:const IconThemeData(color:homeGold),
+  listTileTheme:const ListTileThemeData(iconColor:homeGold,textColor:Colors.white,
+    titleTextStyle:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900),
+    subtitleTextStyle:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
 );
 
 class OfflineCacheNotice extends StatelessWidget {
@@ -1950,7 +1956,7 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
             DashboardMetric(label: 'إجمالي المبيعات', collection: 'sales', valueField: 'total', actorId: widget.actorId, selectedDay: metricDay,
               accent: gold, icon: Icons.monetization_on_outlined),
             DashboardMetric(label: 'عدد الفواتير', collection: 'sales', valueField: 'total', actorId: widget.actorId, selectedDay: metricDay,
-              accent: const Color(0xFF55B8FF), icon: Icons.description_outlined, count: true),
+              accent: const Color(0xFFFFD66E), icon: Icons.description_outlined, count: true),
             DashboardMetric(label: 'المحصل اليوم', collection: 'receipts', valueField: 'amount', actorId: widget.actorId, selectedDay: metricDay,
               accent: const Color(0xFFD6AC55), icon: Icons.volunteer_activism_outlined),
           ];
@@ -2046,7 +2052,7 @@ class DashboardWelcome extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(17),
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF17263A), Color(0xFF07111E)]),
+              colors: [Color(0xFF242015), Color(0xFF080808)]),
             border: Border.all(color: gold.withValues(alpha: .35), width: 1),
           ),
           child: Stack(alignment: Alignment.center, children: [
@@ -2216,17 +2222,17 @@ class DashboardRecentSales extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF071321),
+        color: const Color(0xFF15120C),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF253750)),
+        border: Border.all(color: const Color(0xFF76500D)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 7),
           child: Row(children: [
             Container(width: 31, height: 31,
-              decoration: BoxDecoration(color: const Color(0xFF0D1C30), borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: const Color(0xFF35435A))),
+              decoration: BoxDecoration(color: const Color(0xFF242015), borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: const Color(0xFF76500D))),
               child: const Icon(Icons.access_time_rounded, color: gold, size: 19)),
             const SizedBox(width: 8),
             Expanded(child: Text(owner ? 'آخر المعاملات' : 'آخر النشاط',
@@ -2245,8 +2251,8 @@ class DashboardRecentSales extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFF667386)),
-                  color: const Color(0xFF101D31),
+                  border: Border.all(color: const Color(0xFF9B741E)),
+                  color: const Color(0xFF242015),
                 ),
                 child: const Row(mainAxisSize: MainAxisSize.min, children: [
                   Text('عرض الكل', style: TextStyle(color: homeGold, fontSize: 12, fontWeight: FontWeight.w700)),
@@ -2310,7 +2316,7 @@ class DashboardActivity {
 
   Color statusColor({required bool owner}) {
     final value = status(owner: owner);
-    return value == 'إرسال للمدير' ? const Color(0xFF2587FF) : const Color(0xFFFFD66E);
+    return value == 'إرسال للمدير' ? const Color(0xFFD6AC55) : const Color(0xFFFFD66E);
   }
 }
 
@@ -2327,7 +2333,7 @@ class DashboardActivityRow extends StatelessWidget {
     final color = activity.statusColor(owner: owner);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x332B3A50)))),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x3376500D)))),
       child: Row(children: [
         Icon(activity.icon, color: activity.accent, size: 30),
         const SizedBox(width: 10),
@@ -2416,7 +2422,7 @@ class ManagerProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(child: SingleChildScrollView(padding:const EdgeInsets.all(24),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const CircleAvatar(radius: 38, backgroundColor: Color(0xFF17283E),
+      const CircleAvatar(radius: 38, backgroundColor: Color(0xFF242015),
         child: Icon(Icons.person_outline, color: gold, size: 42)),
       const SizedBox(height: 14),
       Text(name.isEmpty ? 'المدير' : name, style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 20)),
@@ -3942,33 +3948,32 @@ Future<void> deleteEmployee(BuildContext context,String id,Map<String,dynamic> d
 
 class Management extends StatelessWidget {
   const Management({super.key});
-  Widget option(BuildContext context, String title, IconData icon, Widget page, {bool highlight = false}) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Material(color: managerSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: highlight ? vibNeon : const Color(0xFF174B84), width: highlight ? 1.5 : 1)),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-        leading: Icon(icon, color: vibBlue, size: 28),
-        title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
-        trailing: const Icon(Icons.chevron_left, color: Color(0xFFA7B8CE)),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Directionality(textDirection: TextDirection.rtl,
+  Widget option(BuildContext context, String title, IconData icon, Widget page) =>
+    Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: VibGoldMenuTile(
+        key: ValueKey('vib-management-$title'),
+        title: title,
+        icon: icon,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Directionality(
+          textDirection: TextDirection.rtl,
           child: Theme(data: managerTheme(context), child: Scaffold(appBar: AppBar(title: Text(title)), body: page))))),
-      )),
-  );
+      ),
+    );
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    option(context, 'حجم الخط', Icons.format_size_rounded, const VibFontSizePage(), highlight: true),
-    option(context, 'الموظفون والصلاحيات', Icons.groups_outlined, const Staff(), highlight: true),
-    option(context, 'تحصيلات الموظفين', Icons.account_balance_wallet_outlined, const EmployeeCollections(), highlight: true),
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
+    option(context, 'حجم الخط', Icons.format_size_rounded, const VibFontSizePage()),
+    option(context, 'الموظفون والصلاحيات', Icons.groups_outlined, const Staff()),
+    option(context, 'تحصيلات الموظفين', Icons.account_balance_wallet_outlined, const EmployeeCollections()),
     option(context, 'الفروع والمخزون', Icons.storefront_outlined, const Branches()),
     option(context, 'جرد المخزون', Icons.inventory_2_outlined, const InventoryAudit()),
     option(context, 'مراجعة سلامة الحسابات والمخزون', Icons.fact_check_outlined, const ManagerIntegrityPage()),
-    option(context, 'نواقص المخزون وطلبات الشراء', Icons.playlist_add_check, const StockReorderPage(), highlight: true),
+    option(context, 'نواقص المخزون وطلبات الشراء', Icons.playlist_add_check, const StockReorderPage()),
     option(context, 'عرض فواتير المبيعات', Icons.receipt_long_outlined, const InvoiceHistoryPage(type: 'sales')),
     option(context, 'عرض فواتير المشتريات', Icons.shopping_bag_outlined, const InvoiceHistoryPage(type: 'purchases')),
     option(context, 'إرجاع فاتورة مبيعات', Icons.assignment_return, const InvoiceReturnPage(type: 'sales')),
     option(context, 'إرجاع فاتورة مشتريات', Icons.assignment_return_outlined, const InvoiceReturnPage(type: 'purchases')),
-    option(context, 'فواتير المرتجع – طباعة وإرسال', Icons.receipt_long, const ReturnInvoicesPage(), highlight: true),
+    option(context, 'فواتير المرتجع – طباعة وإرسال', Icons.receipt_long, const ReturnInvoicesPage()),
     option(context, 'جيديا — روابط الدفع بالكارت', Icons.credit_card, const GeideaPayments()),
     option(context, 'الصندوق', Icons.account_balance_wallet_outlined, const CashBox()),
     option(context, 'المصروفات', Icons.receipt_long_outlined, const Expenses()),
@@ -3977,12 +3982,13 @@ class Management extends StatelessWidget {
     option(context, 'سجل حركات الحسابات', Icons.history, const AccountMovements()),
     option(context, 'الإعدادات والطباعة', Icons.settings_outlined, const AppSettings()),
     option(context, 'معالجة البيانات', Icons.cleaning_services_outlined, const DataMaintenancePage()),
-    Padding(padding: const EdgeInsets.only(bottom: 10), child: Material(color: const Color(0xFF30283B),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFF594051))),
-      child: ListTile(leading: const Icon(Icons.restart_alt, color: Colors.redAccent),
-        title: const Text('تصفير البرنامج', style: TextStyle(color: homeGold, fontWeight: FontWeight.w700)),
-        trailing: const Icon(Icons.chevron_left, color: Colors.redAccent), onTap: () => resetProgram(context)))),
-    ListTile(leading: const Icon(Icons.logout, color: Color(0xFFA7B8CE)), title: const Text('تسجيل الخروج'),
+    // Keep the existing red confirmation dialog; do not change the reset logic.
+    Padding(padding: const EdgeInsets.only(bottom: 8), child: VibGoldMenuTile(
+      key: const ValueKey('vib-management-تصفير البرنامج'),
+      icon: Icons.restart_alt, title: 'تصفير البرنامج', onTap: () => resetProgram(context))),
+    VibGoldMenuTile(
+      key: const ValueKey('vib-management-تسجيل الخروج'),
+      icon: Icons.logout, title: 'تسجيل الخروج',
       onTap: () => FirebaseAuth.instance.signOut()),
   ]);
 }
@@ -4100,9 +4106,9 @@ class _ExpensesState extends State<Expenses> {
         margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF081526),
+          color: const Color(0xFF15120C),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFF315681))),
+          border: Border.all(color: const Color(0xFF9B741E))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             const Icon(Icons.filter_alt_outlined, color: vibNeon, size: 20),
@@ -4125,7 +4131,7 @@ class _ExpensesState extends State<Expenses> {
           Expanded(child: FilledButton.icon(
             onPressed: () => expenseDialog(context),
             style: FilledButton.styleFrom(backgroundColor: vibNeon,
-              foregroundColor: const Color(0xFF081526),
+              foregroundColor: const Color(0xFF15120C),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
             icon: const Icon(Icons.add_circle_outline),
             label: const FittedBox(fit: BoxFit.scaleDown,
@@ -4162,7 +4168,7 @@ class _ExpensesState extends State<Expenses> {
               margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFF0B2432),
+                color: const Color(0xFF242015),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: vibNeon, width: 1.2)),
               child: Row(children: [
@@ -4206,9 +4212,9 @@ class _ExpensesState extends State<Expenses> {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0B1D33),
+                      color: const Color(0xFF15120C),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF315681))),
+                      border: Border.all(color: const Color(0xFF9B741E))),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Row(children: [
                         const Icon(Icons.payments_outlined,
@@ -5352,11 +5358,11 @@ class _PurchaseInvoiceLineState extends State<PurchaseInvoiceLine> {
             onTapAlwaysCalled:true,onTap:()=>selectInvoiceNumberText(_total),
             style:TextStyle(fontSize:13,fontWeight:FontWeight.bold,color:staffApp ? Colors.white : homeGold),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(filled:staffApp,fillColor:staffApp ? const Color(0xFF1565C0) : null,labelText: 'الإجمالي', errorText: _totalError,
+            decoration: InputDecoration(filled:staffApp,fillColor:staffApp ? const Color(0xFF544100) : null,labelText: 'الإجمالي', errorText: _totalError,
               floatingLabelBehavior: FloatingLabelBehavior.always, labelStyle: const TextStyle(fontSize: 11,fontWeight:FontWeight.w700),
               isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
               border: const OutlineInputBorder()), onChanged: _costFromTotal,
-          ) : Container(padding:const EdgeInsets.all(5),decoration:BoxDecoration(color:staffApp ? const Color(0xFF1565C0) : null,borderRadius:BorderRadius.circular(5)),child:Column(children: [
+          ) : Container(padding:const EdgeInsets.all(5),decoration:BoxDecoration(color:staffApp ? const Color(0xFF544100) : null,borderRadius:BorderRadius.circular(5)),child:Column(children: [
             const Text('الإجمالي', style: TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
             FittedBox(fit: BoxFit.scaleDown, child: Text(total.toStringAsFixed(2),
               style:TextStyle(fontSize:14,fontWeight:FontWeight.bold,color:staffApp ? Colors.white : homeGold))),
@@ -5992,7 +5998,7 @@ class AccountMovements extends StatelessWidget {
           }
           return ListView(padding:const EdgeInsets.all(8),children:[
             SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              pane('فواتير المبيعات',sales,Colors.lightBlueAccent,'sale'),pane('فواتير المشتريات',purchases,Colors.orangeAccent,'purchase')
+              pane('فواتير المبيعات',sales,homeGold,'sale'),pane('فواتير المشتريات',purchases,Colors.orangeAccent,'purchase')
             ])),
             Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               const Text('إجمالي الحركة خلال الفترة المعروضة',style:TextStyle(color:homeGold,fontWeight:FontWeight.bold,fontSize:18)),
@@ -7236,7 +7242,7 @@ class SupplierPaymentVouchers extends StatelessWidget {
               builder:(context,busy,_) => FilledButton.icon(
                 key:const ValueKey('supplier-payment-number-old-vouchers'),
                 style:FilledButton.styleFrom(
-                  backgroundColor:vibNeon,foregroundColor:const Color(0xFF081526),
+                  backgroundColor:vibNeon,foregroundColor:const Color(0xFF15120C),
                   padding:const EdgeInsets.symmetric(vertical:12,horizontal:10)),
                 onPressed: busy || legacySnap.data!.metadata.isFromCache ||
                     legacySnap.data!.metadata.hasPendingWrites ||
@@ -9632,7 +9638,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
       padding:const EdgeInsets.symmetric(horizontal:4,vertical:8),
       alignment:Alignment.center,
       decoration:BoxDecoration(
-        color:tint,border:Border.all(color:heading?const Color(0xFF283B46):const Color(0xFFB8C3CE),width:.5)),
+        color:tint,border:Border.all(color:heading?const Color(0xFF302510):const Color(0xFFBAA57C),width:.5)),
       child:Text(value,textAlign:TextAlign.center,maxLines:3,
         overflow:TextOverflow.ellipsis,
         style:TextStyle(color:heading?Colors.white:Colors.black,
@@ -9640,7 +9646,7 @@ class _ItemMovementReportState extends State<ItemMovementReport> {
   Widget _ledgerTableRow({required String date,required String incoming,
       required String outgoing,required String balance,required String description,
       bool heading=false,bool opening=false,bool alternate=false}) {
-    final base=heading?const Color(0xFF283B46):alternate?const Color(0xFFF1F4F7):Colors.white;
+    final base=heading?const Color(0xFF302510):alternate?const Color(0xFFFFF9EB):Colors.white;
     // Keep all five columns visible on a phone; don't bury half the report
     // behind horizontal scrolling. The description stays wider than numbers.
     return LayoutBuilder(builder:(context,constraints) {
@@ -10037,7 +10043,7 @@ class ChatShortcut extends StatelessWidget {
     Widget button(bool unread) {
       final icon = Stack(clipBehavior:Clip.none,children:[
         const Icon(Icons.chat_bubble_outline,color:gold),
-        if(unread)const Positioned(top:-7,right:-8,child:Icon(Icons.notifications_active,size:16,color:Colors.lightBlueAccent)),
+        if(unread)const Positioned(top:-7,right:-8,child:Icon(Icons.notifications_active,size:16,color:homeGold)),
       ]);
       return showLabel
           ? TextButton.icon(onPressed: () => openStaffChat(context, owner: owner, initialDraft: initialDraft), icon: icon,
@@ -10084,7 +10090,7 @@ class StaffChatInbox extends StatelessWidget {
             return Card(child: ListTile(
               leading: Stack(clipBehavior:Clip.none,children:[
                 CircleAvatar(backgroundColor:vibBlue.withValues(alpha:.14),child:const Icon(Icons.person_outline,color:vibBlue)),
-                if(unread)const Positioned(top:-7,right:-8,child:Icon(Icons.notifications_active,size:16,color:Colors.lightBlueAccent)),
+                if(unread)const Positioned(top:-7,right:-8,child:Icon(Icons.notifications_active,size:16,color:homeGold)),
               ]),
               title: Text(name), subtitle: Text('${thread?['lastText'] ?? 'ابدأ محادثة مع الموظف'}', maxLines: 2, overflow: TextOverflow.ellipsis),
               trailing: Row(mainAxisSize:MainAxisSize.min,children:[
