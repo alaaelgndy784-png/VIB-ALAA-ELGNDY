@@ -40,7 +40,9 @@ void main(){
         tiles:VibGoldDashboard(showHeader:false,sections:sections,onOpen:(s)=>tapped.add(s.id)),
       ))));
     await tester.pump();
-    expect(find.text('علاء الجندي'),findsOneWidget);
+    expect(find.text('ALAA ELGNDY'),findsOneWidget);
+    expect(find.text('132-148'),findsOneWidget);
+    expect(find.text('482-117-702'),findsOneWidget);
     expect(tester.getTopLeft(find.byKey(const ValueKey('vib-gold-manager-header'))).dy,
       lessThan(tester.getTopLeft(find.byKey(const ValueKey('summary'))).dy));
     expect(tester.getTopLeft(find.byKey(const ValueKey('summary'))).dy,
@@ -53,6 +55,39 @@ void main(){
     }
     expect(tapped,sections.map((s)=>s.id).toList());
     expect(tester.takeException(),isNull);
+  });
+  testWidgets('compact dates and owner details fit narrow and wide displays', (tester) async {
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final clicked=<String>[];
+    for(final width in [320.0,360.0,564.0]){
+      tester.view.physicalSize=Size(width,800);
+      await tester.pumpWidget(MaterialApp(home:Scaffold(body:Directionality(
+        textDirection:TextDirection.rtl,
+        child:Column(children:[
+          const VibGoldHeader(),
+          Padding(padding:const EdgeInsets.all(16),child:VibCompactDashboardDateRange(
+            from:DateTime(2026,12,25),to:DateTime(2026,12,26),
+            onFrom:()=>clicked.add('from'),onTo:()=>clicked.add('to'))),
+        ]),
+      ))));
+      await tester.pump();
+      expect(find.text('ALAA ELGNDY'),findsOneWidget);
+      expect(find.text('سجل تجاري:'),findsOneWidget);
+      expect(find.text('132-148'),findsOneWidget);
+      expect(find.text('بطاقة ضريبية:'),findsOneWidget);
+      expect(find.text('482-117-702'),findsOneWidget);
+      expect(find.text('25/12/2026'),findsOneWidget);
+      expect(find.text('26/12/2026'),findsOneWidget);
+      final from=find.byKey(const ValueKey('dashboard-from-date'));
+      final to=find.byKey(const ValueKey('dashboard-to-date'));
+      expect(tester.getSize(from).height,lessThanOrEqualTo(42));
+      expect(tester.getSize(to).height,lessThanOrEqualTo(42));
+      await tester.tap(from);await tester.tap(to);
+      expect(tester.takeException(),isNull);
+    }
+    expect(clicked,['from','to','from','to','from','to']);
   });
   test('application body, labels and titles have clear heavy weights',(){
     final theme=vibReadableTextTheme(ThemeData.dark().textTheme);
@@ -79,7 +114,7 @@ void main(){
             Expanded(child:Column(children:[vibDashboardMetricLabel(label),vibDashboardMetricAmount('-1234567.89',Colors.amber)])),
         ])),
       ])))));
-    expect(tester.widget<Text>(find.text('المبيعات')).style!.fontWeight,FontWeight.w800);
+    expect(tester.widget<Text>(find.text('المبيعات')).style!.fontWeight,FontWeight.w900);
     expect(tester.widget<Text>(find.text('اعتماد\nالفواتير')).style!.fontWeight,FontWeight.w900);
     await tester.tap(find.text('اعتماد\nالفواتير'));
     await tester.tap(find.text('اعتماد\nالسندات'));

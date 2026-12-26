@@ -48,16 +48,36 @@ class VibStaffAccessGate extends StatelessWidget {
 // misspelled name with live text and keep the original metallic title.
 class VibGoldManagerName extends StatelessWidget {
   final double scale;
-  const VibGoldManagerName({super.key,required this.scale});
+  final bool showBusinessDetails;
+  const VibGoldManagerName({super.key,required this.scale,this.showBusinessDetails=false});
   @override Widget build(BuildContext context)=>ColoredBox(color:Colors.black,
-    child:Center(child:ShaderMask(
-      shaderCallback:(rect)=>const LinearGradient(
-        begin:Alignment.topCenter,end:Alignment.bottomCenter,
-        colors:[Color(0xFFFFF7C7),Color(0xFFFFD755),Color(0xFFA36300),Color(0xFFFFE990)]
-      ).createShader(rect),
-      child:Text('علاء الجندي',textAlign:TextAlign.center,textScaler:TextScaler.noScaling,
-        style:TextStyle(color:Colors.white,fontSize:54*scale,fontWeight:FontWeight.bold,height:1.1)),
-    )));
+    child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      ShaderMask(
+        shaderCallback:(rect)=>const LinearGradient(
+          begin:Alignment.topCenter,end:Alignment.bottomCenter,
+          colors:[Color(0xFFFFF7C7),Color(0xFFFFD755),Color(0xFFA36300),Color(0xFFFFE990)]
+        ).createShader(rect),
+        child:Text('ALAA ELGNDY',textAlign:TextAlign.center,
+          textDirection:TextDirection.ltr,textScaler:TextScaler.noScaling,
+          style:TextStyle(color:Colors.white,fontSize:54*scale,fontWeight:FontWeight.w900,
+            letterSpacing:1.2*scale,height:1.1)),
+      ),
+      if(showBusinessDetails)...[
+        SizedBox(height:8*scale),
+        _registrationLine('سجل تجاري','132-148'),
+        SizedBox(height:4*scale),
+        _registrationLine('بطاقة ضريبية','482-117-702'),
+      ],
+    ])));
+  Widget _registrationLine(String label,String value)=>Row(
+    mainAxisSize:MainAxisSize.min,textDirection:TextDirection.rtl,children:[
+      Text('$label:',textDirection:TextDirection.rtl,textScaler:TextScaler.noScaling,
+        style:TextStyle(color:homeGold,fontSize:32*scale,fontWeight:FontWeight.w900,height:1.15)),
+      SizedBox(width:12*scale),
+      Text(value,textDirection:TextDirection.ltr,textScaler:TextScaler.noScaling,
+        style:TextStyle(color:homeGold,fontSize:32*scale,fontWeight:FontWeight.w900,height:1.15)),
+    ]);
+
 }
 
 class VibGoldHeader extends StatelessWidget {
@@ -67,16 +87,50 @@ class VibGoldHeader extends StatelessWidget {
       constraints:const BoxConstraints(maxWidth:620),
       child:LayoutBuilder(builder:(context,box){
         final scale=box.maxWidth/940;
-        return SizedBox(width:box.maxWidth,height:330*scale,
+        return SizedBox(width:box.maxWidth,height:382*scale,
           child:Stack(clipBehavior:Clip.hardEdge,children:[
             Positioned(left:0,right:0,top:0,height:1672*scale,
               child:Image.asset('assets/vib-gold-dashboard.webp',fit:BoxFit.fill,
                 excludeFromSemantics:true,filterQuality:FilterQuality.high)),
-            Positioned(left:0,right:0,top:215*scale,height:115*scale,
-              child:VibGoldManagerName(scale:scale)),
+            Positioned(left:0,right:0,top:215*scale,height:167*scale,
+              child:VibGoldManagerName(scale:scale,showBusinessDetails:true)),
           ]));
       }),
     )));
+}
+
+// Compact date selectors keep the same callbacks and full date values.
+class VibCompactDashboardDateRange extends StatelessWidget {
+  final DateTime from,to;
+  final VoidCallback onFrom,onTo;
+  const VibCompactDashboardDateRange({super.key,required this.from,required this.to,
+    required this.onFrom,required this.onTo});
+  Widget _date(String label,DateTime date,IconData icon,VoidCallback onTap,String key)=>
+    Expanded(child:OutlinedButton(
+      key:ValueKey(key),
+      style:OutlinedButton.styleFrom(
+        foregroundColor:homeGold,backgroundColor:const Color(0xFF100E08),
+        side:const BorderSide(color:homeGold,width:2.2),
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13)),
+        minimumSize:const Size(0,38),
+        padding:const EdgeInsets.symmetric(horizontal:5,vertical:4),
+        visualDensity:VisualDensity.compact,
+        tapTargetSize:MaterialTapTargetSize.shrinkWrap),
+      onPressed:onTap,
+      child:FittedBox(fit:BoxFit.scaleDown,child:Row(mainAxisSize:MainAxisSize.min,
+        textDirection:TextDirection.rtl,children:[
+          Icon(icon,size:14),
+          const SizedBox(width:4),
+          Text(label,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900)),
+          const SizedBox(width:4),
+          Text(DateFormat('dd/MM/yyyy').format(date),textDirection:TextDirection.ltr,
+            style:const TextStyle(fontSize:14,fontWeight:FontWeight.w900)),
+        ]))));
+  @override Widget build(BuildContext context)=>Row(children:[
+    _date('من',from,Icons.event,onFrom,'dashboard-from-date'),
+    const SizedBox(width:6),
+    _date('إلى',to,Icons.event_available,onTo,'dashboard-to-date'),
+  ]);
 }
 
 // The layout is independent of Firestore so its order is widget-testable.

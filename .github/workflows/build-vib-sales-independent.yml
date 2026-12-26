@@ -43,7 +43,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        app: [manager, staff]
+        app: [manager]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -184,12 +184,12 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          VERSION=0.2.122
+          VERSION=0.2.123
           if [ "${{ matrix.app }}" = staff ]; then VERSION=0.2.67; fi
-          sed -i -E 's/versionCode = .*/versionCode = 26122/' android/app/build.gradle.kts
+          sed -i -E 's/versionCode = .*/versionCode = 26123/' android/app/build.gradle.kts
           sed -i -E "s/versionName = .*/versionName = \"$VERSION\"/" android/app/build.gradle.kts
-          grep -q 'versionCode = 26122' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=26122 --build-name="$VERSION"
+          grep -q 'versionCode = 26123' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=26123 --build-name="$VERSION"
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -198,9 +198,9 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            # Flutter arm64-v8a split adds 2000 to base build-number 26122.
-            grep -F "versionCode='28122'" <<< "$BADGING"
-            grep -F "versionName='0.2.122'" <<< "$BADGING"
+            # Flutter arm64-v8a split adds 2000 to base build-number 26123.
+            grep -F "versionCode='28123'" <<< "$BADGING"
+            grep -F "versionName='0.2.123'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -210,7 +210,7 @@ jobs:
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             BADGING="$($AAPT dump badging dist/VIB-SALES-STAFF.apk | head -n 1)"
             grep -F "name='com.alaa.vibsales.staffscan'" <<< "$BADGING"
-            grep -F "versionCode='28122'" <<< "$BADGING"
+            grep -F "versionCode='28123'" <<< "$BADGING"
             grep -F "versionName='0.2.67'" <<< "$BADGING"
             "$SIGNER" verify --print-certs dist/VIB-SALES-STAFF.apk > dist/signature-check.txt
             grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" dist/signature-check.txt
@@ -1600,7 +1600,7 @@ jobs:
 
   publish-manager-reference-workflow-verified:
     needs: build
-    if: github.ref == 'refs/heads/feature/manager-profit-loss-brand-0-2-115-20261223'
+    if: github.ref == 'refs/heads/feature/manager-profit-loss-brand-0-2-115-20261233'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -1612,7 +1612,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download vib-manager-0.2.114-business-modules-20261223 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
+          gh release download vib-manager-0.2.114-business-modules-20261233 --repo "$GITHUB_REPOSITORY" --pattern VIB-SALES-MANAGER.apk --dir previous
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           NEW=verified/VIB-SALES-MANAGER.apk
@@ -1636,7 +1636,7 @@ jobs:
       - name: Publish verified test update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.115-profit-loss-brand-20261223
+          tag_name: vib-manager-0.2.115-profit-loss-brand-20261233
           name: VIB manager 0.2.115 - Profit and loss statement and brand
           target_commitish: ${{ github.sha }}
           prerelease: true
@@ -1645,4 +1645,41 @@ jobs:
           files: |
             verified/VIB-SALES-MANAGER.apk
             verified/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+
+  publish-manager-compact-identity:
+    needs: [verify-rules, build]
+    if: github.ref == 'refs/heads/feature/manager-compact-identity-0-2-123-20261226'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VIB-SALES-MANAGER-APK
+          path: manager
+      - name: Validate update package and signature
+        run: |
+          set -euo pipefail
+          NEW=manager/VIB-SALES-MANAGER.apk
+          unzip -t "$NEW" >/dev/null
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          BADGING="$("$AAPT" dump badging "$NEW" | sed -n '1p')"
+          grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
+          grep -F "versionCode='28123'" <<< "$BADGING"
+          grep -F "versionName='0.2.123'" <<< "$BADGING"
+          "$SIGNER" verify --print-certs "$NEW" > manager/signature.txt
+          grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" manager/signature.txt
+          (cd manager && sha256sum VIB-SALES-MANAGER.apk > SHA256SUMS.txt)
+      - name: Publish signed manager update
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vib-manager-0.2.123-compact-identity-20261226
+          target_commitish: ${{ github.sha }}
+          name: VIB Manager 0.2.123 - Compact dashboard identity
+          prerelease: true
+          make_latest: false
+          body: "Manager dashboard appearance update based on 0.2.122: compact date controls, English owner name, business identity and heavier gold labels. No accounting, Firebase or employee app changes. Device installation not physically tested."
+          files: |
+            manager/VIB-SALES-MANAGER.apk
+            manager/SHA256SUMS.txt
           fail_on_unmatched_files: true

@@ -1299,7 +1299,7 @@ class OfflineCacheNotice extends StatelessWidget {
             snapshot.hasError ? 'تعذر التأكد من حالة المزامنة'
               : !snapshot.hasData ? 'جاري التحقق من المزامنة'
               : 'المزامنة متصلة',
-            style: const TextStyle(color: homeGold, fontSize: 11,fontWeight:FontWeight.w700))));
+            style: const TextStyle(color: homeGold, fontSize: 11,fontWeight:FontWeight.w900))));
         final pending=snapshot.data?.metadata.hasPendingWrites??false;
         return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
           stream:pendingSalesQuery(true).where('status',isEqualTo:'pending').snapshots(includeMetadataChanges:true),
@@ -1466,7 +1466,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ])),
           bottomNavigationBar: NavigationBarTheme(
             data:NavigationBarThemeData(labelTextStyle:WidgetStateProperty.resolveWith((states)=>
-              TextStyle(color:states.contains(WidgetState.selected)?homeGold:homeGold,fontSize:11,fontWeight:FontWeight.w700))),
+              TextStyle(color:homeGold,fontSize:11,fontWeight:FontWeight.w900))),
             child:NavigationBar(
             backgroundColor:Colors.black,
             indicatorColor:const Color(0xFF544100),
@@ -1640,7 +1640,7 @@ Widget vibDashboardMetricIcon(IconData symbol, Color accent) => SizedBox(
 Widget vibDashboardMetricLabel(String label,{Color color=homeGoldLabel})=>SizedBox(
   height:28,child:Center(child:FittedBox(fit:BoxFit.scaleDown,
     child:Text(label,textAlign:TextAlign.center,maxLines:1,
-      style:TextStyle(color:homeGold,fontWeight:FontWeight.w800,fontSize:15)))),
+      style:TextStyle(color:homeGold,fontWeight:FontWeight.w900,fontSize:15)))),
 );
 Widget vibDashboardMetricAmount(String value,Color color)=>FittedBox(fit:BoxFit.scaleDown,
   child:Text(value,maxLines:1,style:TextStyle(color:homeGold,fontSize:23,fontWeight:FontWeight.w900)),
@@ -1957,7 +1957,7 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
     final title = owner ? 'ملخص الفواتير' : 'ملخص اليوم';
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child:VibGoldPanel(radius:21,thickness:3.2,
+      child:VibGoldPanel(radius:21,thickness:3.6,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 0),
           child: Row(children: [
@@ -1970,34 +1970,16 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
               child:FittedBox(fit:BoxFit.scaleDown,child:Text(title,style:TextStyle(
                 color:owner?homeGold:Colors.white,fontWeight:FontWeight.w900,fontSize:21,
                 shadows:const [Shadow(color:Color(0xFF9C6A17),blurRadius:2,offset:Offset(0,1))]))))),
-            if (owner) TextButton(style:TextButton.styleFrom(foregroundColor:homeGold,textStyle:const TextStyle(fontWeight:FontWeight.w800,fontSize:15),padding:const EdgeInsets.symmetric(horizontal:4)),onPressed: () => setState(() {
+            if (owner) TextButton(style:TextButton.styleFrom(foregroundColor:homeGold,textStyle:const TextStyle(fontWeight:FontWeight.w900,fontSize:15),padding:const EdgeInsets.symmetric(horizontal:4)),onPressed: () => setState(() {
               selectedFrom = selectedTo = _dashboardStartOfDay();
             }), child: const Text('اليوم')),
             if(widget.onOpenNotice!=null) DashboardNoticeButton(onTap:widget.onOpenNotice!),
           ])),
         if (owner) Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 2),
-          child: Row(children: [
-            Expanded(child: OutlinedButton.icon(
-              style:homeGoldButtonStyle,
-              onPressed: () => _selectDate(from: true),
-              icon: const Icon(Icons.event, size: 16),
-              label: FittedBox(fit:BoxFit.scaleDown,child:Column(mainAxisSize:MainAxisSize.min,children:[
-                const Text('من تاريخ',style:TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
-                Text(DateFormat('dd/MM/yyyy').format(selectedFrom),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
-              ])),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton.icon(
-              style:homeGoldButtonStyle,
-              onPressed: () => _selectDate(from: false),
-              icon: const Icon(Icons.event_available, size: 16),
-              label: FittedBox(fit:BoxFit.scaleDown,child:Column(mainAxisSize:MainAxisSize.min,children:[
-                const Text('إلى تاريخ',style:TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
-                Text(DateFormat('dd/MM/yyyy').format(selectedTo),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
-              ])),
-            )),
-          ]),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 12, 2),
+          child: VibCompactDashboardDateRange(
+            from:selectedFrom,to:selectedTo,
+            onFrom:()=>_selectDate(from:true),onTo:()=>_selectDate(from:false)),
         ),
         // Keep the four owner totals side by side; calculations and filters are unchanged.
         SizedBox(height:116.0+(MediaQuery.textScalerOf(context).scale(23)-23).clamp(0.0,60.0).toDouble()*1.5, child: Row(
