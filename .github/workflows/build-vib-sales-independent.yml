@@ -167,7 +167,7 @@ jobs:
       - name: Verify invoice PDF rendering
         if: matrix.app == 'manager'
         working-directory: VIB-SALES-INDEPENDENT
-        run: flutter test test/gold_dashboard_test.dart test/profit_loss_statement_test.dart test/manager_sections_test.dart test/manager_integrity_data_test.dart test/moving_weighted_average_test.dart test/recorded_profit_cost_test.dart test/catalog_invoice_details_test.dart test/stock_reorder_data_test.dart test/money_display_test.dart test/sales_invoice_exit_guard_test.dart test/purchase_invoice_exit_guard_test.dart test/purchase_draft_test.dart test/purchase_sale_price_popup_test.dart test/purchase_invoice_cancellations_test.dart test/customer_payment_sources_test.dart test/sale_cost_reconciliation_test.dart test/store_movement_test.dart test/receipt_voucher_test.dart test/accounting_test.dart test/invoice_pdf_test.dart test/cheques_test.dart test/chat_alerts_test.dart test/approval_alerts_test.dart test/archived_purchase_view_test.dart test/return_quota_message_test.dart test/dashboard_metric_icons_test.dart test/product_import_test.dart test/inventory_tools_test.dart test/inventory_rows_test.dart test/invoice_serial_core_test.dart test/invoice_parties_test.dart test/reports_test.dart test/pending_sale_data_test.dart test/pending_sale_review_test.dart test/sale_price_floor_test.dart test/customer_repeat_sale_price_test.dart test/customer_sales_report_test.dart test/sales_invoice_cancellations_test.dart test/product_invoice_movement_test.dart test/product_movement_layout_test.dart test/payment_receipt_scope_test.dart test/legacy_purchase_groups_test.dart test/return_invoice_test.dart
+        run: flutter test test/gold_dashboard_test.dart test/profit_loss_statement_test.dart test/manager_sections_test.dart test/manager_integrity_data_test.dart test/moving_weighted_average_test.dart test/recorded_profit_cost_test.dart test/catalog_invoice_details_test.dart test/stock_reorder_data_test.dart test/money_display_test.dart test/sales_invoice_exit_guard_test.dart test/purchase_invoice_exit_guard_test.dart test/purchase_draft_test.dart test/purchase_sale_price_popup_test.dart test/purchase_invoice_cancellations_test.dart test/customer_payment_sources_test.dart test/sale_cost_reconciliation_test.dart test/store_movement_test.dart test/receipt_voucher_test.dart test/accounting_test.dart test/invoice_pdf_test.dart test/invoice_current_customer_balance_test.dart test/cheques_test.dart test/chat_alerts_test.dart test/approval_alerts_test.dart test/archived_purchase_view_test.dart test/return_quota_message_test.dart test/dashboard_metric_icons_test.dart test/product_import_test.dart test/inventory_tools_test.dart test/inventory_rows_test.dart test/invoice_serial_core_test.dart test/invoice_parties_test.dart test/reports_test.dart test/pending_sale_data_test.dart test/pending_sale_review_test.dart test/sale_price_floor_test.dart test/customer_repeat_sale_price_test.dart test/customer_sales_report_test.dart test/sales_invoice_cancellations_test.dart test/product_invoice_movement_test.dart test/product_movement_layout_test.dart test/payment_receipt_scope_test.dart test/legacy_purchase_groups_test.dart test/return_invoice_test.dart
 
       - name: Upload invoice PDF previews
         if: matrix.app == 'manager'
@@ -189,12 +189,12 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          VERSION=0.2.125
+          VERSION=0.2.126
           if [ "${{ matrix.app }}" = staff ]; then VERSION=0.2.67; fi
-          sed -i -E 's/versionCode = .*/versionCode = 26125/' android/app/build.gradle.kts
+          sed -i -E 's/versionCode = .*/versionCode = 26126/' android/app/build.gradle.kts
           sed -i -E "s/versionName = .*/versionName = \"$VERSION\"/" android/app/build.gradle.kts
-          grep -q 'versionCode = 26125' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=26125 --build-name="$VERSION"
+          grep -q 'versionCode = 26126' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=26126 --build-name="$VERSION"
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -203,9 +203,9 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            # Flutter arm64-v8a split adds 2000 to base build-number 26125.
-            grep -F "versionCode='28125'" <<< "$BADGING"
-            grep -F "versionName='0.2.125'" <<< "$BADGING"
+            # Flutter arm64-v8a split adds 2000 to base build-number 26126.
+            grep -F "versionCode='28126'" <<< "$BADGING"
+            grep -F "versionName='0.2.126'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -215,7 +215,7 @@ jobs:
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             BADGING="$($AAPT dump badging dist/VIB-SALES-STAFF.apk | head -n 1)"
             grep -F "name='com.alaa.vibsales.staffscan'" <<< "$BADGING"
-            grep -F "versionCode='28125'" <<< "$BADGING"
+            grep -F "versionCode='28126'" <<< "$BADGING"
             grep -F "versionName='0.2.67'" <<< "$BADGING"
             "$SIGNER" verify --print-certs dist/VIB-SALES-STAFF.apk > dist/signature-check.txt
             grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" dist/signature-check.txt
@@ -1652,9 +1652,9 @@ jobs:
             verified/SHA256SUMS.txt
           fail_on_unmatched_files: true
 
-  publish-manager-complete-gold-settings:
+  publish-manager-current-customer-balance:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/feature/manager-complete-gold-settings-0-2-125-20261226'
+    if: github.ref == 'refs/heads/fix/manager-current-customer-balance-0-2-126-20261227'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -1670,20 +1670,20 @@ jobs:
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           BADGING="$("$AAPT" dump badging "$NEW" | sed -n '1p')"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-          grep -F "versionCode='28125'" <<< "$BADGING"
-          grep -F "versionName='0.2.125'" <<< "$BADGING"
+          grep -F "versionCode='28126'" <<< "$BADGING"
+          grep -F "versionName='0.2.126'" <<< "$BADGING"
           "$SIGNER" verify --print-certs "$NEW" > manager/signature.txt
           grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" manager/signature.txt
           (cd manager && sha256sum VIB-SALES-MANAGER.apk > SHA256SUMS.txt)
       - name: Publish signed manager update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.125-complete-gold-settings-20261226
+          tag_name: vib-manager-0.2.126-current-customer-balance-20261227
           target_commitish: ${{ github.sha }}
-          name: VIB Manager 0.2.125 - Complete gold settings
+          name: VIB Manager 0.2.126 - Current customer balance
           prerelease: true
           make_latest: false
-          body: "Manager appearance update based on 0.2.124: unified gold menu design for advanced settings and all sections, extra-bold white menu labels, and remaining legacy blue UI palette converted to gold and black. Existing reset confirmation, accounting, permissions and Firebase logic preserved. Device installation not physically tested."
+          body: "Manager update based on 0.2.125: show the server-confirmed current customer balance (including later receipts, sales, returns and credit) on new/reprinted sales invoices in A4 and thermal PDF. Mark an unavailable balance rather than printing a stale value. Original invoice totals and all accounting records remain unchanged. No Firebase rules deployment. Device installation not physically tested."
           files: |
             manager/VIB-SALES-MANAGER.apk
             manager/SHA256SUMS.txt
