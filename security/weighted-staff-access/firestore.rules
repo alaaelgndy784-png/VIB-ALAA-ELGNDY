@@ -612,6 +612,17 @@ service cloud.firestore {
       allow delete: if false;
     }
     // Drafts have no financial effect. Only an owner can approve or reject them.
+    function existingManagerSaleMatchesDraft(id, draft) {
+      let path = /databases/$(database)/documents/sales/$(id);
+      let sale = get(path).data;
+      return sale.id == id && sale.status == 'completed'
+        && sale.get('sourceRequestId', null) == null
+        && sale.employeeId == request.auth.uid && sale.employeeId == draft.employeeId
+        && sale.branchId == draft.branchId && sale.customerId == draft.customerId
+        && sale.total == draft.total && sale.paid == draft.paid
+        && sale.itemCount == draft.items.size()
+        && getAfter(path).data == sale;
+    }
     match /pendingSales/{id} {
       allow get: if owner() || (staffSection('sales') && (!exists(/databases/$(database)/documents/pendingSales/$(id)) || resource.data.employeeId == request.auth.uid));
       allow list: if owner() || (staffSection('sales') && resource.data.employeeId == request.auth.uid);
@@ -658,6 +669,15 @@ service cloud.firestore {
           || (request.resource.data.status == 'rejected' && request.resource.data.rejectionReason is string
             && request.resource.data.rejectionReason.size() > 0 && request.resource.data.rejectionReason.size() <= 500
             && !exists(/databases/$(database)/documents/sales/$(id))));
+      // A direct manager sale can commit while its offline draft is still pending.
+      // Reconcile only that already-posted sale; never post stock or money a second time.
+      allow update: if owner() && resource.data.status == 'pending'
+        && resource.data.get('managerOffline', false) == true
+        && resource.data.employeeId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','saleId','reviewedBy','reviewedAt'])
+        && request.resource.data.status == 'approved' && request.resource.data.saleId == id
+        && request.resource.data.reviewedBy == request.auth.uid && request.resource.data.reviewedAt == request.time
+        && existingManagerSaleMatchesDraft(id, resource.data);
       // The manager can correct draft line prices before approval. This only
       // changes the proposal and audit metadata; it never posts accounting.
       allow update: if owner() && resource.data.status == 'pending'

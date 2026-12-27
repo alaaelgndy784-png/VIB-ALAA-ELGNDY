@@ -773,3 +773,50 @@ test('closed employee cannot self-enable new purchase grant or write purchases',
  await assertSucceeds(setDoc(doc(owner,'users/staff'),{allowStaffPurchases:false,sectionPermissions:{purchases:false}},{merge:true}));
  await assertFails(getDoc(doc(staff,'products/p0')));
 });
+
+async function managerReconciliationFixture({saleOverrides={},omitSale=false}={}) {
+  const owner=env.authenticatedContext('owner').firestore();
+  const draft=pendingDraft({n:24,mutate:r=>Object.assign(r,{employeeId:'owner',employeeName:'Owner',branchId:'main',
+    managerOffline:true,note:'',allowShortage:false,allowBelowCost:false,overrideReason:'',paid:0,total:600})});
+  await assertSucceeds(setDoc(doc(owner,'pendingSales/request'),draft));
+  const saved={id:'request',employeeId:'owner',branchId:'main',customerId:'customer',status:'completed',
+    itemCount:24,items:draft.items,total:600,paid:0,due:600,createdAt:serverTimestamp(),...saleOverrides};
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    if(!omitSale)await setDoc(doc(db,'sales/request'),saved);
+    await setDoc(doc(db,'customers/customer'),{balance:700,lastSaleId:'request'},{merge:true});
+    await setDoc(doc(db,'stock/main_p0'),{quantity:8,lastSaleId:'request'},{merge:true});
+    await setDoc(doc(db,'accountMovements/request_customer'),{referenceId:'request',amount:600});
+  });
+  return owner;
+}
+const managerReconcilePatch=()=>({status:'approved',saleId:'request',reviewedBy:'owner',reviewedAt:serverTimestamp()});
+test('manager reconciles existing 24-item sale without any accounting write or duplicate approval',async()=>{
+  const db=await managerReconciliationFixture(), ref=doc(db,'pendingSales/request');
+  const invoice=(await getDoc(doc(db,'sales/request'))).data();
+  await assertSucceeds(setDoc(ref,managerReconcilePatch(),{merge:true}));
+  assert.equal((await getDoc(ref)).data().status,'approved');
+  assert.deepEqual((await getDoc(doc(db,'sales/request'))).data(),invoice);
+  assert.equal((await getDoc(doc(db,'customers/customer'))).data().balance,700);
+  assert.equal((await getDoc(doc(db,'stock/main_p0'))).data().quantity,8);
+  assert.equal((await getDoc(doc(db,'settings/cash'))).data().balance,500);
+  await assertFails(setDoc(ref,managerReconcilePatch(),{merge:true}));
+});
+for(const [name,overrides] of [['different customer',{customerId:'other'}],['wrong owner',{employeeId:'staff'}],
+  ['wrong total',{total:601}],['wrong paid',{paid:1}],['wrong branch',{branchId:'other'}],
+  ['wrong item count',{itemCount:23}],['cancelled sale',{status:'cancelled'}],['other source',{sourceRequestId:'other'}]])
+test('manager reconciles only matching sale: denies '+name,async()=>{
+  const db=await managerReconciliationFixture({saleOverrides:overrides});
+  await assertFails(setDoc(doc(db,'pendingSales/request'),managerReconcilePatch(),{merge:true}));
+});
+test('manager reconciles only existing sale, not employee or altered draft',async()=>{
+  const db=await managerReconciliationFixture({omitSale:true});
+  await assertFails(setDoc(doc(db,'pendingSales/request'),managerReconcilePatch(),{merge:true}));
+});
+test('manager reconciles existing sale only as active owner and cannot change draft amount',async()=>{
+  const db=await managerReconciliationFixture(),staff=env.authenticatedContext('staff').firestore();
+  await assertFails(setDoc(doc(staff,'pendingSales/request'),{...managerReconcilePatch(),reviewedBy:'staff'},{merge:true}));
+  await assertFails(setDoc(doc(db,'pendingSales/request'),{...managerReconcilePatch(),total:1},{merge:true}));
+  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'users/owner'),{active:false},{merge:true}));
+  await assertFails(setDoc(doc(db,'pendingSales/request'),managerReconcilePatch(),{merge:true}));
+});
