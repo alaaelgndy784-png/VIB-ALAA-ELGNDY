@@ -1,6 +1,10 @@
 package com.alaa.walletlabdemo;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.net.Uri;
+import android.widget.Toast;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.webkit.WebResourceRequest;
@@ -11,7 +15,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/** Local training app. No internet permission, no external navigation, no native bridge. */
+/** Local training app. No internet or SMS permission; opens a clearly labelled test-message draft only. */
 public final class MainActivity extends Activity {
     private WebView web;
     @Override public void onCreate(Bundle state) {
@@ -29,8 +33,14 @@ public final class MainActivity extends Activity {
         web.getSettings().setSupportMultipleWindows(false);
         web.getSettings().setTextZoom(100);
         web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
-            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) { return true; }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if(request.isForMainFrame()) handleLocalAction(request.getUrl());
+                return true;
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                handleLocalAction(Uri.parse(url));
+                return true;
+            }
         });
         setContentView(web);
         try (InputStream input = getAssets().open("index.html"); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
@@ -40,6 +50,20 @@ public final class MainActivity extends Activity {
             web.loadDataWithBaseURL("https://wallet-lab.invalid/",new String(bytes.toByteArray(),StandardCharsets.UTF_8),"text/html","UTF-8",null);
         } catch (IOException error) {
             web.loadDataWithBaseURL(null,"<html lang='ar' dir='rtl'><body><h2>محفظتي — محاكاة تدريبية</h2><p>تعذر فتح النموذج المحلي.</p></body></html>","text/html","UTF-8",null);
+        }
+    }
+    private void handleLocalAction(Uri uri) {
+        // Allow only the offline app's test-SMS composer; no backend, custom message, or direct sending.
+        if (uri == null || !uri.isHierarchical() || !"walletlab".equals(uri.getScheme()) || !"test-sms".equals(uri.getHost())) return;
+        final String phone = uri.getQueryParameter("phone");
+        if (phone == null || !phone.matches("01[0125][0-9]{8}")) return;
+        final String body = "رسالة اختبار من محفظتي — محاكاة تدريبية فقط. هذه الرسالة ليست تأكيد تحويل أو إيصال دفع. لم يتم إرسال أو استلام أي أموال حقيقية.";
+        final Intent compose = new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto",phone,null));
+        compose.putExtra("sms_body",body);
+        try {
+            startActivity(compose);
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this,"لا يوجد تطبيق رسائل لفتح مسودة رسالة الاختبار",Toast.LENGTH_LONG).show();
         }
     }
     @Override protected void onDestroy() {
