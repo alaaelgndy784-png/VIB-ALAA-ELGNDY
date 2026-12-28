@@ -17,3 +17,5 @@ Version 1.0.6 removes the prepared SMS, number input and SMS composer. The blank
 Version 1.0.7 replaces fictitious recipient choices with a locally validated Egyptian mobile number. The number is shown only in explicitly marked simulation review/result/history; no message, call, actual transfer, or confirmation of receipt is sent. Notes are still local, and official dialer handoff remains separate.
 
 Version 1.0.8 adds a manual, preset-only training note draft. The local free-text note never leaves the app. For sharing, the user selects one of two predefined non-payment notes. Native code validates the recipient, amount and preset, builds explicit non-payment disclaimers, and displays a preview before opening the system SMS composer. No message is sent automatically, no real transaction is confirmed, and the official dialer remains separate.
+
+Version 1.0.9 improves readability of the local simulated result, with larger bold typography, separately labeled amount and recipient, and prominent high-contrast training-only disclaimer. No changes to messaging or real-payment behavior.

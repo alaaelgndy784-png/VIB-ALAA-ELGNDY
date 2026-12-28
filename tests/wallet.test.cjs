@@ -8,7 +8,7 @@ const ctx=vm.createContext({document,Intl,console,window:{location:{href:''}}});
 const qty=()=>els.balance.children[0];
 els.transfer.fire('submit');assert(els.error.textContent.includes('رقم موبايل'));
 els.recipient.value='01000000000';els.amount.value='١٢٥٫٥٠';els.transfer.fire('submit');assert.equal(els.reviewAmount.textContent,'125.50 جنيه');assert.equal(els.reviewRecipient.textContent,'01000000000');
-els.confirm.fire('click');assert(els.doneText.textContent.includes('تمت محاكاة تحويل 125.50 جنيه إلى رقم 01000000000'));assert(qty().includes('99,874.50'));els.confirm.fire('click');assert(qty().includes('99,874.50'));
+els.confirm.fire('click');assert.equal(els.doneAmount.textContent,'125.50');assert.equal(els.doneRecipient.textContent,'01000000000');assert(html.includes('مبلغ المحاكاة'));assert(html.includes('رقم المستلم في المحاكاة'));assert(qty().includes('99,874.50'));els.confirm.fire('click');assert(qty().includes('99,874.50'));
 els.historyTab.fire('click');assert.equal(els.history.children.length,1);assert.equal(els.history.children[0].children[2].textContent,'− 125.50');assert(els.history.children[0].children[1].children[0].textContent.includes('محاكاة إلى رقم 01000000000'));
 els.reset.fire('click');assert(qty().includes('100,000.00'));
 els.transferTab.fire('click');els.recipient.value='01100000000';els.amount.value='900000';els.transfer.fire('submit');assert(els.error.textContent.includes('غير كافية'));
