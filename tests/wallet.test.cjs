@@ -16,6 +16,8 @@ els.amount.value='-3';els.transfer.fire('submit');assert(els.error.textContent.i
 els.amount.value='0.001';els.transfer.fire('submit');assert(els.error.textContent.includes('موجب'));
 els.amount.value='25';els.transfer.fire('submit');els.cancel.fire('click');els.confirm.fire('click');assert(qty().includes('5,000.00'));
 els.recipient.value='T001';els.amount.value='10';els.phone.value='123';els.transfer.fire('submit');assert(els.error.textContent.includes('رقم موبايل'));
-els.phone.value='٠١٠٠٠٠٠٠٠٠٠';els.transfer.fire('submit');els.confirm.fire('click');assert.equal(els.smsDraft.hidden,false);
-els.smsDraft.fire('click');assert.equal(ctx.window.location.href,'walletlab://test-sms?phone=01000000000');
+els.phone.value='٠١٠٠٠٠٠٠٠٠٠';els.amount.value='١٢٥٫٥٠';els.transfer.fire('submit');els.confirm.fire('click');assert.equal(els.smsDraft.hidden,false);
+assert(els.smsPreviewBody.textContent.includes('125.50 نقطة تدريبية افتراضية'));
+assert(els.smsPreviewBody.textContent.includes('لم يتم تحويل أو استلام أي أموال حقيقية'));
+els.smsDraft.fire('click');assert.equal(ctx.window.location.href,'walletlab://test-sms?phone=01000000000&cents=12550');
 assert(!/https?:\/\//.test(html));assert(html.includes('محاكاة تدريبية فقط'));assert(html.includes('data:image/png;base64,'));assert(html.includes('لم يحدث أي تحويل مالي حقيقي'));console.log('PASS: offline simulated workflow and branded training UI');

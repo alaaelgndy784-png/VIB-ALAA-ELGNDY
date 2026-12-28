@@ -58,6 +58,7 @@ main{padding:0 20px 34px}.balance{background:linear-gradient(140deg,#a92b43 0%,#
         <div class="done"><div class="symbol" aria-hidden="true">✓</div><h3>اكتملت المحاكاة</h3><p id="doneText"></p><p><b>لم يحدث أي تحويل مالي حقيقي.</b></p></div>
         <button class="primary" id="smsDraft" type="button" hidden>فتح رسالة SMS اختبارية</button>
         <p id="smsNotice" class="demo-text" hidden>الرسالة ليست تأكيد دفع. راجعها واضغط إرسال بنفسك من تطبيق الرسائل.</p>
+        <div id="smsPreview" class="summary" hidden><b>نص رسالة الاختبار</b><p id="smsPreviewBody" style="font-size:13px;margin:6px 0 0"></p></div>
         <button class="secondary" id="again" type="button">محاكاة أخرى</button>
       </section>
     </section>
@@ -74,7 +75,7 @@ main{padding:0 20px 34px}.balance{background:linear-gradient(140deg,#a92b43 0%,#
 const byId=id=>document.getElementById(id);
 const recipientNames={T001:'حساب تجريبي 001',T002:'حساب تجريبي 002',T003:'حساب تجريبي 003'};
 const initialBalance=500000;
-let balance=initialBalance, transactions=[],pending=null,lastTestPhone='';
+let balance=initialBalance, transactions=[],pending=null,lastTestPhone='',lastTestCents=0;
 const format=cents=>new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(cents/100);
 function parseAmount(input){
  const normalized=input.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace('٫','.').replace(/^(\.)/,'0$1');
@@ -96,7 +97,7 @@ function setView(name){
 }
 function step(name){for(const id of ['transfer','review','done'])byId(id).hidden=id!==name;}
 function error(message){byId('error').textContent=message;}
-function resetTransfer(){pending=null;lastTestPhone='';byId('transfer').reset();error('');step('transfer');}
+function resetTransfer(){pending=null;lastTestPhone='';lastTestCents=0;byId('transfer').reset();error('');step('transfer');}
 function renderHistory(){
  const host=byId('history');host.replaceChildren();
  if(!transactions.length){const el=document.createElement('div');el.className='empty';el.textContent='لا توجد محاكاة مسجلة بعد.';host.append(el);return;}
@@ -130,14 +131,17 @@ byId('confirm').addEventListener('click',()=>{
  const completed=pending;pending=null;
  balance-=completed.cents;transactions.push({recipient:completed.recipient,cents:completed.cents});updateBalance();
  lastTestPhone=completed.phone;
+ lastTestCents=completed.cents;
  byId('smsDraft').hidden=!lastTestPhone;
  byId('smsNotice').hidden=!lastTestPhone;
+ byId('smsPreview').hidden=!lastTestPhone;
+ byId('smsPreviewBody').textContent='محاكاة تدريبية فقط — تمت محاكاة استلام '+(lastTestCents/100).toFixed(2)+' نقطة تدريبية افتراضية من تطبيق محفظتي. هذه ليست معاملة مالية أو إيصال دفع؛ لم يتم تحويل أو استلام أي أموال حقيقية.';
  byId('doneText').textContent='تم خصم '+format(completed.cents)+' نقطة افتراضية من رصيد التدريب.';
  step('done');
 });
 byId('smsDraft').addEventListener('click',()=>{
- if(!lastTestPhone)return;
- window.location.href='walletlab://test-sms?phone='+encodeURIComponent(lastTestPhone);
+ if(!lastTestPhone||lastTestCents<=0)return;
+ window.location.href='walletlab://test-sms?phone='+encodeURIComponent(lastTestPhone)+'&cents='+encodeURIComponent(String(lastTestCents));
 });
 byId('again').addEventListener('click',resetTransfer);
 byId('reset').addEventListener('click',()=>{balance=initialBalance;transactions=[];resetTransfer();updateBalance();renderHistory();});

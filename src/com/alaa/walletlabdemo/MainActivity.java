@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.InputStream;
+import java.util.Locale;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -57,7 +58,12 @@ public final class MainActivity extends Activity {
         if (uri == null || !uri.isHierarchical() || !"walletlab".equals(uri.getScheme()) || !"test-sms".equals(uri.getHost())) return;
         final String phone = uri.getQueryParameter("phone");
         if (phone == null || !phone.matches("01[0125][0-9]{8}")) return;
-        final String body = "رسالة اختبار من محفظتي — محاكاة تدريبية فقط. هذه الرسالة ليست تأكيد تحويل أو إيصال دفع. لم يتم إرسال أو استلام أي أموال حقيقية.";
+        final String rawCents = uri.getQueryParameter("cents");
+        if (rawCents == null || !rawCents.matches("[1-9][0-9]{0,5}")) return;
+        final int cents = Integer.parseInt(rawCents);
+        if (cents > 500000) return;
+        final String points = String.format(Locale.US,"%d.%02d",cents/100,cents%100);
+        final String body = "محاكاة تدريبية فقط — تمت محاكاة استلام " + points + " نقطة تدريبية افتراضية من تطبيق محفظتي. هذه ليست معاملة مالية أو إيصال دفع؛ لم يتم تحويل أو استلام أي أموال حقيقية.";
         final Intent compose = new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto",phone,null));
         compose.putExtra("sms_body",body);
         try {
