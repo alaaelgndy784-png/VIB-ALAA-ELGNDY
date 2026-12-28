@@ -11,12 +11,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.InputStream;
-import java.util.Locale;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/** Local training app and official dialer handoff. No Internet, SMS, or call permission. */
+/** Local training notes and official dialer handoff. No Internet, SMS, or call permission. */
 public final class MainActivity extends Activity {
     private WebView web;
     @Override public void onCreate(Bundle state) {
@@ -54,28 +53,9 @@ public final class MainActivity extends Activity {
         }
     }
     private void handleLocalAction(Uri uri) {
-        // Permit only the fixed official dialer handoff and the clearly labelled test-SMS composer.
+        // The only external action is a user-initiated shortcut to the official dialer.
         if (uri == null || !uri.isHierarchical() || !"walletlab".equals(uri.getScheme())) return;
-        if ("official-wallet".equals(uri.getHost())) {
-            openOfficialWallet();
-            return;
-        }
-        if (!"test-sms".equals(uri.getHost())) return;
-        final String phone = uri.getQueryParameter("phone");
-        if (phone == null || !phone.matches("01[0125][0-9]{8}")) return;
-        final String rawCents = uri.getQueryParameter("cents");
-        if (rawCents == null || !rawCents.matches("[1-9][0-9]{0,7}")) return;
-        final int cents = Integer.parseInt(rawCents);
-        if (cents > 10000000) return;
-        final String amount = String.format(Locale.US,"%,d.%02d",cents/100,cents%100);
-        final String body = "محاكاة تدريبية فقط — مبلغ محاكاة الاستلام: " + amount + " جنيه. هذه ليست معاملة مالية أو إيصال دفع؛ لم يتم تحويل أو استلام أي أموال حقيقية.";
-        final Intent compose = new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto",phone,null));
-        compose.putExtra("sms_body",body);
-        try {
-            startActivity(compose);
-        } catch (ActivityNotFoundException error) {
-            Toast.makeText(this,"لا يوجد تطبيق رسائل لفتح مسودة رسالة الاختبار",Toast.LENGTH_LONG).show();
-        }
+        if ("official-wallet".equals(uri.getHost())) openOfficialWallet();
     }
     private void openOfficialWallet() {
         // Open the telephone dialer only: never place calls or claim a payout result.
