@@ -1,6 +1,8 @@
 package com.alaa.walletlabdemo;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import java.util.Locale;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.net.Uri;
@@ -15,7 +17,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/** Local training notes and official dialer handoff. No Internet, SMS, or call permission. */
+/** Local training notes, fixed training SMS drafts and official dialer handoff. No messaging, Internet or call permissions. */
 public final class MainActivity extends Activity {
     private WebView web;
     @Override public void onCreate(Bundle state) {
@@ -53,9 +55,39 @@ public final class MainActivity extends Activity {
         }
     }
     private void handleLocalAction(Uri uri) {
-        // The only external action is a user-initiated shortcut to the official dialer.
+        // Only explicitly allowed user-initiated actions.
         if (uri == null || !uri.isHierarchical() || !"walletlab".equals(uri.getScheme())) return;
         if ("official-wallet".equals(uri.getHost())) openOfficialWallet();
+        else if ("training-note".equals(uri.getHost())) previewTrainingNote(uri);
+    }
+    private void previewTrainingNote(Uri uri) {
+        final String recipient = uri.getQueryParameter("recipient");
+        final String centsText = uri.getQueryParameter("cents");
+        final String kind = uri.getQueryParameter("kind");
+        if (recipient == null || !recipient.matches("01[0125]\\d{8}") ||
+                centsText == null || !centsText.matches("[1-9]\\d{0,7}")) return;
+        final int cents = Integer.parseInt(centsText);
+        if (cents > 10000000) return;
+        final String note;
+        if ("review".equals(kind)) note = "يرجى مراجعة نموذج التدريب.";
+        else if ("contact".equals(kind)) note = "يرجى التواصل بشأن تجربة التطبيق.";
+        else return;
+        final String amount = String.format(Locale.US, "%,d.%02d", cents / 100, cents % 100);
+        // Construct a fixed, clearly marked non-payment note natively. Never forward free text.
+        final String body = "ملاحظة تدريبية من تطبيق محفظتي (ليست إيصال دفع).\n"
+                + note + "\nمبلغ المحاكاة: " + amount + " جنيه.\n"
+                + "لم يتم تحويل أو استلام أي أموال حقيقية.";
+        new AlertDialog.Builder(this).setTitle("مراجعة ملاحظة تدريبية")
+                .setMessage("الرقم: " + recipient + "\n\n" + body)
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("فتح تطبيق الرسائل", (dialog, which) -> {
+                    Intent draft = new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", recipient, null));
+                    draft.putExtra("sms_body", body);
+                    try { startActivity(draft); }
+                    catch (ActivityNotFoundException error) {
+                        Toast.makeText(this, "لا يوجد تطبيق رسائل متاح.", Toast.LENGTH_LONG).show();
+                    }
+                }).show();
     }
     private void openOfficialWallet() {
         // Open the telephone dialer only: never place calls or claim a payout result.

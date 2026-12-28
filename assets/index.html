@@ -39,7 +39,7 @@ main{padding:0 20px 34px}.balance{background:linear-gradient(140deg,#a92b43 0%,#
       <form id="transfer" novalidate>
         <label for="recipient">رقم المستلم (محاكاة فقط)</label>
         <input class="field" id="recipient" type="tel" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="off" dir="ltr" maxlength="22" aria-label="رقم المستلم في المحاكاة">
-        <p class="hint" style="margin:7px 0 0">الرقم للتسجيل داخل سجل المحاكاة فقط، ولن يتم الاتصال به أو إرسال رسالة.</p>
+        <p class="hint" style="margin:7px 0 0">يُستخدم الرقم في سجل المحاكاة، ويمكنك فتح مسودة ملاحظة تدريبية فقط بعد المراجعة.</p>
         <label for="amount">مبلغ المحاكاة بالجنيه</label>
         <div class="money"><input id="amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" aria-label="مبلغ المحاكاة بالجنيه"><span>جنيه</span></div>
         <div class="quick"><button type="button" data-amount="1000">1,000</button><button type="button" data-amount="5000">5,000</button><button type="button" data-amount="10000">10,000</button><button type="button" data-amount="20000">20,000</button></div>
@@ -50,7 +50,7 @@ main{padding:0 20px 34px}.balance{background:linear-gradient(140deg,#a92b43 0%,#
         <div class="summary"><div class="line"><span>رقم المستلم في المحاكاة</span><strong id="reviewRecipient"></strong></div>
         <div class="line"><span>المبلغ الافتراضي</span><strong id="reviewAmount"></strong></div>
         <div class="line total"><span>الخصم من رصيد التدريب</span><strong id="reviewTotal"></strong></div></div>
-        <p class="demo-text">هذه تجربة محلية، ولن تُرسل أي أموال أو رسائل.</p>
+        <p class="demo-text">هذه تجربة محلية لا ترسل أموالًا أو رسائل تلقائيًا.</p>
         <button class="primary" id="confirm" type="button">تنفيذ المحاكاة</button>
         <button class="secondary" id="cancel" type="button">تعديل البيانات</button>
       </section>
@@ -60,6 +60,7 @@ main{padding:0 20px 34px}.balance{background:linear-gradient(140deg,#a92b43 0%,#
         <textarea class="field" id="note" rows="4" maxlength="500" placeholder="اكتب ملاحظاتك هنا" aria-label="ملاحظات محلية على المحاكاة" style="resize:vertical;min-height:100px"></textarea>
         <button class="primary" id="saveNote" type="button">حفظ الملاحظات</button>
         <p class="hint" style="margin:9px 0 0" id="noteStatus" role="status">الملاحظات تُحفظ في السجل المحلي فقط ولا تُرسل لأي رقم.</p>
+        <div class="summary"><label for="outboundNote" style="margin:4px 0 7px">ملاحظة للإرسال</label><select class="field" id="outboundNote"><option value="review">يرجى مراجعة نموذج التدريب.</option><option value="contact">يرجى التواصل بشأن تجربة التطبيق.</option></select><p class="demo-text">الملاحظة المرسلة تدريبية فقط، وليست إشعارًا باستلام أموال. الملاحظات الخاصة المكتوبة أعلاه لا تُرسل.</p><button class="secondary" id="sendNote" type="button">إرسال الملاحظات</button><p class="hint" id="sendStatus" role="status" style="margin:9px 0 0">يفتح تطبيق الرسائل بعد مراجعة الملاحظة، ولا يرسل تلقائيًا.</p></div>
         <button class="secondary" id="again" type="button">محاكاة أخرى</button>
       </section>
     </section>
@@ -132,6 +133,8 @@ byId('confirm').addEventListener('click',()=>{
  const completed=pending;pending=null;
  balance-=completed.cents;lastRecord={recipient:completed.recipient,cents:completed.cents,note:''};transactions.push(lastRecord);updateBalance();
  byId('note').value='';
+ byId('outboundNote').value='review';
+ byId('sendStatus').textContent='يفتح تطبيق الرسائل بعد مراجعة الملاحظة، ولا يرسل تلقائيًا.';
  byId('noteStatus').textContent='الملاحظات تُحفظ في السجل المحلي فقط ولا تُرسل لأي رقم.';
  byId('doneText').textContent='تمت محاكاة تحويل '+format(completed.cents)+' جنيه إلى رقم '+completed.recipient+' — خصم من رصيد التدريب فقط.';
  step('done');
@@ -140,6 +143,13 @@ byId('saveNote').addEventListener('click',()=>{
  if(!lastRecord)return;
  lastRecord.note=byId('note').value.trim().slice(0,500);
  byId('noteStatus').textContent=lastRecord.note?'تم حفظ الملاحظة في سجل المحاكاة المحلي.':'تم مسح الملاحظة.';
+});
+byId('sendNote').addEventListener('click',()=>{
+ if(!lastRecord)return;
+ const kind=byId('outboundNote').value;
+ if(!['review','contact'].includes(kind))return;
+ window.location.href='walletlab://training-note?recipient='+lastRecord.recipient+'&cents='+lastRecord.cents+'&kind='+kind;
+ byId('sendStatus').textContent='راجع الملاحظة التدريبية في نافذة التأكيد. لم يرسل التطبيق أي رسالة.';
 });
 byId('again').addEventListener('click',resetTransfer);
 byId('reset').addEventListener('click',()=>{balance=initialBalance;transactions=[];resetTransfer();updateBalance();renderHistory();});

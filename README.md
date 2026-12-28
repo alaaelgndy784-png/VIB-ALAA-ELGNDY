@@ -15,3 +15,5 @@ Version 1.0.5 adds a strictly separate shortcut to the official Vodafone Cash tr
 Version 1.0.6 removes the prepared SMS, number input and SMS composer. The blank optional notes field is saved only in the local simulation history and never transmitted. The official dialer shortcut remains unchanged. Notes and training records reset with the session.
 
 Version 1.0.7 replaces fictitious recipient choices with a locally validated Egyptian mobile number. The number is shown only in explicitly marked simulation review/result/history; no message, call, actual transfer, or confirmation of receipt is sent. Notes are still local, and official dialer handoff remains separate.
+
+Version 1.0.8 adds a manual, preset-only training note draft. The local free-text note never leaves the app. For sharing, the user selects one of two predefined non-payment notes. Native code validates the recipient, amount and preset, builds explicit non-payment disclaimers, and displays a preview before opening the system SMS composer. No message is sent automatically, no real transaction is confirmed, and the official dialer remains separate.
