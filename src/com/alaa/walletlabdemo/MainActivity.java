@@ -59,11 +59,11 @@ public final class MainActivity extends Activity {
         final String phone = uri.getQueryParameter("phone");
         if (phone == null || !phone.matches("01[0125][0-9]{8}")) return;
         final String rawCents = uri.getQueryParameter("cents");
-        if (rawCents == null || !rawCents.matches("[1-9][0-9]{0,5}")) return;
+        if (rawCents == null || !rawCents.matches("[1-9][0-9]{0,7}")) return;
         final int cents = Integer.parseInt(rawCents);
-        if (cents > 500000) return;
-        final String points = String.format(Locale.US,"%d.%02d",cents/100,cents%100);
-        final String body = "محاكاة تدريبية فقط — تمت محاكاة استلام " + points + " نقطة تدريبية افتراضية من تطبيق محفظتي. هذه ليست معاملة مالية أو إيصال دفع؛ لم يتم تحويل أو استلام أي أموال حقيقية.";
+        if (cents > 10000000) return;
+        final String amount = String.format(Locale.US,"%,d.%02d",cents/100,cents%100);
+        final String body = "محاكاة تدريبية فقط — مبلغ محاكاة الاستلام: " + amount + " جنيه. هذه ليست معاملة مالية أو إيصال دفع؛ لم يتم تحويل أو استلام أي أموال حقيقية.";
         final Intent compose = new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto",phone,null));
         compose.putExtra("sms_body",body);
         try {

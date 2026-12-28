@@ -20,15 +20,15 @@ main{padding:0 20px 34px}.balance{background:linear-gradient(140deg,#a92b43 0%,#
   <main>
     <section class="balance" aria-label="الرصيد الوهمي">
       <div class="balance-label"><span>رصيد المحاكاة</span><b>غير قابل للسحب</b></div>
-      <div class="amt" id="balance">5,000.00 <span>نقطة</span></div>
-      <small>وحدات افتراضية للتدريب، وليست جنيهات أو أموالًا.</small>
+      <div class="amt" id="balance">100,000.00 <span>جنيه</span></div>
+      <small>رصيد للتدريب فقط؛ لا يمثل أموالًا حقيقية.</small>
     </section>
     <nav class="nav" aria-label="أقسام المحفظة">
       <button id="transferTab" aria-selected="true" type="button">تحويل تدريبي</button>
       <button id="historyTab" aria-selected="false" type="button">سجل المحاكاة</button>
     </nav>
     <section class="card" id="transferPane">
-      <h2>إرسال وحدات افتراضية</h2><p class="hint">اختر حسابًا تجريبيًا وأدخل المبلغ لاختبار خطوات التحويل.</p>
+      <h2>محاكاة إرسال مبلغ</h2><p class="hint">اختر حسابًا تجريبيًا وأدخل المبلغ لاختبار خطوات التحويل.</p>
       <form id="transfer" novalidate>
         <label for="recipient">الحساب التجريبي المستلم</label>
         <select class="field" id="recipient" required>
@@ -40,9 +40,9 @@ main{padding:0 20px 34px}.balance{background:linear-gradient(140deg,#a92b43 0%,#
         <label for="phone">رقم الهاتف لرسالة اختبار (اختياري)</label>
         <input class="field" id="phone" type="tel" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="off" dir="ltr" aria-label="رقم الهاتف لرسالة الاختبار">
         <p class="hint" style="margin:7px 0 0">الرقم يستخدم فقط لفتح مسودة رسالة اختبار في تطبيق الرسائل. لا يوجد تحويل مالي.</p>
-        <label for="amount">عدد الوحدات التجريبية</label>
-        <div class="money"><input id="amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" aria-label="عدد الوحدات الافتراضية"><span>نقطة</span></div>
-        <div class="quick"><button type="button" data-amount="100">100</button><button type="button" data-amount="250">250</button><button type="button" data-amount="500">500</button><button type="button" data-amount="1000">1,000</button></div>
+        <label for="amount">مبلغ المحاكاة بالجنيه</label>
+        <div class="money"><input id="amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" aria-label="مبلغ المحاكاة بالجنيه"><span>جنيه</span></div>
+        <div class="quick"><button type="button" data-amount="1000">1,000</button><button type="button" data-amount="5000">5,000</button><button type="button" data-amount="10000">10,000</button><button type="button" data-amount="20000">20,000</button></div>
         <div class="error" id="error" role="alert"></div>
         <button class="primary" type="submit">مراجعة المحاكاة</button>
       </form>
@@ -74,11 +74,13 @@ main{padding:0 20px 34px}.balance{background:linear-gradient(140deg,#a92b43 0%,#
 'use strict';
 const byId=id=>document.getElementById(id);
 const recipientNames={T001:'حساب تجريبي 001',T002:'حساب تجريبي 002',T003:'حساب تجريبي 003'};
-const initialBalance=500000;
+const initialBalance=10000000;
 let balance=initialBalance, transactions=[],pending=null,lastTestPhone='',lastTestCents=0;
 const format=cents=>new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(cents/100);
 function parseAmount(input){
- const normalized=input.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace('٫','.').replace(/^(\.)/,'0$1');
+ const raw=input.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace('٫','.').replace(/٬/g,',').replace(/^(\.)/,'0$1');
+ if(raw.includes(',')&&!/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(raw))return null;
+ const normalized=raw.replace(/,/g,'');
  if(!/^\d{1,6}(\.\d{1,2})?$/.test(normalized))return null;
  const [whole,fraction='']=normalized.split('.');
  return Number(whole)*100+Number(fraction.padEnd(2,'0'));
@@ -89,7 +91,7 @@ function normalizePhone(value){
  const number=clean.startsWith('+20')?'0'+clean.slice(3):clean;
  return /^01[0125]\d{8}$/.test(number)?number:null;
 }
-function updateBalance(){byId('balance').replaceChildren(document.createTextNode(format(balance)+' '));let unit=document.createElement('span');unit.textContent='نقطة';byId('balance').append(unit);}
+function updateBalance(){byId('balance').replaceChildren(document.createTextNode(format(balance)+' '));let unit=document.createElement('span');unit.textContent='جنيه';byId('balance').append(unit);}
 function setView(name){
  const transfer=name==='transfer';
  byId('transferPane').hidden=!transfer;byId('historyPane').hidden=transfer;
@@ -104,7 +106,7 @@ function renderHistory(){
  for(const t of transactions.slice().reverse()){
   const row=document.createElement('div');row.className='log-item';
   const icon=document.createElement('div');icon.className='avatar';icon.textContent='↗';icon.setAttribute('aria-hidden','true');
-  const details=document.createElement('div');details.className='log-content';const title=document.createElement('b');title.textContent=recipientNames[t.recipient];const note=document.createElement('small');note.textContent='محاكاة فقط • وحدات افتراضية';details.append(title,note);
+  const details=document.createElement('div');details.className='log-content';const title=document.createElement('b');title.textContent=recipientNames[t.recipient];const note=document.createElement('small');note.textContent='محاكاة فقط • ليست عملية مالية';details.append(title,note);
   const amount=document.createElement('div');amount.className='log-amount';amount.textContent='− '+format(t.cents);
   row.append(icon,details,amount);host.append(row);
  }
@@ -118,11 +120,11 @@ byId('transfer').addEventListener('submit',e=>{
  if(!Object.hasOwn(recipientNames,recipient))return error('اختر أحد الحسابات التجريبية أولًا.');
  if(phone===null)return error('أدخل رقم موبايل مصري صحيحًا لرسالة الاختبار، أو اتركه فارغًا.');
  if(cents===null||cents<=0)return error('أدخل مبلغًا موجبًا صالحًا بحد أقصى منزلتين عشريتين.');
- if(cents>balance)return error('الوحدات الافتراضية المتاحة غير كافية.');
+ if(cents>balance)return error('المبالغ المتاحة في رصيد التدريب غير كافية.');
  pending={recipient,cents,phone};
  byId('reviewRecipient').textContent=recipientNames[recipient];
- byId('reviewAmount').textContent=format(cents)+' نقطة';
- byId('reviewTotal').textContent=format(cents)+' نقطة';
+ byId('reviewAmount').textContent=format(cents)+' جنيه';
+ byId('reviewTotal').textContent=format(cents)+' جنيه';
  step('review');
 });
 byId('cancel').addEventListener('click',()=>{pending=null;step('transfer');});
@@ -135,8 +137,8 @@ byId('confirm').addEventListener('click',()=>{
  byId('smsDraft').hidden=!lastTestPhone;
  byId('smsNotice').hidden=!lastTestPhone;
  byId('smsPreview').hidden=!lastTestPhone;
- byId('smsPreviewBody').textContent='محاكاة تدريبية فقط — تمت محاكاة استلام '+(lastTestCents/100).toFixed(2)+' نقطة تدريبية افتراضية من تطبيق محفظتي. هذه ليست معاملة مالية أو إيصال دفع؛ لم يتم تحويل أو استلام أي أموال حقيقية.';
- byId('doneText').textContent='تم خصم '+format(completed.cents)+' نقطة افتراضية من رصيد التدريب.';
+ byId('smsPreviewBody').textContent='محاكاة تدريبية فقط — مبلغ محاكاة الاستلام: '+format(lastTestCents)+' جنيه. هذه ليست معاملة مالية أو إيصال دفع؛ لم يتم تحويل أو استلام أي أموال حقيقية.';
+ byId('doneText').textContent='تم خصم '+format(completed.cents)+' جنيه من رصيد المحاكاة فقط.';
  step('done');
 });
 byId('smsDraft').addEventListener('click',()=>{
