@@ -16,7 +16,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/** Local training app. No internet or SMS permission; opens a clearly labelled test-message draft only. */
+/** Local training app and official dialer handoff. No Internet, SMS, or call permission. */
 public final class MainActivity extends Activity {
     private WebView web;
     @Override public void onCreate(Bundle state) {
@@ -54,8 +54,13 @@ public final class MainActivity extends Activity {
         }
     }
     private void handleLocalAction(Uri uri) {
-        // Allow only the offline app's test-SMS composer; no backend, custom message, or direct sending.
-        if (uri == null || !uri.isHierarchical() || !"walletlab".equals(uri.getScheme()) || !"test-sms".equals(uri.getHost())) return;
+        // Permit only the fixed official dialer handoff and the clearly labelled test-SMS composer.
+        if (uri == null || !uri.isHierarchical() || !"walletlab".equals(uri.getScheme())) return;
+        if ("official-wallet".equals(uri.getHost())) {
+            openOfficialWallet();
+            return;
+        }
+        if (!"test-sms".equals(uri.getHost())) return;
         final String phone = uri.getQueryParameter("phone");
         if (phone == null || !phone.matches("01[0125][0-9]{8}")) return;
         final String rawCents = uri.getQueryParameter("cents");
@@ -70,6 +75,15 @@ public final class MainActivity extends Activity {
             startActivity(compose);
         } catch (ActivityNotFoundException error) {
             Toast.makeText(this,"لا يوجد تطبيق رسائل لفتح مسودة رسالة الاختبار",Toast.LENGTH_LONG).show();
+        }
+    }
+    private void openOfficialWallet() {
+        // Open the telephone dialer only: never place calls or claim a payout result.
+        final Intent dial = new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel","*9*7#",null));
+        try {
+            startActivity(dial);
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this,"اطلب الكود *9*7# من تطبيق الهاتف بخط فودافون",Toast.LENGTH_LONG).show();
         }
     }
     @Override protected void onDestroy() {

@@ -20,4 +20,7 @@ els.phone.value='٠١٠٠٠٠٠٠٠٠٠';els.amount.value='١٬٢٥٠٫٥٠';els
 assert(els.smsPreviewBody.textContent.includes('1,250.50 جنيه'));
 assert(els.smsPreviewBody.textContent.includes('لم يتم تحويل أو استلام أي أموال حقيقية'));
 els.smsDraft.fire('click');assert.equal(ctx.window.location.href,'walletlab://test-sms?phone=01000000000&cents=125050');
+const balanceBeforeOfficial=qty(), historyBeforeOfficial=els.history.children.length;
+els.officialWallet.fire('click');assert.equal(ctx.window.location.href,'walletlab://official-wallet');assert.equal(qty(),balanceBeforeOfficial);assert.equal(els.history.children.length,historyBeforeOfficial);
+assert(html.includes('لا تستطيع تأكيد الاستلام'));
 assert(!/https?:\/\//.test(html));assert(html.includes('محاكاة تدريبية فقط'));assert(html.includes('data:image/png;base64,'));assert(html.includes('لم يحدث أي تحويل مالي حقيقي'));console.log('PASS: offline simulated workflow and branded training UI');
