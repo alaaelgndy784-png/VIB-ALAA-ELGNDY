@@ -1,0 +1,3 @@
+# Wallet Lab — independent training simulator
+
+This standalone branch contains a simulated wallet with fictitious training accounts and virtual points. It has no connection to real financial services, no real payment capability, no provider branding, no notifications or receipt export, and no Android Internet permission. All session data resets when the app restarts. The APK is a test build, not a banking app. This branch must not be merged into the separate VIB Sales app project.
