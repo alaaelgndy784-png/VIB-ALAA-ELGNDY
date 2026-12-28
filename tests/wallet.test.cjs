@@ -15,4 +15,4 @@ els.transferTab.fire('click');els.recipient.value='T002';els.amount.value='9000'
 els.amount.value='-3';els.transfer.fire('submit');assert(els.error.textContent.includes('موجب'));
 els.amount.value='0.001';els.transfer.fire('submit');assert(els.error.textContent.includes('موجب'));
 els.amount.value='25';els.transfer.fire('submit');els.cancel.fire('click');els.confirm.fire('click');assert(qty().includes('5,000.00'));
-assert(!/https?:\/\//.test(html));assert(html.includes('محاكاة تدريبية فقط'));console.log('PASS: offline simulated workflow');
+assert(!/https?:\/\//.test(html));assert(html.includes('محاكاة تدريبية فقط'));assert(html.includes('data:image/png;base64,'));assert(html.includes('لم يحدث أي تحويل مالي حقيقي'));console.log('PASS: offline simulated workflow and branded training UI');

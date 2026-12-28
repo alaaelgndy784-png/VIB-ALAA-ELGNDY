@@ -32,7 +32,7 @@ jobs:
           test -f "$PLATFORM"
           test -x "$TOOLS/aapt2"
           "$TOOLS/aapt2" compile --dir res -o "$WORK/resources.zip"
-          "$TOOLS/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --min-sdk-version 23 --target-sdk-version 34 --version-code 1 --version-name 1.0.0 -A assets -o "$WORK/unsigned.apk" "$WORK/resources.zip"
+          "$TOOLS/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml --min-sdk-version 23 --target-sdk-version 34 --version-code 2 --version-name 1.0.1 -A assets -o "$WORK/unsigned.apk" "$WORK/resources.zip"
           javac -encoding UTF-8 -source 8 -target 8 -classpath "$PLATFORM" -d "$WORK/classes" $(find src -name '*.java')
           "$TOOLS/d8" --release --min-api 23 --lib "$PLATFORM" --output "$WORK/dex" $(find "$WORK/classes" -name '*.class')
           zip -j "$WORK/unsigned.apk" "$WORK/dex/classes.dex"
@@ -41,18 +41,20 @@ jobs:
           if [ ! -f "$KEY" ]; then
             keytool -genkeypair -keystore "$KEY" -storetype PKCS12 -storepass walletlabdemo -keypass walletlabdemo -alias training -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Wallet Lab Training"
           fi
-          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias training --ks-pass pass:walletlabdemo --key-pass pass:walletlabdemo --out dist/Wallet-Lab-Demo-1.0.0.apk "$WORK/aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias training --ks-pass pass:walletlabdemo --key-pass pass:walletlabdemo --out dist/Wallet-Lab-Demo-1.0.1.apk "$WORK/aligned.apk"
       - name: Check APK identity, signature and offline asset
         shell: bash
         run: |
           set -euo pipefail
-          APK=dist/Wallet-Lab-Demo-1.0.0.apk
+          APK=dist/Wallet-Lab-Demo-1.0.1.apk
           TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
           unzip -t "$APK"
-          "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee build/signature.txt
+          grep -iF "6eb538db5e876a99166754470828f834c5ba481ba99415f4ef4deb7c210e033b" build/signature.txt
           "$TOOLS/aapt" dump badging "$APK" > build/badging.txt
           grep -F "name='com.alaa.walletlabdemo'" build/badging.txt
-          grep -F "versionName='1.0.0'" build/badging.txt
+          grep -F "versionCode='2'" build/badging.txt
+          grep -F "versionName='1.0.1'" build/badging.txt
           "$TOOLS/aapt" dump permissions "$APK" > build/permissions.txt
           if grep -F 'android.permission.INTERNET' build/permissions.txt; then exit 1; fi
           unzip -p "$APK" assets/index.html | cmp - assets/index.html
@@ -60,5 +62,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Wallet-Lab-Demo-APK
-          path: dist/Wallet-Lab-Demo-1.0.0.apk
+          path: dist/Wallet-Lab-Demo-1.0.1.apk
           if-no-files-found: error
