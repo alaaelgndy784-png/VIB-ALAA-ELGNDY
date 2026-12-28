@@ -189,12 +189,12 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          VERSION=0.2.126
+          VERSION=0.2.127
           if [ "${{ matrix.app }}" = staff ]; then VERSION=0.2.67; fi
-          sed -i -E 's/versionCode = .*/versionCode = 26126/' android/app/build.gradle.kts
+          sed -i -E 's/versionCode = .*/versionCode = 26127/' android/app/build.gradle.kts
           sed -i -E "s/versionName = .*/versionName = \"$VERSION\"/" android/app/build.gradle.kts
-          grep -q 'versionCode = 26126' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=26126 --build-name="$VERSION"
+          grep -q 'versionCode = 26127' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=26127 --build-name="$VERSION"
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -203,9 +203,9 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            # Flutter arm64-v8a split adds 2000 to base build-number 26126.
-            grep -F "versionCode='28126'" <<< "$BADGING"
-            grep -F "versionName='0.2.126'" <<< "$BADGING"
+            # Flutter arm64-v8a split adds 2000 to base build-number 26127.
+            grep -F "versionCode='28127'" <<< "$BADGING"
+            grep -F "versionName='0.2.127'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -215,7 +215,7 @@ jobs:
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             BADGING="$($AAPT dump badging dist/VIB-SALES-STAFF.apk | head -n 1)"
             grep -F "name='com.alaa.vibsales.staffscan'" <<< "$BADGING"
-            grep -F "versionCode='28126'" <<< "$BADGING"
+            grep -F "versionCode='28127'" <<< "$BADGING"
             grep -F "versionName='0.2.67'" <<< "$BADGING"
             "$SIGNER" verify --print-certs dist/VIB-SALES-STAFF.apk > dist/signature-check.txt
             grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" dist/signature-check.txt
@@ -1652,9 +1652,9 @@ jobs:
             verified/SHA256SUMS.txt
           fail_on_unmatched_files: true
 
-  publish-manager-current-customer-balance:
+  publish-manager-aligned-summary:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/fix/manager-current-customer-balance-0-2-126-20261227'
+    if: github.ref == 'refs/heads/feature/manager-aligned-summary-0-2-127-20261228'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -1670,20 +1670,20 @@ jobs:
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           BADGING="$("$AAPT" dump badging "$NEW" | sed -n '1p')"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-          grep -F "versionCode='28126'" <<< "$BADGING"
-          grep -F "versionName='0.2.126'" <<< "$BADGING"
+          grep -F "versionCode='28127'" <<< "$BADGING"
+          grep -F "versionName='0.2.127'" <<< "$BADGING"
           "$SIGNER" verify --print-certs "$NEW" > manager/signature.txt
           grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" manager/signature.txt
           (cd manager && sha256sum VIB-SALES-MANAGER.apk > SHA256SUMS.txt)
       - name: Publish signed manager update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.126-current-customer-balance-20261227
+          tag_name: vib-manager-0.2.127-aligned-summary-20261228
           target_commitish: ${{ github.sha }}
-          name: VIB Manager 0.2.126 - Current customer balance
+          name: VIB Manager 0.2.127 - Aligned financial summary
           prerelease: true
           make_latest: false
-          body: "Manager update based on 0.2.125: show the server-confirmed current customer balance (including later receipts, sales, returns and credit) on new/reprinted sales invoices in A4 and thermal PDF. Mark an unavailable balance rather than printing a stale value. Original invoice totals and all accounting records remain unchanged. No Firebase rules deployment. Device installation not physically tested."
+          body: "Manager-only visual update based on 0.2.126. Align all four summary icons, labels and full values in equal-width columns, increase bold text and reserve identical warning space. The existing totals, customer balance printing, Firebase rules and all accounting data are unchanged. Not physically tested on owner device."
           files: |
             manager/VIB-SALES-MANAGER.apk
             manager/SHA256SUMS.txt
