@@ -1642,15 +1642,44 @@ Widget vibDashboardMetricIcon(IconData symbol, Color accent) => SizedBox(
     child:Center(child:homeGoldIcon(symbol,size:21))),
 );
 
-// Shared readout style for all four real financial streams.
+// Shared readout style: every metric gets the same icon, label and value rows.
 Widget vibDashboardMetricLabel(String label,{Color color=homeGoldLabel})=>SizedBox(
-  height:28,child:Center(child:FittedBox(fit:BoxFit.scaleDown,
+  height:28,width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,
+    alignment:Alignment.center,
     child:Text(label,textAlign:TextAlign.center,maxLines:1,
-      style:TextStyle(color:homeGold,fontWeight:FontWeight.w900,fontSize:15)))),
+      style:TextStyle(color:homeGold,fontWeight:FontWeight.w900,fontSize:17))),
 );
-Widget vibDashboardMetricAmount(String value,Color color)=>FittedBox(fit:BoxFit.scaleDown,
-  child:Text(value,maxLines:1,style:TextStyle(color:homeGold,fontSize:23,fontWeight:FontWeight.w900)),
+Widget vibDashboardMetricAmount(String value,Color color)=>SizedBox(
+  height:32,width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,
+    alignment:Alignment.bottomCenter,
+    child:Text(value,maxLines:1,textAlign:TextAlign.center,
+      textDirection:RegExp(r'^-?\d').hasMatch(value)?TextDirection.ltr:null,
+      style:TextStyle(color:homeGold,fontSize:25,fontWeight:FontWeight.w900))),
 );
+
+// All financial streams share a fixed row structure. A warning never moves
+// the payments or profits above the other figures while data is syncing.
+class VibDashboardMetricReadout extends StatelessWidget {
+  final String label, value;
+  final IconData icon;
+  final Color accent;
+  final String? warning, amountTooltip;
+  const VibDashboardMetricReadout({super.key,required this.label,required this.value,
+    required this.icon,required this.accent,this.warning,this.amountTooltip});
+  @override Widget build(BuildContext context) {
+    final amount = vibDashboardMetricAmount(value,accent);
+    return Padding(padding:const EdgeInsets.symmetric(horizontal:1.5,vertical:5),
+      child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Center(child:vibDashboardMetricIcon(icon,accent)),
+        const SizedBox(height:6),
+        vibDashboardMetricLabel(label),
+        amountTooltip == null ? amount : Tooltip(message:amountTooltip!,child:amount),
+        SizedBox(height:14,child:warning == null ? const SizedBox.shrink() :
+          Center(child:Tooltip(message:warning!,
+            child:const Icon(Icons.info_outline,size:12,color:Colors.orangeAccent)))),
+      ]));
+  }
+}
 
 class DashboardMetric extends StatefulWidget {
   final String label, collection, valueField;
@@ -1721,14 +1750,8 @@ class _DashboardMetricState extends State<DashboardMetric> {
         // Do not show a fake zero while the actual account numbers are loading.
         final value = snapshot.hasError || !snapshot.hasData
           ? '—' : count ? amount.toInt().toString() : amount.toStringAsFixed(2);
-        return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            vibDashboardMetricIcon(icon, accent),
-            const SizedBox(height: 4),
-            vibDashboardMetricLabel(label),
-            const SizedBox(height: 4),
-            vibDashboardMetricAmount(value,accent),
-          ])));
+        return Expanded(child:VibDashboardMetricReadout(
+          label:label,value:value,icon:icon,accent:accent));
       },
     );
   }
@@ -1798,19 +1821,8 @@ class _DashboardCustomerPaymentsMetricState extends State<DashboardCustomerPayme
             } else if(cancellations.hasError || receipts.hasError || sales.hasError) {
               warning = 'تعذر تحميل السداد أو الإلغاءات';
             }
-            return Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                vibDashboardMetricIcon(dashboardPaymentsIcon, homeGold),
-                const SizedBox(height: 4),
-                vibDashboardMetricLabel('السداد'),
-                const SizedBox(height: 4),
-                vibDashboardMetricAmount(amount,homeGold),
-                // Reserve warning space to stop the entire action grid jumping
-                // when Firestore switches from cached to server data.
-                SizedBox(height: 12, child: warning == null ? const SizedBox.shrink() :
-                  Tooltip(message: warning,
-                    child: const Icon(Icons.info_outline, size: 12, color: Colors.orangeAccent))),
-              ]));
+            return VibDashboardMetricReadout(label:'السداد',value:amount,
+              icon:dashboardPaymentsIcon,accent:homeGold,warning:warning);
           },
         ),
         ),
@@ -1875,20 +1887,13 @@ class _DashboardGrossProfitMetricState extends State<DashboardGrossProfitMetric>
               value = 'غير مكتمل';
             }
           }
-          return Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              vibDashboardMetricIcon(dashboardProfitsIcon, homeGold),
-              const SizedBox(height: 4),
-              vibDashboardMetricLabel(isLoss?'صافي الخسارة':'صافي الربح',color:homeGold),
-              const SizedBox(height: 4),
-              Tooltip(
-                message: hasMissingCost ? 'بعض الفواتير لا تحتوي على تكلفة الشراء وقت البيع' :
-                  'صافي الربح حسب التكلفة المثبتة في فاتورة البيع، بعد المرتجعات والمصروفات',
-                child:vibDashboardMetricAmount(value,homeGold),
-              ),
-              if (salesSnap.hasError || returnsSnap.hasError || expensesSnap.hasError)
-                const Icon(Icons.info_outline, color: Colors.orangeAccent, size: 12),
-            ]),
+          return VibDashboardMetricReadout(
+            label:isLoss?'صافي الخسارة':'صافي الربح',value:value,
+            icon:dashboardProfitsIcon,accent:homeGold,
+            amountTooltip:hasMissingCost ? 'بعض الفواتير لا تحتوي على تكلفة الشراء وقت البيع' :
+              'صافي الربح حسب التكلفة المثبتة في فاتورة البيع، بعد المرتجعات والمصروفات',
+            warning:salesSnap.hasError || returnsSnap.hasError || expensesSnap.hasError ?
+              'تعذر تحميل بيانات الأرباح' : null,
           );
           },
         ),
@@ -1987,10 +1992,11 @@ class _DashboardSummaryCardState extends State<DashboardSummaryCard> {
             from:selectedFrom,to:selectedTo,
             onFrom:()=>_selectDate(from:true),onTo:()=>_selectDate(from:false)),
         ),
-        // Keep the four owner totals side by side; calculations and filters are unchanged.
-        SizedBox(height:116.0+(MediaQuery.textScalerOf(context).scale(23)-23).clamp(0.0,60.0).toDouble()*1.5, child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: metrics,
+        // Use the full inner width and top-align identical slots. Each stream
+        // retains its own subscription and the same financial calculation.
+        Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Row(
+          crossAxisAlignment:CrossAxisAlignment.start,
+          children:metrics,
         )),
         if (owner && widget.onOpenProfit != null) Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
