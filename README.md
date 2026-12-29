@@ -21,3 +21,5 @@ Version 1.0.8 adds a manual, preset-only training note draft. The local free-tex
 Version 1.0.9 improves readability of the local simulated result, with larger bold typography, separately labeled amount and recipient, and prominent high-contrast training-only disclaimer. No changes to messaging or real-payment behavior.
 
 Version 1.0.10 adds an explicitly local two-second training-only progress animation before the simulated result. The offline simulation is still unable to initiate or verify real transactions. Tests verify a single completion, reset during progress, and neither a real payment nor network activity.
+
+Version 1.0.11 clarifies the local training progress message: receipt of a local simulation request, and confirmation inside the training app only. The two-second animation and safety disclaimers remain unchanged. No confirmation SMS is promised or automatically sent.
