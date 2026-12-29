@@ -23,3 +23,5 @@ Version 1.0.9 improves readability of the local simulated result, with larger bo
 Version 1.0.10 adds an explicitly local two-second training-only progress animation before the simulated result. The offline simulation is still unable to initiate or verify real transactions. Tests verify a single completion, reset during progress, and neither a real payment nor network activity.
 
 Version 1.0.11 clarifies the local training progress message: receipt of a local simulation request, and confirmation inside the training app only. The two-second animation and safety disclaimers remain unchanged. No confirmation SMS is promised or automatically sent.
+
+Version 1.0.12 adjusts the training progress wording and the local result disclaimer to the agreed concise but prominent explicit simulation-only wording. The notice, amount and recipient training labels remain. The completed result does not claim to be pending or a real financial transaction.

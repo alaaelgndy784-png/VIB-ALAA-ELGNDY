@@ -29,8 +29,8 @@ els.outboundNote.value='invalid';ctx.window.location.href='';els.sendNote.fire('
 els.outboundNote.value='contact';els.sendNote.fire('click');assert(ctx.window.location.href.endsWith('&kind=contact'));
 const balanceBeforeOfficial=qty(), historyBeforeOfficial=els.history.children.length;
 els.officialWallet.fire('click');assert.equal(ctx.window.location.href,'walletlab://official-wallet');assert.equal(qty(),balanceBeforeOfficial);assert.equal(els.history.children.length,historyBeforeOfficial);
-assert(html.includes('لا تستطيع تأكيد الاستلام'));assert(html.includes('جاري استلام طلب المحاكاة محليًا'));assert(html.includes('لا يوجد اتصال بخدمة دفع، ولا تحويل لأموال حقيقية.'));assert(html.includes('سيظهر تأكيد المحاكاة داخل التطبيق فقط.'));assert(html.includes('prefers-reduced-motion'));
-assert(!/https?:\/\//.test(html));assert(html.includes('محاكاة تدريبية فقط'));assert(html.includes('data:image/png;base64,'));assert(html.includes('لم يحدث أي تحويل مالي حقيقي'));console.log('PASS: offline simulated workflow and branded training UI');
+assert(html.includes('لا تستطيع تأكيد الاستلام'));assert(html.includes('جاري تنفيذ محاكاة التحويل'));assert(html.includes('لا يوجد اتصال بخدمة دفع، ولا تحويل لأموال حقيقية.'));assert(html.includes('سيظهر تأكيد المحاكاة داخل التطبيق فقط.'));assert(html.includes('برجاء الانتظار لحين اكتمالها.'));assert(html.includes('prefers-reduced-motion'));
+assert(!/https?:\/\//.test(html));assert(html.includes('محاكاة تدريبية فقط'));assert(html.includes('data:image/png;base64,'));assert(html.includes('محاكاة فقط – لا تحويل حقيقي'));console.log('PASS: offline simulated workflow and branded training UI');
 
 const java=fs.readFileSync('src/com/alaa/walletlabdemo/MainActivity.java','utf8');assert(java.includes('Intent.ACTION_SENDTO'));assert(java.includes('Intent.ACTION_DIAL'));
 assert(java.includes('لم يتم تحويل أو استلام أي أموال حقيقية'));
