@@ -1342,6 +1342,119 @@ class OfflineCacheNotice extends StatelessWidget {
   );
 }
 
+/// Manager-only footer: one equal-width tap target per destination, with
+/// identical icon and two-line label slots so longer Arabic titles cannot shift
+/// their icons vertically. The shared label size adapts to available width.
+class VibManagerBottomNav extends StatelessWidget {
+  final ValueChanged<int> onDestinationSelected;
+  const VibManagerBottomNav({super.key, required this.onDestinationSelected});
+
+  static const labels = [
+    'الرئيسية', 'التقارير', 'اعتماد\nالموظفين', 'الإعدادات', 'حسابي',
+  ];
+  static const icons = [
+    Icons.home_rounded, Icons.bar_chart_rounded, Icons.groups_rounded,
+    Icons.settings_rounded, Icons.person_rounded,
+  ];
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.black,
+    child: SafeArea(
+      top: false,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final cellWidth = constraints.maxWidth / labels.length;
+        final preferredSize = MediaQuery.textScalerOf(context).scale(16)
+            .clamp(14.0, 24.0).toDouble();
+        final baseStyle = (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
+            .copyWith(color: homeGold, fontWeight: FontWeight.w900,
+              fontSize: preferredSize, height: 1.15, letterSpacing: 0);
+        // Measure every line at the same size, then shrink the entire set
+        // together only if necessary on a narrow screen.
+        double longest = 0;
+        for (final label in labels) {
+          for (final line in label.split('\n')) {
+            final painter = TextPainter(
+              text: TextSpan(text: line, style: baseStyle),
+              textDirection: TextDirection.rtl,
+              textScaler: TextScaler.noScaling,
+              maxLines: 1,
+            )..layout();
+            if (painter.width > longest) longest = painter.width;
+            painter.dispose();
+          }
+        }
+        final available = (cellWidth - 6).clamp(1.0, double.infinity).toDouble();
+        final fitFactor = longest > available ? available / longest : 1.0;
+        final labelSize = preferredSize * fitFactor;
+        final labelStyle = baseStyle.copyWith(fontSize: labelSize);
+        final labelHeight = labelSize * 2.7;
+        final iconSize = (cellWidth - 12).clamp(24.0, 34.0).toDouble();
+        return Row(
+          children: [
+            for (var index = 0; index < labels.length; index++)
+              Expanded(
+                child: Semantics(
+                  label: labels[index].replaceAll('\n', ' '),
+                  button: true,
+                  selected: index == 0,
+                  child: InkWell(
+                    key: ValueKey('vib-manager-nav-$index'),
+                    onTap: () => onDestinationSelected(index),
+                    child: ExcludeSemantics(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              height: 46,
+                              width: double.infinity,
+                              child: Center(
+                                child: Container(
+                                  width: 54,
+                                  height: 44,
+                                  decoration: index == 0 ? BoxDecoration(
+                                    color: const Color(0xFF544100),
+                                    borderRadius: BorderRadius.circular(22),
+                                  ) : null,
+                                  alignment: Alignment.center,
+                                  child: Icon(icons[index],
+                                    key: ValueKey('vib-manager-nav-icon-$index'),
+                                    size: iconSize, color: homeGold),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            SizedBox(
+                              height: labelHeight,
+                              width: double.infinity,
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: Text(labels[index],
+                                  key: ValueKey('vib-manager-nav-label-$index'),
+                                  textAlign: TextAlign.center,
+                                  textDirection: TextDirection.rtl,
+                                  textScaler: TextScaler.noScaling,
+                                  maxLines: 2,
+                                  softWrap: false,
+                                  style: labelStyle),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      }),
+    ),
+  );
+}
+
 class Home extends StatefulWidget {
   final String uid, role, branchId, name;
   final bool canPurchase,canViewCustomerBalance,canViewCustomerStatement,canAddCustomer;
@@ -1470,27 +1583,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               openPage: openPage,
             )),
           ])),
-          bottomNavigationBar: NavigationBarTheme(
-            data:NavigationBarThemeData(labelTextStyle:WidgetStateProperty.resolveWith((states)=>
-              TextStyle(color:homeGold,fontSize:11,fontWeight:FontWeight.w900))),
-            child:NavigationBar(
-            backgroundColor:Colors.black,
-            indicatorColor:const Color(0xFF544100),
-            selectedIndex: 0,
+          bottomNavigationBar: VibManagerBottomNav(
             onDestinationSelected: (index) {
               if (index == 1) openPage('الأرباح والخسائر', const ProfitBreakdownReport());
               if (index == 2) openPage('اعتماد الموظفين', const Staff());
               if (index == 3) openPage('الضبط', const Management());
               if (index == 4) openPage('حسابي', ManagerProfilePage(name: widget.name, onSignOut: _signOut));
             },
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.home_outlined,color:gold), selectedIcon: Icon(Icons.home,color:gold), label: 'الرئيسية'),
-              NavigationDestination(icon: Icon(Icons.bar_chart_outlined,color:gold), label: 'التقارير'),
-              NavigationDestination(icon: Icon(Icons.groups_outlined,color:gold), label: 'اعتماد الموظفين'),
-              NavigationDestination(icon: Icon(Icons.settings_outlined,color:gold), label: 'الإعدادات'),
-              NavigationDestination(icon: Icon(Icons.person_outline,color:gold), label: 'حسابي'),
-            ],
-          )),
+          ),
         ),
       );
     }
