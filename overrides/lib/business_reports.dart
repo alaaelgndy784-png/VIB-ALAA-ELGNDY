@@ -91,67 +91,29 @@ ExpensePeriodSummary summarizeExpensePeriod(
 // already-normalized report rows; cashbox mirror movements are not included.
 Future<Uint8List> createExpensePeriodReportPdf(
     ExpensePeriodSummary report, DateTime from, DateTime to, pw.Font font) async {
-  final document = pw.Document();
-  const navy = PdfColor.fromInt(0xFF14263D);
-  const goldAccent = PdfColor.fromInt(0xFFB58A38);
-  pw.Widget cell(String value, {bool header = false}) => pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 5),
-    child: pw.Text(value, textAlign: pw.TextAlign.right, style: pw.TextStyle(
-      fontSize: 9, color: header ? PdfColors.white : PdfColors.black)));
-  document.addPage(pw.MultiPage(
-    pageFormat: PdfPageFormat.a4, maxPages: 1000,
-    theme: pw.ThemeData.withFont(base: font, bold: font),
-    textDirection: pw.TextDirection.rtl,
-    footer: (context) => pw.Center(child: pw.Text(
-      '${context.pageNumber} / ${context.pagesCount}', style: const pw.TextStyle(fontSize: 9))),
-    build: (_) => [
-      pw.Center(child: pw.Text('VIB للتجارة والتوزيع',
-        style: pw.TextStyle(color: navy, fontSize: 20, fontWeight: pw.FontWeight.bold))),
-      pw.SizedBox(height: 7),
-      pw.Center(child: pw.Text('تقرير المصروفات من تاريخ إلى تاريخ',
-        style: pw.TextStyle(color: navy, fontSize: 15, fontWeight: pw.FontWeight.bold))),
-      pw.SizedBox(height: 9),
-      pw.Text('من ${DateFormat('dd/MM/yyyy').format(from)} إلى ${DateFormat('dd/MM/yyyy').format(to)} - بتوقيت القاهرة'),
-      pw.Text('عدد الحركات: ${report.rows.length}'),
-      pw.SizedBox(height: 7),
-      pw.Text('إجمالي مصروفات الفترة: ${movementReportMoney(report.totalCents)}',
-        style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: navy)),
-      pw.SizedBox(height: 12),
-      pw.Table(border: pw.TableBorder.all(color: goldAccent, width: .5),
-        columnWidths: {
-          0: const pw.FlexColumnWidth(.5),
-          1: const pw.FlexColumnWidth(1.4),
-          2: const pw.FlexColumnWidth(1.3),
-          3: const pw.FlexColumnWidth(2.5),
-          4: const pw.FlexColumnWidth(1.2),
-        },
-        children: [
-          pw.TableRow(repeat: true, decoration: const pw.BoxDecoration(color: navy),
-            children: ['م', 'التاريخ', 'الفئة', 'البيان', 'المبلغ']
-              .map((heading) => cell(heading, header: true)).toList()),
-          for (var i = 0; i < report.rows.length; i++)
-            pw.TableRow(children: [
-              cell('${i + 1}'),
-              cell(movementReportDate(
-                report.rows[i]['createdAt'] is Timestamp
-                    ? (report.rows[i]['createdAt'] as Timestamp).toDate()
-                    : report.rows[i]['createdAt'] as DateTime)),
-              cell('${report.rows[i]['category'] ?? 'عام'}'),
-              cell('${report.rows[i]['reason'] ?? ''}'),
-              cell(report.rows[i]['amount'] is num &&
-                      (report.rows[i]['amount'] as num).isFinite
-                  ? movementReportMoney(
-                      ((report.rows[i]['amount'] as num).toDouble() * 100).round())
-                  : 'مبلغ غير صالح'),
-            ]),
-        ]),
-      pw.SizedBox(height: 11),
-      pw.Text('إجمالي المصروفات: ${movementReportMoney(report.totalCents)}',
-        style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: navy)),
-      pw.Text('المصروفات المسجلة فقط؛ لا تتكرر حركة الصندوق المقابلة.',
-        style: const pw.TextStyle(fontSize: 9)),
-    ],
-  ));
+  final document=pw.Document();
+  final layout=await _VibGoldReportLayout.load(font);
+  document.addPage(pw.MultiPage(pageTheme:layout.pageTheme,maxPages:1000,
+    header:(_)=>layout.heading('تقرير المصروفات من تاريخ إلى تاريخ',
+      period:'من ${DateFormat('dd/MM/yyyy').format(from)} إلى ${DateFormat('dd/MM/yyyy').format(to)} - بتوقيت القاهرة'),
+    footer:layout.footer,build:(_)=>[
+      layout.summary('عدد الحركات',report.rows.length.toString()),
+      layout.summary('إجمالي مصروفات الفترة',movementReportMoney(report.totalCents),highlight:true),
+      pw.SizedBox(height:12),
+      layout.table(['م','التاريخ','الفئة','البيان','المبلغ'],[.5,1.4,1.3,2.5,1.2],[
+        for(var i=0;i<report.rows.length;i++)[
+          '${i+1}',
+          movementReportDate(report.rows[i]['createdAt'] is Timestamp?
+            (report.rows[i]['createdAt'] as Timestamp).toDate():report.rows[i]['createdAt'] as DateTime),
+          '${report.rows[i]['category'] ?? 'عام'}','${report.rows[i]['reason'] ?? ''}',
+          report.rows[i]['amount'] is num&&(report.rows[i]['amount'] as num).isFinite?
+            movementReportMoney(((report.rows[i]['amount'] as num).toDouble()*100).round()):'مبلغ غير صالح',
+        ],
+      ],numeric:{0,1},amounts:{4}),
+      pw.SizedBox(height:10),
+      layout.summary('إجمالي المصروفات',movementReportMoney(report.totalCents),highlight:true),
+      layout.text('المصروفات المسجلة فقط؛ لا تتكرر حركة الصندوق المقابلة.',size:9),
+    ]));
   return document.save();
 }
 
@@ -404,49 +366,39 @@ class _InvoiceMovementReportPageState extends State<InvoiceMovementReportPage> {
 }
 
 Future<Uint8List> createInvoiceMovementReportPdf(InvoiceMovementReport report, pw.Font font) async {
-  final pdf = pw.Document();
-  const navy = PdfColor.fromInt(0xFF14263D), accent = PdfColor.fromInt(0xFFB58A38);
-  pw.Widget cell(String value, {bool header = false, bool customer = false}) => pw.Padding(
-    padding: const pw.EdgeInsets.all(5), child: pw.Text(value, textAlign: pw.TextAlign.right,
-      style: pw.TextStyle(fontSize: 9, color: header ? PdfColors.white : customer ? const PdfColor.fromInt(0xFF785315) : PdfColors.black)));
-  pdf.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, maxPages: 1000,
-    theme: pw.ThemeData.withFont(base: font, bold: font), textDirection: pw.TextDirection.rtl,
-    footer: (context) => pw.Text('${context.pageNumber} / ${context.pagesCount}', textAlign: pw.TextAlign.center),
-    build: (_) => [
-      pw.Center(child: pw.Text('VIB للتجارة والتوزيع', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 22, color: navy))),
-      pw.SizedBox(height: 8), pw.Center(child: pw.Text(report.type == 'sales' ? 'تقرير حركة المبيعات' : 'تقرير حركة المشتريات', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 18))),
-      pw.Text('من ${DateFormat('yyyy/MM/dd').format(report.from)} إلى ${DateFormat('yyyy/MM/dd').format(report.to)} • توقيت القاهرة'),
-      pw.Text('عدد الفواتير: ${report.rows.length} • مرتجعات الفترة: ${report.returnedCount}'),
-      pw.SizedBox(height: 8),
-      pw.Text('إجمالي الفواتير: ${movementReportMoney(report.totalCents)} • المرتجعات: ${movementReportMoney(report.returnCents)} • صافي الحركة: ${movementReportMoney(report.netCents)}',
-        style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-      pw.SizedBox(height: 12),
-      pw.Table(border: pw.TableBorder.all(color: accent, width: .5), columnWidths: {
-        0: const pw.FlexColumnWidth(1.2), 1: const pw.FlexColumnWidth(1.2), 2: const pw.FlexColumnWidth(1.2),
-        3: const pw.FlexColumnWidth(1.6), 4: const pw.FlexColumnWidth(2.2), 5: const pw.FlexColumnWidth(1.2), 6: const pw.FlexColumnWidth(.5)},
-        children: [
-          pw.TableRow(repeat: true, decoration: const pw.BoxDecoration(color: navy),
-            children: ['الباقي', 'المدفوع', 'الإجمالي', 'التاريخ', report.type == 'sales' ? 'العميل / الحالة' : 'المورد / الحالة', 'رقم الفاتورة', 'م'].map((v) => cell(v, header: true)).toList()),
-          for (var i = 0; i < report.rows.length; i++) pw.TableRow(children: [
-            cell(movementReportMoney(report.rows[i].dueCents)), cell(movementReportMoney(report.rows[i].paidCents)),
-            cell(movementReportMoney(report.rows[i].totalCents)),
-            cell(DateFormat('dd/MM/yyyy').format(tz.TZDateTime.from(report.rows[i].date, tz.getLocation('Africa/Cairo')))),
-            cell('${report.rows[i].customer}${report.rows[i].data['status']=='cancelled' ? '\nملغاة' : report.rows[i].returned ? '\nمرتجعة بالكامل' : ''}', customer: true),
-            cell(report.rows[i].number), cell('${i + 1}')]),
-        ]),
-      pw.SizedBox(height: 12),
-      pw.Text('إجمالي الفواتير: ${movementReportMoney(report.totalCents)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-      pw.Text('مرتجعات الفترة: ${movementReportMoney(report.returnCents)} • صافي الحركة: ${movementReportMoney(report.netCents)}'),
-      if(report.returns.isNotEmpty) ...[
-        pw.SizedBox(height:12),pw.Text('تفاصيل مرتجعات الفترة',style:pw.TextStyle(fontWeight:pw.FontWeight.bold)),
-        pw.Table(border:pw.TableBorder.all(color:accent,width:.5),children:[
-          pw.TableRow(repeat:true,decoration:const pw.BoxDecoration(color:navy),
-            children:['قيمة المرتجع','التاريخ',report.type=='sales' ? 'العميل' : 'المورد','الفاتورة الأصلية'].map((v)=>cell(v,header:true)).toList()),
-          for(final r in report.returns)pw.TableRow(children:[
-            cell(movementReportMoney(r.totalCents)),cell(movementReportDate(r.date)),cell(r.customer,customer:true),cell(r.number)]),
-        ]),
+  final pdf=pw.Document();
+  final layout=await _VibGoldReportLayout.load(font);
+  pdf.addPage(pw.MultiPage(pageTheme:layout.pageTheme,maxPages:1000,
+    header:(_)=>layout.heading(report.type=='sales'?'تقرير حركة المبيعات':'تقرير حركة المشتريات',
+      period:'من ${DateFormat('dd/MM/yyyy').format(report.from)} إلى ${DateFormat('dd/MM/yyyy').format(report.to)} • توقيت القاهرة'),
+    footer:layout.footer,build:(_)=>[
+      layout.summary('عدد الفواتير',report.rows.length.toString()),
+      layout.summary('عدد مرتجعات الفترة',report.returnedCount.toString()),
+      layout.summary('إجمالي الفواتير',movementReportMoney(report.totalCents)),
+      layout.summary('المرتجعات',movementReportMoney(report.returnCents)),
+      layout.summary('صافي الحركة',movementReportMoney(report.netCents),highlight:true),
+      pw.SizedBox(height:12),
+      layout.table(['الباقي','المدفوع','الإجمالي','التاريخ',report.type=='sales'?'العميل / الحالة':'المورد / الحالة','رقم الفاتورة','م'],
+        [1.2,1.2,1.2,1.6,2.2,1.2,.5],[
+          for(var i=0;i<report.rows.length;i++)[
+            movementReportMoney(report.rows[i].dueCents),movementReportMoney(report.rows[i].paidCents),
+            movementReportMoney(report.rows[i].totalCents),
+            DateFormat('dd/MM/yyyy').format(tz.TZDateTime.from(report.rows[i].date,tz.getLocation('Africa/Cairo'))),
+            '${report.rows[i].customer}${report.rows[i].data['status']=='cancelled'?'\nملغاة':report.rows[i].returned?'\nمرتجعة بالكامل':''}',
+            report.rows[i].number,'${i+1}',
+          ],
+        ],numeric:{3,5,6},amounts:{0,2}),
+      pw.SizedBox(height:12),
+      layout.summary('إجمالي الفواتير',movementReportMoney(report.totalCents)),
+      layout.summary('مرتجعات الفترة',movementReportMoney(report.returnCents)),
+      layout.summary('صافي الحركة',movementReportMoney(report.netCents),highlight:true),
+      if(report.returns.isNotEmpty)...[
+        pw.SizedBox(height:12),layout.text('تفاصيل مرتجعات الفترة',size:14,color:_VibGoldReportLayout.goldInk),
+        layout.table(['قيمة المرتجع','التاريخ',report.type=='sales'?'العميل':'المورد','الفاتورة الأصلية'],[1.3,1.5,2.5,1.4],[
+          for(final r in report.returns)[movementReportMoney(r.totalCents),movementReportDate(r.date),r.customer,r.number],
+        ],amounts:{0},numeric:{3}),
       ],
-      pw.SizedBox(height: 8), pw.Text(movementReportNote, style: const pw.TextStyle(fontSize: 9)),
+      pw.SizedBox(height:8),layout.text(movementReportNote,size:9),
     ]));
   return pdf.save();
 }
@@ -545,31 +497,25 @@ class _DebtReportPageState extends State<DebtReportPage> {
 }
 Future<Uint8List> createDebtReportPdf(DebtReport report,pw.Font font,{required bool suppliers,required DateTime asOf}) async {
   final pdf=pw.Document();
-  const navy=PdfColor.fromInt(0xFF14263D),accent=PdfColor.fromInt(0xFFB58A38);
-  pw.Widget cell(String v,{bool header=false})=>pw.Padding(padding:const pw.EdgeInsets.all(6),
-    child:pw.Text(v,textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:10,color:header ? PdfColors.white : PdfColors.black)));
-  pw.Widget table(List<DebtReportRow> rows,{bool credit=false})=>pw.Table(
-    border:pw.TableBorder.all(color:accent,width:.5),columnWidths:{0:const pw.FlexColumnWidth(2),1:const pw.FlexColumnWidth(5),2:const pw.FlexColumnWidth(.5)},
-    children:[
-      pw.TableRow(repeat:true,decoration:const pw.BoxDecoration(color:navy),children:[credit ? 'الرصيد الدائن' : 'الدين',suppliers ? 'المورد' : 'العميل','م'].map((v)=>cell(v,header:true)).toList()),
-      for(var i=0;i<rows.length;i++)pw.TableRow(children:[cell(movementReportMoney(credit ? -rows[i].balanceCents : rows[i].balanceCents)),
-        cell('${rows[i].name}${rows[i].inactive ? ' (غير نشط)' : ''}'),cell('${i+1}')]),
-    ]);
-  pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,maxPages:1000,
-    theme:pw.ThemeData.withFont(base:font,bold:font),textDirection:pw.TextDirection.rtl,
-    footer:(c)=>pw.Text('${c.pageNumber} / ${c.pagesCount}',textAlign:pw.TextAlign.center),
-    build:(_)=>[
-      pw.Center(child:pw.Text('VIB للتجارة والتوزيع',textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:22,color:navy))),
-      pw.SizedBox(height:10),pw.Center(child:pw.Text(suppliers ? 'تقرير ذمم الموردين' : 'تقرير ذمم العملاء',textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:18))),
-      pw.Text('الأرصدة الحالية حتى ${movementReportDate(asOf)} • توقيت القاهرة'),
-      pw.Text('${suppliers ? 'إجمالي الدين عليك للموردين' : 'إجمالي الدين على العملاء'}: ${movementReportMoney(report.debtCents)}',
-        style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:14)),
-      pw.Text('عدد أصحاب الدين: ${report.debtors.length}'),pw.SizedBox(height:12),
-      if(report.debtors.isNotEmpty)table(report.debtors)else pw.Text('لا توجد ديون حالية'),
-      pw.SizedBox(height:10),pw.Text('إجمالي الدين: ${movementReportMoney(report.debtCents)}',style:pw.TextStyle(fontWeight:pw.FontWeight.bold)),
-      pw.SizedBox(height:14),pw.Text('${suppliers ? 'أرصدة لك عند الموردين' : 'أرصدة للعملاء عندك'}: ${movementReportMoney(report.creditCents)}'),
+  final layout=await _VibGoldReportLayout.load(font);
+  pw.Table table(List<DebtReportRow> rows,{bool credit=false})=>layout.table(
+    [credit?'الرصيد الدائن':'الدين',suppliers?'المورد':'العميل','م'],[2,5,.5],[
+      for(var i=0;i<rows.length;i++)[
+        movementReportMoney(credit?-rows[i].balanceCents:rows[i].balanceCents),
+        '${rows[i].name}${rows[i].inactive?' (غير نشط)':''}','${i+1}',
+      ],
+    ],numeric:{2},amounts:{0});
+  pdf.addPage(pw.MultiPage(pageTheme:layout.pageTheme,maxPages:1000,
+    header:(_)=>layout.heading(suppliers?'تقرير ذمم الموردين':'تقرير ذمم العملاء',
+      period:'الأرصدة الحالية حتى ${movementReportDate(asOf)} • توقيت القاهرة'),
+    footer:layout.footer,build:(_)=>[
+      layout.summary(suppliers?'إجمالي الدين عليك للموردين':'إجمالي الدين على العملاء',movementReportMoney(report.debtCents),highlight:true),
+      layout.summary('عدد أصحاب الدين',report.debtors.length.toString()),pw.SizedBox(height:12),
+      if(report.debtors.isNotEmpty)table(report.debtors)else layout.text('لا توجد ديون حالية'),
+      pw.SizedBox(height:10),layout.summary('إجمالي الدين',movementReportMoney(report.debtCents),highlight:true),
+      pw.SizedBox(height:14),layout.summary(suppliers?'أرصدة لك عند الموردين':'أرصدة للعملاء عندك',movementReportMoney(report.creditCents)),
       if(report.creditors.isNotEmpty)table(report.creditors,credit:true),
-      pw.SizedBox(height:10),pw.Text('الأرصدة الدائنة معروضة منفصلة ولا تخصم من إجمالي الدين. يشمل التقرير الحسابات غير النشطة ذات الرصيد القائم.'),
+      pw.SizedBox(height:10),layout.text('الأرصدة الدائنة معروضة منفصلة ولا تخصم من إجمالي الدين. يشمل التقرير الحسابات غير النشطة ذات الرصيد القائم.',size:9),
     ]));
   return pdf.save();
 }
