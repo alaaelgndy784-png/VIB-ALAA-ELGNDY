@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:pdf/widgets.dart' as pw;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/main.dart';
@@ -88,6 +91,28 @@ void main() {
       {'status': 'approved'},
       {'status': 'rejected'},
     ], sales: false), 0);
+  });
+
+  test('customer withdrawals PDF renders short and long invoices in the unified A4 layout', () async {
+    final day=DateTime(2026,12,31);
+    Map<String,dynamic> sale(int i,int count)=> {
+      'id':'s$i','displayNumber':'140$i','customerId':'c1','customerName':'عميل تجربة',
+      'createdAt':Timestamp.fromDate(DateTime.utc(2026,12,31,10+i)),
+      'total':count*295.0,'paid':0.0,'due':count*295.0,
+      'items':[
+        for(var j=0;j<count;j++)
+          {'productName':'صنف أدوات صحية رقم $j','quantity':1,'unitPrice':295.0,'lineTotal':295.0}
+      ],
+    };
+    final report=summarizeInvoiceMovement([sale(1,7),sale(2,7),sale(3,60)],day,day,type:'sales');
+    expect(report.rows.length,3);
+    expect(report.totalCents,74*29500);
+    final font=pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
+    final bytes=await createCustomerSalesReportPdf('عميل تجربة',report,font);
+    expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    expect(bytes.length,greaterThan(1000));
+    Directory('dist').createSync(recursive:true);
+    File('dist/VIB-CUSTOMER-WITHDRAWALS-GOLD.pdf').writeAsBytesSync(bytes);
   });
 
 }
