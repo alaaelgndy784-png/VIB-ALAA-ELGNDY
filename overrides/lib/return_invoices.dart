@@ -77,6 +77,48 @@ Future<Uint8List> createVibReturnInvoicePdf(
   final time = data['createdAt'] is Timestamp
       ? DateFormat('dd/MM/yyyy HH:mm').format((data['createdAt'] as Timestamp).toDate())
       : 'غير مسجل';
+  if (!thermal) {
+    final boldFont=pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
+    final layout=_VibGoldReportLayout(font,boldFont,pw.MemoryImage(brandLogo),branding);
+    final title=entry.sales?'فاتورة مرتجع مبيعات':'فاتورة مرتجع مشتريات';
+    final rows=<List<String>>[];
+    for(var i=0;i<items.length;i++) {
+      final item=items[i];
+      final qty=_vibReturnAmount(item['quantity']);
+      final amount=item['lineTotal'] is num?_vibReturnAmount(item['lineTotal']):
+          qty*_vibReturnAmount(item[entry.sales?'unitPrice':'unitCost']);
+      final price=qty==0?0:amount/qty;
+      rows.add([_vibReturnMoney(amount),_vibReturnMoney(price),_vibReturnMoney(qty),
+        (item['productName']??'صنف').toString(),'${i+1}']);
+    }
+    doc.addPage(pw.MultiPage(pageTheme:layout.pageTheme,maxPages:1000,
+      header:(_)=>layout.heading(title,subtitle:(entry.sales?'العميل: ':'المورد: ')+entry.party,period:time),
+      footer:layout.footer,build:(_)=>[
+        layout.summary('رقم فاتورة المرتجع',entry.number),
+        layout.summary('رقم الفاتورة الأصلية',sourceNumber),
+        pw.SizedBox(height:9),
+        layout.table(['الإجمالي','سعر الوحدة','الكمية','اسم الصنف','م'],[1.25,1.2,.65,2.4,.4],rows,
+          numeric:{0,1,2,4},amounts:{0}),
+        pw.SizedBox(height:10),
+        layout.summary('إجمالي قيمة المرتجع',_vibReturnMoney(total)+' ج.م',highlight:true),
+        layout.summary(entry.sales?'الخصم من مديونية التاجر':'تخفيض المبلغ المستحق للمورد',_vibReturnMoney(settled.debt)+' ج.م'),
+        layout.summary(entry.sales?'المبلغ النقدي المردود للتاجر':'المبلغ النقدي المسترد من المورد',_vibReturnMoney(settled.refunded)+' ج.م'),
+        if(savedBefore is num)layout.summary('رصيد الحساب قبل المرتجع',_vibReturnMoney(savedBefore)+' ج.م'),
+        if(savedAfter is num)...[
+          layout.summary('الرصيد بعد المرتجع',_vibReturnMoney(savedAfter)+' ج.م'),
+          layout.text(accountBalanceLabel(savedAfter,supplier:!entry.sales)),
+        ]else layout.text('الرصيد وقت تسجيل المرتجع غير محفوظ في السجل القديم'),
+        if((total-settled.debt-settled.refunded).abs()>.011)
+          layout.summary('فرق يحتاج مراجعة تسوية الفاتورة',_vibReturnMoney(total-settled.debt-settled.refunded)+' ج.م'),
+        if(currentBalance!=null)...[
+          layout.summary('رصيد الحساب الحالي وقت الطباعة',_vibReturnMoney(currentBalance)+' ج.م',highlight:true),
+          layout.text(accountBalanceLabel(currentBalance,supplier:!entry.sales)),
+        ],
+        pw.SizedBox(height:8),
+        layout.text('تم إثبات هذا المرتجع مع الاحتفاظ بالفاتورة الأصلية',size:10),
+      ]));
+    return doc.save();
+  }
   final black = PdfColors.black;
   final gold = const PdfColor.fromInt(0xFFC59D39);
   pw.Widget line(String left, String right, {bool strong = false}) => pw.Padding(
