@@ -85,109 +85,33 @@ Future<Uint8List> createVibCustomerPaymentDetailPdf(
     return pdf.save();
   }
 
-  const navy = PdfColor.fromInt(0xFF17283D);
-  const pale = PdfColor.fromInt(0xFFF3F5F8);
-  const grid = PdfColor.fromInt(0xFFADB7C4);
-  pw.Widget cell(String value, {bool head = false}) => pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-    child: pw.Text(value, textAlign: pw.TextAlign.center,
-      style: pw.TextStyle(font: font, fontSize: head ? 9.3 : 9.2,
-        fontWeight: head ? pw.FontWeight.bold : pw.FontWeight.normal,
-        color: head ? PdfColors.white : PdfColors.black)),
-  );
+  final layout = await _VibGoldReportLayout.load(font);
   pdf.addPage(pw.MultiPage(
-    pageFormat: PdfPageFormat.a4,
-    maxPages: 1000,
-    margin: const pw.EdgeInsets.fromLTRB(22, 24, 22, 26),
-    theme: pw.ThemeData.withFont(base: font, bold: font),
-    textDirection: pw.TextDirection.rtl,
-    footer: (ctx) => pw.Center(child: pw.Text(
-      'صفحة ' + ctx.pageNumber.toString() + ' من ' +
-        ctx.pagesCount.toString(), style: pw.TextStyle(font: font, fontSize: 9))),
+    pageTheme: layout.pageTheme,maxPages:1000,
+    header:(context)=>layout.heading(reportTitle,
+      subtitle: single==null?'':(suppliers?'المورد: ':'العميل: ')+single.name,
+      period:period),
+    footer:layout.footer,
     build: (_) => [
-      pw.Center(child: pw.Column(children: [
-        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
-            pw.Text('تاريخ الطباعة: ' +
-              DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now()),
-              style: pw.TextStyle(font: font, fontSize: 9)),
-            pw.Image(logo, width: 48, height: 48),
-            pw.Text('VIB للتجارة والتوزيع', style: pw.TextStyle(font: font,
-              fontSize: 14, color: navy, fontWeight: pw.FontWeight.bold)),
-          ]),
-        pw.SizedBox(height: 9),
-        pw.SizedBox(height: 5),
-        pw.Text(reportTitle, style: pw.TextStyle(font: font,
-          fontSize: 16, fontWeight: pw.FontWeight.bold)),
-        if (single != null) ...[
-          pw.SizedBox(height: 5),
-          pw.Text((suppliers ? 'المورد: ' : 'العميل: ') + single.name,
-            textAlign: pw.TextAlign.center,
-            style: pw.TextStyle(font: font, fontSize: 14,
-              fontWeight: pw.FontWeight.bold)),
-        ],
-        pw.SizedBox(height: 5),
-        pw.Text(period, style: pw.TextStyle(font: font, fontSize: 11)),
-      ])),
-      pw.SizedBox(height: 12),
-      pw.Container(
-        padding: const pw.EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-        decoration: pw.BoxDecoration(color: pale, border: pw.Border.all(color: grid)),
-        child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          children: [
-            pw.Text(displayCount, style: pw.TextStyle(font: font, fontSize: 12)),
-            pw.Text('إجمالي السداد: ' + total,
-              style: pw.TextStyle(font: font, fontSize: 12,
-                fontWeight: pw.FontWeight.bold)),
-          ]),
-      ),
-      pw.SizedBox(height: 13),
-      pw.Table(
-        border: pw.TableBorder.all(color: grid, width: .5),
-        columnWidths: {
-          0: const pw.FlexColumnWidth(1.12),
-          1: const pw.FlexColumnWidth(2.4),
-          2: const pw.FlexColumnWidth(1.45),
-          3: const pw.FlexColumnWidth(1.65),
-          4: const pw.FlexColumnWidth(1.58),
-          5: const pw.FlexColumnWidth(.4),
-        },
-        children: [
-          pw.TableRow(
-            repeat: true,
-            decoration: const pw.BoxDecoration(color: navy),
-            children: [
-              cell('المبلغ', head: true),
-              cell('بيان الدفعة', head: true),
-              cell(suppliers ? 'المورد' : 'العميل', head: true),
-              cell(suppliers ? 'رقم سند الصرف' : 'رقم الفاتورة / السند', head: true),
-              cell('التاريخ والوقت', head: true),
-              cell('م', head: true),
-            ],
-          ),
-          for (var i = 0; i < entries.length; i++)
-            pw.TableRow(
-              decoration: i.isOdd ? const pw.BoxDecoration(color: pale) : null,
-              children: [
-                cell(amount(entries[i])),
-                cell(details(entries[i])),
-                cell((entries[i]['customerName'] ?? 'غير مسجل').toString()),
-                cell(receiptDisplayNumber(entries[i])),
-                cell(issued(entries[i])),
-                cell((i + 1).toString()),
-              ],
-            ),
-        ],
-      ),
-      pw.SizedBox(height: 12),
-      pw.Container(
-        alignment: pw.Alignment.centerLeft,
-        child: pw.Text('الإجمالي النهائي: ' + total, style: pw.TextStyle(
-          font: font, fontSize: 15, color: PdfColors.red700,
-          fontWeight: pw.FontWeight.bold)),
-      ),
-    ],
-  ));
+      layout.text('تاريخ الطباعة: '+DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now()),size:9),
+      pw.SizedBox(height:5),
+      layout.summary('عدد العمليات',displayCount),
+      layout.summary('إجمالي السداد',total,highlight:true),
+      pw.SizedBox(height:12),
+      layout.table(
+        ['المبلغ','بيان الدفعة',suppliers?'المورد':'العميل',
+          suppliers?'رقم سند الصرف':'رقم الفاتورة / السند','التاريخ والوقت','م'],
+        [1.2,2.1,1.45,1.3,1.75,.38],
+        [
+          for(var i=0;i<entries.length;i++)[
+            amount(entries[i]),details(entries[i]),
+            (entries[i]['customerName']??'غير مسجل').toString(),
+            receiptDisplayNumber(entries[i]),issued(entries[i]),'${i+1}',
+          ],
+        ],numeric:{3,4,5},amounts:{0}),
+      pw.SizedBox(height:12),
+      layout.summary('الإجمالي النهائي',total,highlight:true),
+    ]));
   return pdf.save();
 }
 
