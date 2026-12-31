@@ -105,26 +105,26 @@ class _AccountStatementPageState extends State<AccountStatementPage> {
 }
 Future<Uint8List> createAccountStatementPdf(AccountPeriodReport r,pw.Font font) async {
   final pdf=pw.Document();
-  pw.Widget cell(String text,{bool head=false})=>pw.Padding(padding:const pw.EdgeInsets.all(5),child:pw.Text(text,textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:9,color:head?PdfColors.white:PdfColors.black)));
-  pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,maxPages:1000,theme:pw.ThemeData.withFont(base:font,bold:font),textDirection:pw.TextDirection.rtl,
-    footer:(c)=>pw.Text('${c.pageNumber} / ${c.pagesCount}',textAlign:pw.TextAlign.center),build:(_)=>[
-      pw.Text('VIB للتجارة والتوزيع',style:pw.TextStyle(fontSize:22)),
-      pw.Text('كشف حساب ${r.supplier?'مورد':'عميل'}: ${r.name}',style:pw.TextStyle(fontSize:17)),
-      pw.Text('من ${DateFormat('dd/MM/yyyy').format(r.from)} إلى ${DateFormat('dd/MM/yyyy').format(r.to)} - شامل اليوم الأخير'),
-      pw.SizedBox(height:10),pw.Text('رصيد أول المدة: ${receiptReportMoney(r.opening)}'),
-      pw.Text('زيادة الدين: ${receiptReportMoney(r.increase)} - تخفيض الدين: ${receiptReportMoney(r.decrease)}'),
-      pw.Text('رصيد آخر المدة: ${receiptReportMoney(r.closing)}',style:pw.TextStyle(fontSize:14,fontWeight:pw.FontWeight.bold)),
-      pw.Text('الرصيد الحالي: ${receiptReportMoney(r.current)}'),pw.SizedBox(height:12),
-      if(r.rows.isEmpty)pw.Text('لا توجد حركات في الفترة المختارة'),
-      pw.Table(border:pw.TableBorder.all(width:.4),columnWidths:{0:const pw.FlexColumnWidth(1.4),1:const pw.FlexColumnWidth(1.2),2:const pw.FlexColumnWidth(1.2),3:const pw.FlexColumnWidth(2.4),4:const pw.FlexColumnWidth(1.4),5:const pw.FlexColumnWidth(.4)},children:[
-        pw.TableRow(repeat:true,decoration:const pw.BoxDecoration(color:PdfColor.fromInt(0xFF14263D)),children:['الرصيد','تخفيض الدين','زيادة الدين','الحركة / المرجع','التاريخ','م'].map((v)=>cell(v,head:true)).toList()),
-        for(var i=0;i<r.rows.length;i++)pw.TableRow(children:[
-          cell(receiptReportMoney(r.rows[i]['periodBalance'] as int)),
-          cell(receiptReportMoney((r.rows[i]['deltaCents'] as int)<0?-(r.rows[i]['deltaCents'] as int):0)),
-          cell(receiptReportMoney((r.rows[i]['deltaCents'] as int)>0?r.rows[i]['deltaCents'] as int:0)),
-          cell('${movementName('${r.rows[i]['kind']}')}\n${r.rows[i]['referenceLabel'] ?? ''}'),
-          cell(receiptReportStamp(r.rows[i],r.to)),cell('${i+1}')]),
-      ]),
+  final layout=await _VibGoldReportLayout.load(font);
+  pdf.addPage(pw.MultiPage(pageTheme:layout.pageTheme,maxPages:1000,
+    header:(_)=>layout.heading('كشف حساب ${r.supplier?'مورد':'عميل'}',
+      subtitle:r.name,period:'من ${DateFormat('dd/MM/yyyy').format(r.from)} إلى ${DateFormat('dd/MM/yyyy').format(r.to)} - شامل اليوم الأخير'),
+    footer:layout.footer,build:(_)=>[
+      layout.summary('رصيد أول المدة',receiptReportMoney(r.opening)),
+      layout.summary('زيادة الدين',receiptReportMoney(r.increase)),
+      layout.summary('تخفيض الدين',receiptReportMoney(r.decrease)),
+      layout.summary('رصيد آخر المدة',receiptReportMoney(r.closing),highlight:true),
+      layout.summary('الرصيد الحالي',receiptReportMoney(r.current)),pw.SizedBox(height:12),
+      if(r.rows.isEmpty)layout.text('لا توجد حركات في الفترة المختارة'),
+      layout.table(['الرصيد','تخفيض الدين','زيادة الدين','الحركة / المرجع','التاريخ','م'],[1.4,1.2,1.2,2.4,1.4,.4],[
+        for(var i=0;i<r.rows.length;i++)[
+          receiptReportMoney(r.rows[i]['periodBalance'] as int),
+          receiptReportMoney((r.rows[i]['deltaCents'] as int)<0?-(r.rows[i]['deltaCents'] as int):0),
+          receiptReportMoney((r.rows[i]['deltaCents'] as int)>0?r.rows[i]['deltaCents'] as int:0),
+          '${movementName('${r.rows[i]['kind']}')}\n${r.rows[i]['referenceLabel'] ?? ''}',
+          receiptReportStamp(r.rows[i],r.to),'${i+1}',
+        ],
+      ],numeric:{4,5},amounts:{0}),
     ]));
   return pdf.save();
 }
@@ -200,42 +200,27 @@ Future<Uint8List> createProductTracePdf(
     {DateTimeRange? range,String productCode=''}) async {
   final lines=buildVibProductLedger(rows,parties,total.opening);
   final pdf=pw.Document();
-  const header=PdfColor.fromInt(0xFF283B46);
-  const border=PdfColor.fromInt(0xFF687985);
-  const greenBg=PdfColor.fromInt(0xFFFFF0CF);
-  const pinkBg=PdfColor.fromInt(0xFFFFE2D5);
-  const stripe=PdfColor.fromInt(0xFFF3F5F7);
+  final layout=await _VibGoldReportLayout.load(font);
+  const header=_VibGoldReportLayout.goldInk;
+  const border=_VibGoldReportLayout.border;
+  const greenBg=PdfColor.fromInt(0xFF4B3B16);
+  const pinkBg=PdfColor.fromInt(0xFF4B251C);
+  const stripe=_VibGoldReportLayout.alternate;
   pw.Widget cell(String value,{bool head=false,PdfColor? bg,bool bold=false})=>
     pw.Container(color:bg,padding:const pw.EdgeInsets.symmetric(horizontal:5,vertical:6),
       child:pw.Text(value,textAlign:pw.TextAlign.center,
         style:pw.TextStyle(font:font,fontSize:head?10.5:9.4,
-          color:head?PdfColors.white:PdfColors.black,
-          fontWeight:head||bold?pw.FontWeight.bold:pw.FontWeight.normal)));
+          color:head?PdfColors.black:PdfColors.white,
+          fontWeight:pw.FontWeight.bold)));
   final fromLabel=range==null?'كل الفترات':DateFormat('dd/MM/yyyy').format(range.start);
   final toLabel=range==null?'حتى الآن':DateFormat('dd/MM/yyyy').format(range.end);
   pdf.addPage(pw.MultiPage(
-    pageFormat:PdfPageFormat.a4,maxPages:1000,
-    margin:const pw.EdgeInsets.fromLTRB(22,24,22,24),
-    theme:pw.ThemeData.withFont(base:font,bold:font),
-    textDirection:pw.TextDirection.rtl,
-    footer:(ctx)=>pw.Align(alignment:pw.Alignment.center,child:pw.Text(
-      'صفحة ${ctx.pageNumber} من ${ctx.pagesCount}',
-      style:pw.TextStyle(font:font,fontSize:9,color:PdfColors.grey700))),
+    pageTheme:layout.pageTheme,maxPages:1000,
+    header:(_)=>layout.heading('تقرير حركة منتج',
+      subtitle:'المنتج: $name'+(productCode.isEmpty?'':'    رقم المنتج: $productCode'),
+      period:'للفترة من $fromLabel إلى $toLabel'),
+    footer:layout.footer,
     build:(_)=>[
-      pw.Center(child:pw.Text('VIB للتجارة والتوزيع',
-        style:pw.TextStyle(font:font,fontSize:18,
-          fontWeight:pw.FontWeight.bold,color:header))),
-      pw.SizedBox(height:6),
-      pw.Center(child:pw.Text('تقرير حركة منتج',
-        style:pw.TextStyle(font:font,fontSize:15,fontWeight:pw.FontWeight.bold))),
-      pw.SizedBox(height:5),
-      pw.Center(child:pw.Text('للفترة من $fromLabel إلى $toLabel',
-        style:pw.TextStyle(font:font,fontSize:11))),
-      pw.SizedBox(height:4),
-      pw.Center(child:pw.Text('المنتج: $name'+
-        (productCode.isEmpty?'':'    رقم المنتج: $productCode'),
-        style:pw.TextStyle(font:font,fontSize:11))),
-      pw.SizedBox(height:12),
       pw.Table(
         border:pw.TableBorder.all(color:border,width:.6),
         columnWidths:{
@@ -274,13 +259,13 @@ Future<Uint8List> createProductTracePdf(
       ),
       pw.SizedBox(height:12),
       pw.Text('الوارد: ${total.incoming}    الصادر: ${total.outgoing}    أول المدة: ${total.opening}    آخر المدة: ${total.closing}',
-        style:pw.TextStyle(font:font,fontSize:10,fontWeight:pw.FontWeight.bold)),
+        style:pw.TextStyle(font:font,fontSize:10,fontWeight:pw.FontWeight.bold,color:PdfColors.white)),
       if(total.gap!=0) pw.Text(
         'تنبيه: فرق جرد ${total.gap} بين الرصيد الحالي وآخر الحركات. لم تُعدل البيانات.',
-        style:pw.TextStyle(font:font,fontSize:9,color:PdfColors.red)),
+        style:pw.TextStyle(font:font,fontSize:9,color:_VibGoldReportLayout.goldInk)),
       pw.SizedBox(height:6),
       pw.Text('التقرير للعرض فقط من سجل حركة المخزون. لا يغير الفواتير أو الكميات أو الحسابات.',
-        style:pw.TextStyle(font:font,fontSize:8.5,color:PdfColors.grey700)),
+        style:pw.TextStyle(font:font,fontSize:8.5,color:PdfColors.white)),
     ],
   ));
   return pdf.save();
