@@ -4709,6 +4709,35 @@ Future<Uint8List> buildInventoryAuditPdf(String category,
   final totalSale = rows.fold<double>(0, (sum, row) =>
       sum + value(row, 'quantity') * value(row, 'price'));
   final negative = rows.where((r) => value(r, 'quantity') < 0).length;
+  if(!thermal) {
+    final layout=await _VibGoldReportLayout.load(font);
+    final document=pw.Document();
+    document.addPage(pw.MultiPage(pageTheme:layout.pageTheme,maxPages:1000,
+      header:(_)=>layout.heading('جرد مخزني - '+(stockScope=='main'?'المخزون الرئيسي':'الرئيسي وجميع الفروع'),
+        subtitle:'الفئة: '+category,period:DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())),
+      footer:layout.footer,build:(_)=>[
+        layout.summary('عدد الأصناف',rows.length.toString()),
+        layout.summary('أصناف برصيد سالب',negative.toString()),
+        layout.summary('الإجمالي بسعر التكلفة',money(totalCost)+' ج.م',highlight:true),
+        layout.summary('الإجمالي بسعر البيع',money(totalSale)+' ج.م'),
+        if(unconfirmed)layout.text('نسخة غير معتمدة: هناك بيانات محلية أو مزامنة معلقة',color:_VibGoldReportLayout.goldInk),
+        pw.SizedBox(height:10),
+        layout.table(['إجمالي البيع','سعر البيع','إجمالي التكلفة','سعر التكلفة','الكمية','اسم الصنف','م'],
+          [1.25,.95,1.25,.95,.65,3.1,.4],[
+            for(var i=0;i<rows.length;i++)[
+              money(value(rows[i],'quantity')*value(rows[i],'price')),
+              money(value(rows[i],'price')),
+              money(value(rows[i],'quantity')*value(rows[i],'purchasePrice')),
+              money(value(rows[i],'purchasePrice')),money(value(rows[i],'quantity')),
+              (rows[i]['name']??'').toString(),'${i+1}',
+            ],
+          ],numeric:{0,1,2,3,4,6},amounts:{0,2}),
+        pw.SizedBox(height:8),
+        layout.summary('إجمالي الجرد بالتكلفة',money(totalCost)+' ج.م',highlight:true),
+        layout.text('الكميات المعروضة أرصدة فعلية مسجلة. تفاصيل المباع والمرتجع تحتاج مراجعة سجل الحركات ولا تُستنتج من الرصيد الحالي.',size:9),
+      ]));
+    return document.save();
+  }
   const navy = PdfColor.fromInt(0xFF14263D);
   const pale = PdfColor.fromInt(0xFFF4F5F8);
   const edge = PdfColor.fromInt(0xFFB6C0CB);
@@ -7467,6 +7496,20 @@ Future<void> createSupplierPaymentVoucher(BuildContext context, {String? initial
 Future<Uint8List> createSupplierPaymentVoucherPdf(String id, Map<String,dynamic> data, pw.Font font, {bool thermal = false}) async {
   final pdf = pw.Document();
   final lines = ['رقم السند: ${supplierPaymentVoucherDisplayNumber(data)}', 'التاريخ: ${formatDate(receiptEffectiveTimestamp(data))}', 'صرفنا إلى المورد: ${data['accountName'] ?? ''}', 'الهاتف: ${data['supplierPhone'] ?? ''}', 'المبلغ المصروف: ${vibVoucherMoney(data['amount'])} ج.م', 'رصيد المورد قبل السداد: ${vibVoucherMoney(data['balanceBefore'])} ج.م', 'الباقي عليك للمورد بعد السداد: ${vibVoucherMoney(data['balanceAfter'])} ج.م', 'الصندوق قبل الصرف: ${vibVoucherMoney(data['cashBefore'], missing: 'غير مسجل')} ج.م', 'الصندوق بعد الصرف: ${vibVoucherMoney(data['cashAfter'], missing: 'غير مسجل')} ج.م', 'المسؤول: ${data['actorName'] ?? data['actorId'] ?? ''}', 'البيان: ${data['note'] ?? ''}'];
+  if(!thermal) {
+    final layout=await _VibGoldReportLayout.load(font);
+    pdf.addPage(pw.MultiPage(pageTheme:layout.pageTheme,maxPages:1000,
+      header:(_)=>layout.heading('سند صرف لمورد'),
+      footer:layout.footer,build:(_)=>[
+        for(final line in lines) ...[
+          layout.text(line,size:12),
+          pw.SizedBox(height:8),layout.divider(),pw.SizedBox(height:8),
+        ],
+        layout.summary('المبلغ المصروف',vibVoucherMoney(data['amount'])+' ج.م',highlight:true),
+        pw.SizedBox(height:16),layout.text('توقيع المستلم: __________________'),
+      ]));
+    return pdf.save();
+  }
   final widgets = <pw.Widget>[
     pw.Text('VIB للتجارة والتوزيع',textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:thermal ? 14 : 22)),
     pw.SizedBox(height:12),pw.Text('سند صرف لمورد',textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:thermal ? 16 : 20,fontWeight:pw.FontWeight.bold)),
