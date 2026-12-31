@@ -275,8 +275,9 @@ class _VibGoldReportLayout {
   }
 
   String setting(String key) => '${branding[key] ?? ''}'.trim();
-  pw.PageTheme get pageTheme => pw.PageTheme(
-    pageFormat: PdfPageFormat.a4,
+  pw.PageTheme get pageTheme => pageThemeFor(PdfPageFormat.a4);
+  pw.PageTheme pageThemeFor(PdfPageFormat format) => pw.PageTheme(
+    pageFormat: format,
     margin: const pw.EdgeInsets.fromLTRB(30,30,30,33),
     textDirection: pw.TextDirection.rtl,
     theme: pw.ThemeData.withFont(base: font, bold: boldFont),
