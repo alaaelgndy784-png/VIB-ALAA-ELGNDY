@@ -237,71 +237,181 @@ class _CustomerSalesReportPageState extends State<CustomerSalesReportPage> {
   ]);
 }
 
+// A4 reports use the approved digital sales-invoice palette and page geometry.
+class _VibGoldReportLayout {
+  static const black = PdfColor.fromInt(0xFF080808);
+  static const panel = PdfColor.fromInt(0xFF151515);
+  static const alternate = PdfColor.fromInt(0xFF1E1E1E);
+  static const goldInk = PdfColor.fromInt(0xFFFFD655);
+  static const border = PdfColor.fromInt(0xFF76602C);
+  final pw.Font font, boldFont;
+  final pw.ImageProvider? logo;
+  final Map<String,dynamic> branding;
+  _VibGoldReportLayout(this.font, this.boldFont, this.logo, this.branding);
+
+  static Future<_VibGoldReportLayout> load(pw.Font font) async {
+    final boldFont = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
+    Map<String,dynamic> branding = {};
+    try {
+      if (Firebase.apps.isNotEmpty) {
+        branding = (await db.collection('settings').doc('invoiceBranding')
+          .get(const GetOptions(source: Source.cache))).data() ?? {};
+        if (branding.isEmpty) {
+          branding = (await db.collection('settings').doc('main')
+            .get(const GetOptions(source: Source.cache))).data() ?? {};
+        }
+      }
+    } catch (_) {}
+    pw.ImageProvider? logo;
+    try {
+      final custom = base64Decode('${branding['logoBase64'] ?? ''}');
+      if (custom.isNotEmpty) logo = pw.MemoryImage(custom);
+    } catch (_) {}
+    if (logo == null) {
+      final bytes = await rootBundle.load('assets/vip-logo.png');
+      logo = pw.MemoryImage(bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes));
+    }
+    return _VibGoldReportLayout(font,boldFont,logo,branding);
+  }
+
+  String setting(String key) => '${branding[key] ?? ''}'.trim();
+  pw.PageTheme get pageTheme => pw.PageTheme(
+    pageFormat: PdfPageFormat.a4,
+    margin: const pw.EdgeInsets.fromLTRB(30,30,30,33),
+    textDirection: pw.TextDirection.rtl,
+    theme: pw.ThemeData.withFont(base: font, bold: boldFont),
+    buildBackground: (_) => pw.FullPage(ignoreMargins:true, child:pw.Container(
+      color:black,padding:const pw.EdgeInsets.all(14),
+      child:pw.Container(decoration:pw.BoxDecoration(
+        border:pw.Border.all(color:border,width:1))))));
+
+  pw.Widget text(String value,{double size=12,PdfColor color=PdfColors.white,
+      pw.TextAlign align=pw.TextAlign.right,bool numeric=false}) => pw.Directionality(
+    textDirection:numeric?pw.TextDirection.ltr:pw.TextDirection.rtl,
+    child:pw.Text(value,textAlign:align,
+      style:pw.TextStyle(fontSize:size,color:color,fontWeight:pw.FontWeight.bold)));
+
+  pw.Widget divider()=>pw.Container(height:1.2,color:goldInk);
+
+  pw.Widget heading(String title, {String subtitle='', String period=''}) {
+    final company = setting('companyName').replaceAll('VIP','VIB');
+    final defaultBrand = company.isEmpty || company=='VIB للتجارة والتوزيع';
+    return pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+      pw.Directionality(textDirection:pw.TextDirection.ltr,child:pw.Row(
+        crossAxisAlignment:pw.CrossAxisAlignment.center,children:[
+        if(logo!=null)pw.Container(width:66,height:66,child:pw.Image(logo!,fit:pw.BoxFit.contain)),
+        pw.SizedBox(width:12),
+        pw.Expanded(child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+          text(defaultBrand?'علاء الجندي':company,size:23,color:goldInk),
+          if(defaultBrand)text('للتجارة والتوزيع',size:13),
+          if(setting('address').isNotEmpty)text(setting('address'),size:10),
+          if(setting('phone').isNotEmpty)text(setting('phone'),size:10,numeric:true),
+          if(setting('taxNumber').isNotEmpty)text('البطاقة الضريبية: ${setting('taxNumber')}',size:9,color:goldInk),
+          if(setting('commercialRegister').isNotEmpty)text('السجل التجاري: ${setting('commercialRegister')}',size:9,color:goldInk),
+        ]))
+      ])),
+      pw.SizedBox(height:8),divider(),pw.SizedBox(height:7),
+      text(title,size:20,color:goldInk),
+      if(subtitle.isNotEmpty)text(subtitle,size:13),
+      if(period.isNotEmpty)text(period,size:11),
+      pw.SizedBox(height:9),
+    ]);
+  }
+
+  pw.Widget footer(pw.Context context)=>pw.Column(children:[
+    divider(),pw.SizedBox(height:5),
+    text('شكراً لتعاملكم معنا',color:goldInk,size:10,align:pw.TextAlign.center),
+    text('صفحة ${context.pageNumber} / ${context.pagesCount}',size:8,align:pw.TextAlign.center),
+  ]);
+
+  pw.Widget summary(String label,String value,{bool highlight=false})=>pw.Container(
+    padding:const pw.EdgeInsets.symmetric(horizontal:10,vertical:6),
+    decoration:pw.BoxDecoration(color:highlight?goldInk:panel,
+      border:pw.Border(bottom:pw.BorderSide(color:border,width:.5))),
+    child:pw.Directionality(textDirection:pw.TextDirection.ltr,child:pw.Row(children:[
+      pw.Expanded(child:text(value,numeric:false,align:pw.TextAlign.left,
+        size:highlight?16:12,color:highlight?black:goldInk)),
+      pw.SizedBox(width:8),
+      pw.Expanded(flex:2,child:text(label,size:highlight?14:12,color:highlight?black:PdfColors.white)),
+    ])));
+
+  pw.Table table(List<String> headers,List<double> widths,List<List<String>> rows,
+      {Set<int> numeric=const <int>{},Set<int> amounts=const <int>{}}) {
+    pw.Widget cell(String value,int i,{bool head=false})=>pw.Padding(
+      padding:pw.EdgeInsets.symmetric(horizontal:4,vertical:head?8:7),
+      child:text(value,size:head?10:10.5,color:head?black:amounts.contains(i)?goldInk:PdfColors.white,
+        numeric:!head&&numeric.contains(i),align:head||numeric.contains(i)?pw.TextAlign.center:pw.TextAlign.right));
+    return pw.Table(
+      columnWidths:{for(var i=0;i<widths.length;i++)i:pw.FlexColumnWidth(widths[i])},
+      border:pw.TableBorder.all(color:border,width:.45),
+      children:[
+        pw.TableRow(repeat:true,decoration:const pw.BoxDecoration(color:goldInk),
+          children:[for(var i=0;i<headers.length;i++)cell(headers[i],i,head:true)]),
+        for(var r=0;r<rows.length;r++)pw.TableRow(
+          decoration:pw.BoxDecoration(color:r.isEven?panel:alternate),
+          children:[for(var i=0;i<headers.length;i++)cell(rows[r][i],i)]),
+      ]);
+  }
+}
+
 Future<Uint8List> createCustomerSalesReportPdf(
     String customerName, InvoiceMovementReport report, pw.Font font) async {
   final pdf = pw.Document();
-  const navy = PdfColor.fromInt(0xFF14263D);
-  pw.Widget cell(String text, {bool heading = false}) => pw.Padding(
-    padding: const pw.EdgeInsets.all(4),
-    child: pw.Text(text, textAlign: pw.TextAlign.right,
-      style: pw.TextStyle(fontSize: 9, color: heading ? PdfColors.white : PdfColors.black)));
-  pw.Widget itemTable(Map<String, dynamic> data) {
+  final layout = await _VibGoldReportLayout.load(font);
+  final period = 'من ' + DateFormat('dd/MM/yyyy').format(report.from) + ' إلى ' + DateFormat('dd/MM/yyyy').format(report.to);
+  String money(num value) => NumberFormat('#,##0.00','en_US').format(value);
+  pw.Table itemTable(Map<String,dynamic> data) {
     final items = vibCustomerInvoiceLines(data);
-    return pw.Table(border: pw.TableBorder.all(width: .4), children: [
-      pw.TableRow(decoration: const pw.BoxDecoration(color: navy),
-        children: ['الصنف', 'الكمية', 'سعر الوحدة', 'الإجمالي'].map((t) => cell(t, heading: true)).toList()),
-      for (final item in items) pw.TableRow(children: [
-        cell((item['productName'] ?? 'صنف غير مسمى').toString()),
-        cell((item['quantity'] ?? 0).toString()),
-        cell((item['unitPrice'] ?? 0).toString()),
-        cell((((item['lineTotal'] as num?)?.toDouble() ??
-          (((item['quantity'] as num?) ?? 0) * ((item['unitPrice'] as num?) ?? 0)).toDouble()))
-          .toStringAsFixed(2)),
-      ]),
-    ]);
+    return layout.table(['الإجمالي','سعر الوحدة','الكمية','اسم الصنف','م'],
+      [1.25,1.2,.65,2.4,.4],[
+        for(var i=0;i<items.length;i++)[
+          money((items[i]['lineTotal'] as num?) ??
+            (((items[i]['quantity'] as num?) ?? 0) * ((items[i]['unitPrice'] as num?) ?? 0))),
+          money((items[i]['unitPrice'] as num?) ?? 0),
+          '${items[i]['quantity'] ?? 0}',
+          '${items[i]['productName'] ?? 'صنف غير مسمى'}',
+          '${i+1}',
+        ],
+      ],numeric:{0,1,2,4},amounts:{0});
   }
+  final note = layout.text('المدفوع مرتبط بالفواتير فقط؛ السندات العامة لا توزع تلقائيًا.',
+      size:9,color:_VibGoldReportLayout.goldInk);
   pdf.addPage(pw.MultiPage(
-    pageFormat: PdfPageFormat.a4, maxPages: 1000,
-    theme: pw.ThemeData.withFont(base: font, bold: font),
-    textDirection: pw.TextDirection.rtl,
-    footer: (context) => pw.Text(context.pageNumber.toString() + ' / ' + context.pagesCount.toString()),
-    build: (context) => [
-      pw.Center(child: pw.Text('VIB للتجارة والتوزيع', style: pw.TextStyle(fontSize: 20, color: navy))),
-      pw.Center(child: pw.Text('تقرير مسحوبات عميل', style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold))),
-      pw.Text('العميل: ' + customerName),
-      pw.Text('من ' + DateFormat('dd/MM/yyyy').format(report.from) + ' إلى ' + DateFormat('dd/MM/yyyy').format(report.to)),
-      pw.Text('الفواتير: ' + report.rows.length.toString() +
-        ' • إجمالي: ' + movementReportMoney(report.totalCents) +
-        ' • المرتجعات: ' + movementReportMoney(report.returnCents) +
-        ' • صافي الحركة: ' + movementReportMoney(report.netCents)),
-      pw.SizedBox(height: 10),
-      // Every sale starts on a fresh page. Long item tables can flow across
-      // pages, but a different invoice must never start on the same page.
-      for (var i = 0; i < report.rows.length; i++) ...[
-        if (i > 0) pw.NewPage(),
-        pw.Text('فاتورة ' + report.rows[i].number + ' | ' + movementReportDate(report.rows[i].date) +
-          (report.rows[i].data['status']=='cancelled' ? ' | ملغاة' : report.rows[i].returned ? ' | مرتجعة بالكامل' : ''),
-          style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
-        itemTable(report.rows[i].data),
-        pw.Text('إجمالي الفاتورة: ' + movementReportMoney(report.rows[i].totalCents) +
-          ' | مدفوع: ' + movementReportMoney(report.rows[i].paidCents) +
-          ' | باقي: ' + movementReportMoney(report.rows[i].dueCents)),
-        pw.SizedBox(height: 10),
+    pageTheme:layout.pageTheme,maxPages:1000,
+    header:(context)=>layout.heading('تقرير مسحوبات عميل',
+      subtitle:'العميل: '+customerName,period:period),
+    footer:layout.footer,
+    build: (_) => [
+      layout.summary('عدد الفواتير',report.rows.length.toString()),
+      layout.summary('إجمالي المسحوبات',movementReportMoney(report.totalCents)),
+      layout.summary('المرتجعات',movementReportMoney(report.returnCents)),
+      layout.summary('صافي الحركة',movementReportMoney(report.netCents),highlight:true),
+      pw.SizedBox(height:12),
+      // Individual invoice sections remain separate; only their PDF presentation changes.
+      for (var i=0;i<report.rows.length;i++) ...[
+        if(i>0)pw.NewPage(),
+        layout.text('فاتورة '+report.rows[i].number+' | '+movementReportDate(report.rows[i].date)+
+          (report.rows[i].data['status']=='cancelled'?' | ملغاة':report.rows[i].returned?' | مرتجعة بالكامل':''),
+          size:14,color:_VibGoldReportLayout.goldInk),
+        pw.SizedBox(height:5),itemTable(report.rows[i].data),pw.SizedBox(height:8),
+        layout.summary('إجمالي الفاتورة',movementReportMoney(report.rows[i].totalCents)),
+        layout.summary('المدفوع',movementReportMoney(report.rows[i].paidCents)),
+        layout.summary('الباقي من الفاتورة',movementReportMoney(report.rows[i].dueCents),highlight:true),
+        pw.SizedBox(height:9),
       ],
-      if (report.returns.isNotEmpty) ...[
-        // Keep returns separate from the last sales invoice too.
-        if (report.rows.isNotEmpty) pw.NewPage(),
-        pw.Text('المرتجعات خلال الفترة', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
-        for (var i = 0; i < report.returns.length; i++) ...[
-          if (i > 0) pw.NewPage(),
-          pw.Text('مرتجع فاتورة ' + report.returns[i].number + ' | ' + movementReportDate(report.returns[i].date) +
-            ' | ' + movementReportMoney(report.returns[i].totalCents)),
-          itemTable(report.returns[i].data),
-          pw.SizedBox(height: 8),
+      if(report.returns.isNotEmpty) ...[
+        if(report.rows.isNotEmpty)pw.NewPage(),
+        layout.text('المرتجعات خلال الفترة',size:16,color:_VibGoldReportLayout.goldInk),
+        for(var i=0;i<report.returns.length;i++) ...[
+          if(i>0)pw.NewPage(),
+          layout.text('مرتجع فاتورة '+report.returns[i].number+' | '+movementReportDate(report.returns[i].date),
+            size:14,color:_VibGoldReportLayout.goldInk),
+          pw.SizedBox(height:5),itemTable(report.returns[i].data),
+          layout.summary('إجمالي المرتجع',movementReportMoney(report.returns[i].totalCents),highlight:true),
+          pw.SizedBox(height:8),
         ],
       ],
-      pw.Text('المدفوع مرتبط بالفواتير فقط؛ السندات العامة لا توزع تلقائيًا.',
-        style: const pw.TextStyle(fontSize: 9)),
+      note,
     ]));
   return pdf.save();
 }
