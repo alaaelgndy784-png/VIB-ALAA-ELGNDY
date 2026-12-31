@@ -423,13 +423,7 @@ class _ProfitBreakdownReportState extends State<ProfitBreakdownReport> {
 Future<Uint8List> _profitPdf(
   _ProfitData report, String view, DateTime from, DateTime to, pw.Font font) async {
   final pdf = pw.Document();
-  const navy = PdfColor.fromInt(0xFF14263D);
-  const goldPdf = PdfColor.fromInt(0xFFB58A38);
-  pw.Widget cell(String value, {bool heading = false}) =>
-    pw.Padding(padding: const pw.EdgeInsets.all(4),
-      child: pw.Text(value, textAlign: pw.TextAlign.right,
-        style: pw.TextStyle(fontSize: view == 'detail' ? 7 : 9,
-          color: heading ? PdfColors.white : PdfColors.black)));
+  final layout=await _VibGoldReportLayout.load(font);
   final header = view == 'detail'
       ? ['الربح', 'التكلفة', 'المبيعات', 'الكمية', 'الصنف', 'العميل', 'الفاتورة', 'التاريخ']
       : ['الربح', 'التكلفة', 'المبيعات', _profitViews[view] ?? 'البند'];
@@ -451,52 +445,32 @@ Future<Uint8List> _profitPdf(
     }
   }
   pdf.addPage(pw.MultiPage(
-    pageFormat: view == 'detail' ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
-    maxPages: 1000, textDirection: pw.TextDirection.rtl,
-    theme: pw.ThemeData.withFont(base: font, bold: font),
-    footer: (ctx) => pw.Text('${ctx.pageNumber} / ${ctx.pagesCount}',
-      textAlign: pw.TextAlign.center),
-    build: (_) => [
-      pw.Center(child: pw.Text('VIB للتجارة والتوزيع',
-        style: pw.TextStyle(fontSize: 20, color: navy, fontWeight: pw.FontWeight.bold))),
-      pw.Center(child: pw.Text('تقرير الأرباح والخسائر — ${_profitViews[view] ?? 'إجمالي'}',
-        style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold))),
-      pw.SizedBox(height: 8),
-      pw.Text('من ${DateFormat('dd/MM/yyyy HH:mm').format(from)} إلى ${DateFormat('dd/MM/yyyy HH:mm').format(to)}'),
-      pw.Text('فواتير: ${report.salesCount} • مرتجعات: ${report.returnsCount}'),
-      pw.Text('أساس الحساب: تكلفة الشراء المثبتة في فاتورة البيع.'),
-      pw.SizedBox(height: 6),
-      if (view == 'summary') pw.Table(
-        border: pw.TableBorder.all(color: goldPdf, width: .55),
-        columnWidths: {0: const pw.FlexColumnWidth(1), 1: const pw.FlexColumnWidth(2.6)},
-        children: [
-          pw.TableRow(decoration: const pw.BoxDecoration(color: navy),
-            children: [cell('المبلغ', heading: true), cell('البيان', heading: true)]),
-          for (final row in profitLossStatementRows(report.statement))
-            pw.TableRow(
-              decoration: row.strong ? const pw.BoxDecoration(color: PdfColors.grey200) : null,
-              children: [cell(_profitLabel(row.cents)), cell(row.label)]),
-        ]) else ...[
-          pw.Text('صافي المبيعات: ${_prMoney(report.revenue)} • تكلفة البضاعة المعروفة: ${_prMoney(report.knownCost)}'),
-          pw.Text('مجمل الربح / الخسارة: ${_profitLabel(report.gross)} • المصروفات: ${_prMoney(report.expenses)}'),
-          pw.Text('${report.statement.resultLabel}: ${_profitLabel(report.net)}',
-            style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-        ],
-      if (report.missingCost > 0) pw.Text('تنبيه: ${report.missingCost} بند تكلفة وقت البيع غير معروفة؛ الأرباح غير مكتملة.'),
-      pw.SizedBox(height: 12),
-      if (view != 'summary') pw.Table(
-        border: pw.TableBorder.all(color: goldPdf, width: .5),
-        children: [
-          pw.TableRow(repeat: true,
-            decoration: const pw.BoxDecoration(color: navy),
-            children: header.map((s) => cell(s, heading: true)).toList()),
-          for (final values in rows)
-            pw.TableRow(children: values.map((v) => cell(v)).toList()),
-        ]),
-      if (view != 'summary') pw.SizedBox(height: 8),
-      pw.Text('المصروفات تُخصم مرة واحدة من مجمل الربح. المشتريات والتحصيلات والسداد لا تُخصم مرة ثانية. هذا تقرير تشغيلي وليس كشف حركة الصندوق.',
-        style: const pw.TextStyle(fontSize: 9)),
-    ],
-  ));
+    pageTheme:layout.pageThemeFor(view=='detail'?PdfPageFormat.a4.landscape:PdfPageFormat.a4),
+    maxPages:1000,
+    header:(_)=>layout.heading('تقرير الأرباح والخسائر — ${_profitViews[view] ?? 'إجمالي'}',
+      period:'من ${DateFormat('dd/MM/yyyy HH:mm').format(from)} إلى ${DateFormat('dd/MM/yyyy HH:mm').format(to)}'),
+    footer:layout.footer,build:(_)=>[
+      layout.summary('عدد الفواتير',report.salesCount.toString()),
+      layout.summary('عدد المرتجعات',report.returnsCount.toString()),
+      layout.text('أساس الحساب: تكلفة الشراء المثبتة في فاتورة البيع.',size:10),
+      pw.SizedBox(height:8),
+      if(view=='summary')
+        for(final row in profitLossStatementRows(report.statement))
+          layout.summary(row.label,_profitLabel(row.cents),highlight:row.strong)
+      else ...[
+        layout.summary('صافي المبيعات',_prMoney(report.revenue)),
+        layout.summary('تكلفة البضاعة المعروفة',_prMoney(report.knownCost)),
+        layout.summary('مجمل الربح / الخسارة',_profitLabel(report.gross)),
+        layout.summary('المصروفات',_prMoney(report.expenses)),
+        layout.summary(report.statement.resultLabel,_profitLabel(report.net),highlight:true),
+      ],
+      if(report.missingCost>0)layout.text('تنبيه: ${report.missingCost} بند تكلفة وقت البيع غير معروفة؛ الأرباح غير مكتملة.',
+        color:_VibGoldReportLayout.goldInk,size:10),
+      pw.SizedBox(height:12),
+      if(view!='summary')layout.table(header,view=='detail'?[1.1,1.1,1.1,.75,2.0,1.6,1.2,1.3]:[1.1,1.1,1.1,2.7],rows,
+        amounts:{0,1,2}),
+      pw.SizedBox(height:8),
+      layout.text('المصروفات تُخصم مرة واحدة من مجمل الربح. المشتريات والتحصيلات والسداد لا تُخصم مرة ثانية. هذا تقرير تشغيلي وليس كشف حركة الصندوق.',size:9),
+    ]));
   return pdf.save();
 }
