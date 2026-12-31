@@ -111,17 +111,15 @@ class _StockReorderPageState extends State<StockReorderPage> {
     try {
       final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
       final pdf = pw.Document();
-      pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,
-        theme:pw.ThemeData.withFont(base:font,bold:font),
-        textDirection:pw.TextDirection.rtl,
-        build:(ctx)=>[
-          pw.Text('VIB ALAA ELGNDY - طلب شراء',style:pw.TextStyle(fontSize:20)),
-          pw.Text('المورد: $supplierName'),
-          pw.Text(DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())),
-          pw.Text('طلب شراء مقترح فقط — لا يرحل أي حركة مالية أو مخزنية'),
+      final layout=await _VibGoldReportLayout.load(font);
+      pdf.addPage(pw.MultiPage(pageTheme:layout.pageTheme,maxPages:1000,
+        header:(_)=>layout.heading('طلب شراء',subtitle:'المورد: $supplierName',
+          period:DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())),
+        footer:layout.footer,build:(_)=>[
+          layout.text('طلب شراء مقترح فقط — لا يرحل أي حركة مالية أو مخزنية',size:10),
           pw.SizedBox(height:12),
-          pw.TableHelper.fromTextArray(headers:['الصنف','الكمية المطلوبة'],
-            data:chosen.map((r)=>[r.name,'${quantities[r.id]}']).toList()),
+          layout.table(['الكمية المطلوبة','الصنف'],[1,4],
+            chosen.map((r)=>['${quantities[r.id]}',r.name]).toList(),numeric:{0},amounts:{0}),
         ]));
       await Printing.sharePdf(bytes:await pdf.save(),filename:'VIB-PURCHASE-REQUEST.pdf');
     } catch(e) {
