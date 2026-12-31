@@ -6771,6 +6771,16 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
                       to: endDay, suppliers: widget.suppliers,
                       customerQuery: customerSearch.text, selectedPartyKey: selectedPaymentPartyKey),
                     icon: const Icon(Icons.picture_as_pdf), label: const Text('طباعة A4'))),
+                  const SizedBox(width: 6),
+                  Expanded(child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(vertical: 6)),
+                    onPressed: report.receiptCount == 0 || cached || pending ? null :
+                      () => printCustomerPaymentReport(context, day, report, owner: widget.owner,
+                      to: endDay, suppliers: widget.suppliers, share: true,
+                      customerQuery: customerSearch.text, selectedPartyKey: selectedPaymentPartyKey),
+                    icon: const Icon(Icons.share_outlined), label: const Text('إرسال PDF واتساب', textAlign: TextAlign.center))),
+                ]),
+                Row(children: [
                   Expanded(child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(vertical: 6)),
                     onPressed: report.receiptCount == 0 || cached || pending ? null :
@@ -6826,7 +6836,7 @@ Future<Uint8List> createCustomerPaymentReportPdf(DateTime day,
     owner: owner, thermal: thermal, to: to, suppliers: suppliers);
 
 Future<void> printCustomerPaymentReport(BuildContext context, DateTime day, ReceiptDayReport report, {required bool owner, bool thermal = false,DateTime? to,bool suppliers=false,
-    String customerQuery = '', String? selectedPartyKey}) async {
+    String customerQuery = '', String? selectedPartyKey, bool share = false}) async {
   try {
     Query<Map<String,dynamic>> query=suppliers
       ? db.collection('accountMovements').where('accountType',isEqualTo:'suppliers')
@@ -6875,9 +6885,14 @@ Future<void> printCustomerPaymentReport(BuildContext context, DateTime day, Rece
     if(confirmed.receiptCount==0) throw StateError('لا توجد حركات سداد في الفترة المحددة');
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
     final bytes = await createCustomerPaymentReportPdf(day, confirmed, font, owner: owner, thermal: thermal,to:to,suppliers:suppliers);
-    await Printing.layoutPdf(name: 'VIB-${suppliers?'SUPPLIER-PAYMENTS':'CUSTOMER-PAYMENTS'}-${DateFormat('yyyy-MM-dd').format(day)}-${DateFormat('yyyy-MM-dd').format(to ?? day)}-${thermal ? '80MM' : 'A4'}.pdf', onLayout: (_) async => bytes);
+    final filename = 'VIB-${suppliers?'SUPPLIER-PAYMENTS':'CUSTOMER-PAYMENTS'}-${DateFormat('yyyy-MM-dd').format(day)}-${DateFormat('yyyy-MM-dd').format(to ?? day)}-${thermal ? '80MM' : 'A4'}.pdf';
+    if (share) {
+      await Printing.sharePdf(bytes: bytes, filename: filename);
+    } else {
+      await Printing.layoutPdf(name: filename, onLayout: (_) async => bytes);
+    }
   } catch (e) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر طباعة تقرير السداد: $e')));
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(share ? 'تعذر إرسال تقرير السداد: $e' : 'تعذر طباعة تقرير السداد: $e')));
   }
 }
 
