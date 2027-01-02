@@ -294,7 +294,7 @@ class _VibGoldReportLayout {
 
   pw.Widget divider()=>pw.Container(height:1.2,color:goldInk);
 
-  pw.Widget heading(String title, {String subtitle='', String period=''}) {
+  pw.Widget heading(String title, {String subtitle='', String period='',bool showVibName=false}) {
     final company = setting('companyName').replaceAll('VIP','VIB');
     final defaultBrand = company.isEmpty || company=='VIB للتجارة والتوزيع';
     return pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
@@ -302,6 +302,10 @@ class _VibGoldReportLayout {
         crossAxisAlignment:pw.CrossAxisAlignment.center,children:[
         if(logo!=null)pw.Container(width:66,height:66,child:pw.Image(logo!,fit:pw.BoxFit.contain)),
         pw.SizedBox(width:12),
+        if(showVibName) pw.Container(width:154,
+          child:text('VIB ALAA ELGNDY',size:12,color:goldInk,
+            numeric:true,align:pw.TextAlign.center)),
+        if(showVibName) pw.SizedBox(width:8),
         pw.Expanded(child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
           text(defaultBrand?'علاء الجندي':company,size:23,color:goldInk),
           if(defaultBrand)text('للتجارة والتوزيع',size:13),
