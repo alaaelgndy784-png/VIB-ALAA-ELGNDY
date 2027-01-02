@@ -66,7 +66,7 @@ class _StockReorderPageState extends State<StockReorderPage> {
     suppliers = shots[4].docs.where((d) => d.data()['active'] != false)
         .map((d) => '${d.data()['name'] ?? ''}').where((n) => n.trim().isNotEmpty).toSet().toList()..sort();
     if (supplier.isNotEmpty && !suppliers.contains(supplier)) supplier = '';
-    rows.sort((a,b) => b.sold.compareTo(a.sold) != 0 ? b.sold.compareTo(a.sold) : a.name.compareTo(b.name));
+    rows.sort((a,b) => a.name.compareTo(b.name) != 0 ? a.name.compareTo(b.name) : a.id.compareTo(b.id));
     return rows;
   }
 
@@ -127,6 +127,67 @@ class _StockReorderPageState extends State<StockReorderPage> {
     } finally { if(mounted) setState(()=>busy=false); }
   }
 
+  static const _labelStyle=TextStyle(color:homeGold,fontSize:13,fontWeight:FontWeight.w800,height:1.15);
+  static const _bodyStyle=TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700,height:1.2);
+
+  Widget _filters(List<_ReorderRow> rows) {
+    final buttonStyle=OutlinedButton.styleFrom(
+      minimumSize:const Size(0,36),padding:const EdgeInsets.symmetric(horizontal:6),
+      visualDensity:VisualDensity.compact,textStyle:_labelStyle,
+    );
+    return Padding(padding:const EdgeInsets.fromLTRB(10,4,10,4),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Row(children:[
+          Expanded(child:DropdownButton<int>(isExpanded:true,isDense:true,style:_labelStyle,value:days,
+            items:const [
+              DropdownMenuItem(value:7,child:Text('آخر 7 أيام')),
+              DropdownMenuItem(value:30,child:Text('آخر 30 يوم')),
+              DropdownMenuItem(value:90,child:Text('آخر 90 يوم')),
+            ],onChanged:(v){if(v!=null)reload(v);})),
+          IconButton(onPressed:()=>reload(),icon:const Icon(Icons.refresh,size:20,color:homeGold),
+            tooltip:'تحديث من الخادم',visualDensity:VisualDensity.compact),
+        ]),
+        const SizedBox(height:4),
+        DropdownButton<String>(isExpanded:true,isDense:true,style:_labelStyle,value:filter,
+          items:const [
+            DropdownMenuItem(value:'need',child:Text('مقترح الشراء')),
+            DropdownMenuItem(value:'best',child:Text('الأكثر مبيعًا')),
+            DropdownMenuItem(value:'zero',child:Text('رصيد صفر')),
+            DropdownMenuItem(value:'low',child:Text('قرب ينفد')),
+            DropdownMenuItem(value:'slow',child:Text('بدون صافي مبيعات في الفترة',overflow:TextOverflow.ellipsis)),
+            DropdownMenuItem(value:'negative',child:Text('رصيد سالب — مراجعة الجرد',overflow:TextOverflow.ellipsis)),
+            DropdownMenuItem(value:'all',child:Text('كل الأصناف')),
+          ],onChanged:(v){if(v!=null)setState(()=>filter=v);}),
+        const SizedBox(height:5),
+        TextField(style:_bodyStyle,decoration:const InputDecoration(
+          isDense:true,hintText:'بحث عن صنف',hintStyle:_labelStyle,
+          prefixIcon:Icon(Icons.search,size:18,color:homeGold),
+          prefixIconConstraints:BoxConstraints(minWidth:34,minHeight:36),
+          contentPadding:EdgeInsets.symmetric(vertical:9,horizontal:8),
+          border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search=v)),
+        const SizedBox(height:6),
+        DropdownButton<String>(isExpanded:true,isDense:true,style:_labelStyle,value:supplier,items:[
+          const DropdownMenuItem(value:'',child:Text('اختر المورد (اختياري)')),
+          ...suppliers.map((n)=>DropdownMenuItem(value:n,child:Text(n,maxLines:1,overflow:TextOverflow.ellipsis))),
+        ],onChanged:(v)=>setState(()=>supplier=v??'')),
+        const SizedBox(height:5),
+        Text('النتائج: ${rows.length} | المحدد: ${selected.length}',style:_bodyStyle),
+        const SizedBox(height:3),
+        const Text('المقترح حسب صافي المبيعات لنفس الفترة. السالب يحتاج جردًا؛ الأصناف بلا رصيد مسجل مستبعدة. اختيار المورد يدوي.',style:TextStyle(
+          color:Colors.white,fontSize:11,fontWeight:FontWeight.w700,height:1.2)),
+        const SizedBox(height:4),
+        Row(children:[
+          Expanded(child:OutlinedButton(style:buttonStyle,onPressed:()=>setState((){
+            for(final r in rows){if(r.suggested>0)selected[r.id]=r.suggested;}
+          }),child:const Text('تحديد المقترح',style:_labelStyle))),
+          const SizedBox(width:6),
+          Expanded(child:OutlinedButton(style:buttonStyle,onPressed:()=>setState(()=>selected.clear()),
+            child:const Text('مسح التحديد',style:_labelStyle))),
+        ]),
+      ]),
+    );
+  }
+
   @override Widget build(BuildContext context) => FutureBuilder<List<_ReorderRow>>(
     future:report,builder:(context,snapshot) {
       if(snapshot.connectionState != ConnectionState.done) return const Center(child:CircularProgressIndicator());
@@ -135,53 +196,74 @@ class _StockReorderPageState extends State<StockReorderPage> {
         FilledButton(onPressed:()=>reload(),child:const Text('إعادة المحاولة'))]));
       final all=snapshot.data ?? const <_ReorderRow>[];
       final rows=all.where(matches).toList();
-      return Column(children:[
-        Padding(padding:const EdgeInsets.all(8),child:Column(children:[
-          Row(children:[
-            Expanded(child:DropdownButton<int>(isExpanded:true,value:days,items:const [
-              DropdownMenuItem(value:7,child:Text('آخر 7 أيام')),
-              DropdownMenuItem(value:30,child:Text('آخر 30 يوم')),
-              DropdownMenuItem(value:90,child:Text('آخر 90 يوم')),
-            ],onChanged:(v){if(v!=null)reload(v);})),
-            IconButton(onPressed:()=>reload(),icon:const Icon(Icons.refresh),tooltip:'تحديث من الخادم'),
-          ]),
-          DropdownButton<String>(isExpanded:true,value:filter,items:const [
-            DropdownMenuItem(value:'need',child:Text('مقترح الشراء')),
-            DropdownMenuItem(value:'best',child:Text('الأكثر مبيعًا')),
-            DropdownMenuItem(value:'zero',child:Text('رصيد صفر')),
-            DropdownMenuItem(value:'low',child:Text('قرب ينفد')),
-            DropdownMenuItem(value:'slow',child:Text('بدون صافي مبيعات في الفترة')),
-            DropdownMenuItem(value:'negative',child:Text('رصيد سالب — مراجعة الجرد')),
-            DropdownMenuItem(value:'all',child:Text('كل الأصناف')),
-          ],onChanged:(v){if(v!=null)setState(()=>filter=v);}),
-          TextField(decoration:const InputDecoration(labelText:'بحث عن صنف'),onChanged:(v)=>setState(()=>search=v)),
-          DropdownButton<String>(isExpanded:true,value:supplier,items:[
-            const DropdownMenuItem(value:'',child:Text('اختر المورد (اختياري)')),
-            ...suppliers.map((n)=>DropdownMenuItem(value:n,child:Text(n,overflow:TextOverflow.ellipsis))),
-          ],onChanged:(v)=>setState(()=>supplier=v??'')),
-          Text('النتائج: ${rows.length} | المحدد: ${selected.length} | المقترح يغطي فترة مماثلة بناء على صافي المبيعات'),
-          const Text('الأرصدة السالبة تحتاج جردًا؛ الأصناف بلا سجل رصيد مستبعدة. اختيار الأصناف يدوي لكل مورد.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
-          Row(children:[
-            Expanded(child:OutlinedButton(onPressed:()=>setState((){for(final r in rows){if(r.suggested>0)selected[r.id]=r.suggested;}}),child:const Text('تحديد المقترح'))),
-            const SizedBox(width:8),
-            Expanded(child:OutlinedButton(onPressed:()=>setState(()=>selected.clear()),child:const Text('مسح التحديد'))),
-          ]),
-        ])),
-        Expanded(child:ListView.builder(itemCount:rows.length,itemBuilder:(ctx,i){
-          final r=rows[i];
-          return ListTile(
-            leading:Checkbox(value:selected.containsKey(r.id),onChanged:r.stock<0?null:(v){if(v==true){edit(r);}else{setState(()=>selected.remove(r.id));}}),
-            title:Text(r.name),
-            subtitle:Text('صافي المباع: ${r.sold} | شراء مقترح: ${r.suggested}'),
-            trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-              Text('رصيد: ${r.stock}',style:TextStyle(color:r.stock<=0?homeGold:r.stock<=5?homeGold:homeGold,fontWeight:FontWeight.w700)),
-              if(selected.containsKey(r.id)) Text('طلب: ${selected[r.id]}'),
-            ]),
-            onTap:r.stock<0?null:()=>edit(r),
-          );
-        })),
-        SafeArea(child:Padding(padding:const EdgeInsets.all(8),child:FilledButton(
-          onPressed:busy||selected.isEmpty?null:()=>share(all),child:const Text('مشاركة طلب الشراء PDF / واتساب')))),
-      ]);
+      if(filter=='best') {
+        rows.sort((a,b) => b.sold.compareTo(a.sold) != 0
+          ? b.sold.compareTo(a.sold) : a.name.compareTo(b.name));
+      }
+      return MediaQuery(
+        data:MediaQuery.of(context).copyWith(textScaler:MediaQuery.textScalerOf(context).clamp(maxScaleFactor:1.25)),
+        child:Column(children:[
+          Expanded(child:ListView.builder(
+            padding:EdgeInsets.zero,
+            keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
+            itemCount:rows.length+1,itemBuilder:(ctx,i){
+              if(i==0)return _filters(rows);
+              final r=rows[i-1];
+              return VibStockReorderCompactRow(
+                key:ValueKey(r.id),number:i,name:r.name,sold:r.sold,
+                stock:r.stock,suggested:r.suggested,requested:selected[r.id],
+                onChanged:r.stock<0?null:(v){if(v==true){edit(r);}else{setState(()=>selected.remove(r.id));}},
+                onTap:r.stock<0?null:()=>edit(r),
+              );
+            },
+          )),
+          SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(10,4,10,6),
+            child:SizedBox(width:double.infinity,child:FilledButton(
+              style:FilledButton.styleFrom(minimumSize:const Size(0,38),
+                padding:const EdgeInsets.symmetric(horizontal:8,vertical:8),
+                visualDensity:VisualDensity.compact),
+              onPressed:busy||selected.isEmpty?null:()=>share(all),
+              child:const Text('مشاركة طلب الشراء PDF / واتساب',
+                style:TextStyle(fontSize:13,fontWeight:FontWeight.w800)),
+            )),
+          )),
+        ]),
+      );
     });
+}
+
+/// Compact presentation only; no stock or posting logic.
+class VibStockReorderCompactRow extends StatelessWidget {
+  final int number, sold, stock, suggested;
+  final String name;
+  final int? requested;
+  final ValueChanged<bool?>? onChanged;
+  final VoidCallback? onTap;
+  const VibStockReorderCompactRow({super.key,required this.number,required this.name,
+    required this.sold,required this.stock,required this.suggested,this.requested,
+    this.onChanged,this.onTap});
+
+  @override Widget build(BuildContext context) => Column(children:[
+    InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),
+      child:Row(children:[
+        Checkbox(value:requested!=null,onChanged:onChanged,visualDensity:VisualDensity.compact),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Tooltip(message:name,child:Text('$number. $name',
+            maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(
+              color:Colors.white,fontSize:14,fontWeight:FontWeight.w800,height:1.15))),
+          const SizedBox(height:2),
+          Text('المباع: $sold  |  مقترح: $suggested',style:const TextStyle(
+            color:Colors.white,fontSize:11,fontWeight:FontWeight.w700,height:1.15)),
+        ])),
+        const SizedBox(width:6),
+        Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+          Text('رصيد: $stock',style:const TextStyle(color:homeGold,
+            fontSize:12,fontWeight:FontWeight.w800,height:1.15)),
+          if(requested!=null)Text('طلب: $requested',style:const TextStyle(
+            color:homeGold,fontSize:11,fontWeight:FontWeight.w700,height:1.15)),
+        ]),
+      ]),
+    )),
+    const Divider(height:1,thickness:1,color:Color(0xFF362B18)),
+  ]);
 }
