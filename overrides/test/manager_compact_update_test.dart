@@ -41,4 +41,26 @@ void main(){
     expect(tester.getSize(find.byType(InvoiceCompactTableHeader)).height,lessThan(50));
     expect(tester.takeException(),isNull);
   });
+  testWidgets('stock reorder names are numbered, dense and safely selectable at narrow width',(tester)async{
+    tester.view.physicalSize=const Size(320,720);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    bool? changed;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:MediaQuery(
+      data:const MediaQueryData(textScaler:TextScaler.linear(1.25)),
+      child:Directionality(textDirection:TextDirection.rtl,child:Column(children:[
+        VibStockReorderCompactRow(number:1,name:'خرطوم ١.٥ أسود وذهبي',sold:0,stock:-4,suggested:0),
+        VibStockReorderCompactRow(number:2,name:'خلاط حوض طويل كروم',sold:15,stock:2,suggested:13,
+          onChanged:(value)=>changed=value),
+        const VibStockReorderCompactRow(number:3,name:'مجموعة خلاطات طويلة بألوان متعددة للحمام والمطبخ',
+          sold:20,stock:5,suggested:15,requested:12),
+      ]))))));
+    expect(find.text('1. خرطوم ١.٥ أسود وذهبي'),findsOneWidget);
+    expect(find.text('رصيد: -4'),findsOneWidget);
+    expect(find.text('طلب: 12'),findsOneWidget);
+    expect(tester.getSize(find.byType(VibStockReorderCompactRow).first).height,lessThan(76));
+    expect(tester.widget<Checkbox>(find.byType(Checkbox).first).onChanged,isNull);
+    await tester.tap(find.byType(Checkbox).at(1));
+    expect(changed,true);
+    expect(tester.takeException(),isNull);
+  });
 }
