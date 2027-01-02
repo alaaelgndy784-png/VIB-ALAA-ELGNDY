@@ -8275,8 +8275,32 @@ Future<void> printTestPage(BuildContext context, String paper, {String? bluetoot
   try {
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
     final pdf = pw.Document();
+    if (paper == '80') {
+      pdf.addPage(pw.Page(
+        pageFormat: PdfPageFormat(80*PdfPageFormat.mm, 110*PdfPageFormat.mm, marginAll: 4*PdfPageFormat.mm),
+        theme: pw.ThemeData.withFont(base: font, bold: font),
+        textDirection: pw.TextDirection.rtl,
+        build: (_) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            pw.Text('VIB | اختبار طباعة ٨٠ مم', textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+            pw.Divider(color: PdfColors.black, thickness: 1),
+            for (var i = 1; i <= 8; i++) ...[
+              pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+                pw.Text('سطر $i - الكتابة العربية', style: const pw.TextStyle(fontSize: 10)),
+                pw.Directionality(textDirection: pw.TextDirection.ltr,
+                  child: pw.Text('1234567890', style: const pw.TextStyle(fontSize: 10))),
+              ]),
+              pw.Divider(color: PdfColors.black, thickness: .7),
+            ],
+            pw.Text('نهاية الاختبار', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 10)),
+          ],
+        )));
+    } else {
     pdf.addPage(pw.Page(pageFormat: invoicePageFormat(paper), build: (_) => pw.Align(alignment: pw.Alignment.topCenter, child: pw.Text('VIB للتجارة والتوزيع\nتجربة الطباعة\n${paper == 'a4' ? 'A4' : '$paper مم'}', textAlign: pw.TextAlign.center,
       style: pw.TextStyle(font: font, fontSize: paper == 'a4' ? 22 : 11)))));
+    }
     final bytes = await pdf.save();
     if (paper == '80') {
       await _printPdfOnBluetoothThermal(context, bytes, printerMac: bluetoothMac);
