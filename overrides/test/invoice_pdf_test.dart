@@ -438,6 +438,35 @@ void main() {
     }
   });
 
+  test('80mm compact sale summary distinguishes invoice settlement and signed current account', () {
+    Map<String,String> labels(Map<String,dynamic> data, ({String label,num? amount})? live) =>
+      {for(final r in vibCompactThermalSaleSummary(data:data,gross:1000,discount:0,currentCustomerBalance:live)) r.label:r.value};
+    final partial=labels({'total':1000,'paid':300,'due':700,'receiptPaid':100,'customerPreviousBalance':-200},
+      (label:'إجمالي مديونية العميل الحالية',amount:400));
+    expect(partial['المدفوع (جزئي)'],'400.00');
+    expect(partial['باقي هذه الفاتورة'],'600.00');
+    expect(partial['رصيد سابق للعميل'],'200.00');
+    expect(partial['إجمالي الدين قبل السداد'],'800.00');
+    expect(partial['إجمالي الدين الحالي'],'400.00');
+    final full=labels({'total':1000,'paid':400,'due':600,'receiptPaid':600},
+      (label:'رصيد لصالح العميل حاليًا',amount:125.5));
+    expect(full['المدفوع (كلي)'],'1000.00');
+    expect(full['باقي هذه الفاتورة'],'0.00');
+    expect(full['رصيد للعميل حاليًا'],'125.50');
+    final unlinked=labels({'total':1000,'paid':200,'due':800,'customerBalanceAfter':900},
+      (label:'رصيد لصالح العميل حاليًا',amount:125.5));
+    expect(unlinked['باقي هذه الفاتورة'],'800.00'); // General receipt isn't an invoice allocation.
+    expect(unlinked['رصيد للعميل حاليًا'],'125.50');
+    final offline=labels({'total':1000,'paid':0,'due':1000,'customerBalanceAfter':9999},
+      (label:'رصيد العميل الحالي',amount:null));
+    expect(offline['المدفوع (لم يتم)'],'0.00');
+    expect(offline['الحساب الحالي'],'غير متاح');
+    final returned=labels({'total':1000,'paid':200,'due':800,'partialReturnTotal':250,
+      'partialCashRefund':50,'partialDebtReduction':200},null);
+    expect(returned['صافي الفاتورة'],'750.00');
+    expect(returned['المدفوع (جزئي)'],'150.00');
+    expect(returned['باقي هذه الفاتورة'],'600.00');
+  });
   test('80mm compact invoice item rows preserve 1, 2, 3, 4 and exact price strings', () {
     final cells = List.generate(4, (i) => vibThermalInvoiceItemCells(
       zeroBasedIndex: i, total: '5850.00', price: '2925.00',

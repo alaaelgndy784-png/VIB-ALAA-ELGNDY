@@ -10,6 +10,68 @@ List<String> vibThermalInvoiceItemCells({
   required String name,
 }) => [total, price, quantity, name, '${zeroBasedIndex + 1}'];
 
+// 80mm receipt: invoice amounts are historical/linked to this invoice.
+// The separate server-confirmed customer balance is the current account
+// including general receipts and advances; never subtract them a second time.
+List<({String label, String value, bool highlight})> vibCompactThermalSaleSummary({
+  required Map<String,dynamic> data,
+  required num gross,
+  required num discount,
+  required ({String label,num? amount})? currentCustomerBalance,
+}) {
+  int? cents(dynamic value) => value is num && value.isFinite ? (value*100).round() : null;
+  String money(int value) => (value/100).toStringAsFixed(2);
+  final total = cents(data['total']);
+  final savedDue = cents(data['due']);
+  final originalPaid = cents(data['paid']) ?? (total != null && savedDue != null ? total-savedDue : null);
+  final linked = cents(data['receiptPaid']) ?? 0;
+  final returned = cents(data['partialReturnTotal']) ?? 0;
+  final cashRefund = cents(data['partialCashRefund']) ?? 0;
+  final debtReduction = cents(data['partialDebtReduction']) ?? 0;
+  final historical = data['status']=='cancelled' || data['status']=='returned';
+  final previous = cents(data['customerPreviousBalance']);
+  final netTotal = total == null ? null : (total-returned).clamp(0,total).toInt();
+  final netPaid = originalPaid == null ? null : (originalPaid+linked-cashRefund).clamp(0, 9000000000000000).toInt();
+  final openingDue = savedDue ?? (total != null && originalPaid != null ? total-originalPaid : null);
+  final remainingSigned = openingDue == null ? null : openingDue-linked-debtReduction;
+  final remaining = remainingSigned == null ? null : (remainingSigned < 0 ? 0 : remainingSigned);
+  final paidStatus = historical ? 'وقت البيع' : remaining == null || netPaid == null
+      ? 'غير مؤكد'
+      : remaining==0 ? 'كلي'
+      : netPaid>0 ? 'جزئي' : 'لم يتم';
+  final rows = <({String label,String value,bool highlight})>[];
+  void add(String label,int? amount,{bool highlight=false}) {
+    rows.add((label:label,value:amount==null?'غير مسجل':money(amount),highlight:highlight));
+  }
+  if ((cents(discount)??0)>0) {
+    add('قبل الخصم',cents(gross));
+    add('قيمة الخصم',cents(discount));
+  }
+  add(historical?'أصل الفاتورة':'إجمالي الفاتورة',total);
+  if (!historical && returned>0) {
+    add('قيمة المرتجع',returned);
+    add('صافي الفاتورة',netTotal);
+  }
+  if (previous != null) {
+    add(previous < 0 ? 'رصيد سابق للعميل' : 'دين سابق',previous.abs());
+    if (total != null) {
+      final balanceBeforePayment=previous+total;
+      add(balanceBeforePayment<0?'رصيد له وقت البيع':'إجمالي الدين قبل السداد',balanceBeforePayment.abs());
+    }
+  }
+  add(historical?'المدفوع وقت البيع':'المدفوع ($paidStatus)',historical?originalPaid:netPaid);
+  if (!historical) {
+    add('باقي هذه الفاتورة',remaining,highlight:currentCustomerBalance==null);
+    if (remainingSigned != null && remainingSigned<0) add('فرق دفع زائد',remainingSigned.abs());
+  }
+  if (currentCustomerBalance != null) {
+    final label=currentCustomerBalance.amount==null ? 'الحساب الحالي'
+        : currentCustomerBalance.label=='رصيد لصالح العميل حاليًا' ? 'رصيد للعميل حاليًا' : 'إجمالي الدين الحالي';
+    rows.add((label:label,value:currentCustomerBalance.amount==null?'غير متاح':money(cents(currentCustomerBalance.amount)!),highlight:true));
+  }
+  return rows;
+}
+
 // Only server-confirmed customer balances are shown as current. An invoice
 // snapshot is historical and cannot account for subsequent receipts or sales.
 Future<({String label, num? amount})?> invoiceCurrentCustomerBalanceSummary({
@@ -72,6 +134,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
   final currentCustomerBalance = await invoiceCurrentCustomerBalanceSummary(
     isSale: isSale, data: data, readBalance: readCustomerBalance ?? _readInvoiceCustomerBalance);
   final thermal = paper != 'a4', narrow = paper == '58';
+  final compact80 = paper == '80';
   const black = PdfColor.fromInt(0xFF080808);
   const gold = PdfColor.fromInt(0xFFD4AF37);
   const pale = PdfColor.fromInt(0xFFFFFBF0);
@@ -226,6 +289,31 @@ Future<Uint8List> createStyledA4InvoicePdf({
   }
 
   pw.Widget summary() {
+    if (compact80) {
+      final entries = isSale
+          ? vibCompactThermalSaleSummary(data:data,gross:gross,discount:discount,currentCustomerBalance:currentCustomerBalance)
+          : [
+              ...totals,
+              if (receiptPaid > 0)
+                (label:'محصّل بعد الفاتورة',value:money(receiptPaid),highlight:false),
+              if (receiptPaid > 0)
+                (label:'باقي هذه الفاتورة الآن',value:money(due-receiptPaid),highlight:true),
+            ];
+      return pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+        for (final entry in entries)
+          pw.Container(
+            padding:const pw.EdgeInsets.symmetric(vertical:1.5,horizontal:2),
+            decoration:pw.BoxDecoration(border:pw.Border(bottom:pw.BorderSide(color:entry.highlight?black:line,width:entry.highlight ? .7 : .25))),
+            child:pw.Row(children:[
+              pw.Expanded(flex:3,child:txt(entry.label,size:entry.highlight?8:7,bold:entry.highlight)),
+              pw.SizedBox(width:3),
+              pw.Expanded(flex:2,child:pw.Directionality(
+                textDirection:entry.value=='غير مسجل'||entry.value=='غير متاح'?pw.TextDirection.rtl:pw.TextDirection.ltr,
+                child:txt(entry.value,size:entry.highlight?8.5:7.5,bold:true,align:pw.TextAlign.left))),
+            ]),
+          ),
+      ]);
+    }
     final columns = thermal ? 2 : 4;
     return pw.Column(
       children: [
@@ -284,8 +372,8 @@ Future<Uint8List> createStyledA4InvoicePdf({
   }
 
   pw.Widget wordmark() => pw.SizedBox(
-    height: thermal ? 45 : 60,
-    width: thermal ? 110 : 150,
+    height: compact80 ? 34 : thermal ? 45 : 60,
+    width: compact80 ? 91 : thermal ? 110 : 150,
     child: pw.Stack(
       alignment: pw.Alignment.center,
       children: [
@@ -296,20 +384,20 @@ Future<Uint8List> createStyledA4InvoicePdf({
           ),
         ),
         pw.Padding(
-          padding: const pw.EdgeInsets.only(top: 12, left: 3),
+          padding: pw.EdgeInsets.only(top: compact80 ? 8 : 12, left: 3),
           child: centered(
             'VIB',
-            size: thermal ? 34 : 45,
+            size: compact80 ? 24 : thermal ? 34 : 45,
             bold: true,
             color: const PdfColor.fromInt(0xFF815715),
             numeric: true,
           ),
         ),
         pw.Padding(
-          padding: const pw.EdgeInsets.only(top: 8),
+          padding: pw.EdgeInsets.only(top: compact80 ? 5 : 8),
           child: centered(
             'VIB',
-            size: thermal ? 34 : 45,
+            size: compact80 ? 24 : thermal ? 34 : 45,
             bold: true,
             color: thermal ? black : gold,
             numeric: true,
@@ -378,7 +466,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
     ],
   );
   pw.Widget masthead() => pw.Container(
-    padding: pw.EdgeInsets.all(thermal ? 7 : 12),
+    padding: pw.EdgeInsets.all(compact80 ? 2 : thermal ? 7 : 12),
     decoration: pw.BoxDecoration(
       color: thermal ? PdfColors.white : black,
       border: pw.Border(bottom: pw.BorderSide(color: thermal ? black : gold, width: 3)),
@@ -388,7 +476,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
       children: [
         if (thermal) ...[
           brand(),
-          pw.SizedBox(height: 6),
+          pw.SizedBox(height: compact80 ? 2 : 6),
           pw.Directionality(
             textDirection: pw.TextDirection.ltr,
             child: pw.Row(
@@ -414,17 +502,17 @@ Future<Uint8List> createStyledA4InvoicePdf({
           ),
         if (address.isNotEmpty) ...[
           pw.SizedBox(height: 6),
-          centered(address, size: thermal ? 8 : 10, color: PdfColors.white),
+          centered(address, size: compact80 ? 7 : thermal ? 8 : 10, color: compact80 ? black : PdfColors.white),
         ],
       ],
     ),
   );
   pw.Widget detail(String label, String value, {bool numeric = false}) =>
       pw.Container(
-        padding: const pw.EdgeInsets.all(6),
+        padding: pw.EdgeInsets.symmetric(vertical:compact80?1.0:6,horizontal:compact80?2.0:6),
         decoration: pw.BoxDecoration(
-          color: pale,
-          border: pw.Border.all(color: line, width: .5),
+          color: compact80 ? PdfColors.white : pale,
+          border: pw.Border.all(color: line, width: compact80 ? .25 : .5),
         ),
         child: pw.Row(
           children: [
@@ -469,13 +557,13 @@ Future<Uint8List> createStyledA4InvoicePdf({
   }
   final table = pw.Table(
     columnWidths: {
-      0: pw.FlexColumnWidth(narrow ? 1.6 : 1.95),
-      1: pw.FlexColumnWidth(narrow ? 1.35 : 1.95),
-      2: pw.FlexColumnWidth(narrow ? .8 : .85),
-      3: pw.FlexColumnWidth(narrow ? 4.5 : 3.75),
-      4: pw.FlexColumnWidth(narrow ? .9 : .85),
+      0: pw.FlexColumnWidth(narrow ? 1.6 : 1.7),
+      1: pw.FlexColumnWidth(narrow ? 1.35 : 1.7),
+      2: pw.FlexColumnWidth(narrow ? .8 : .75),
+      3: pw.FlexColumnWidth(narrow ? 4.5 : 4.5),
+      4: pw.FlexColumnWidth(narrow ? .9 : .75),
     },
-    border: pw.TableBorder.all(color: line, width: .5),
+    border: pw.TableBorder.all(color: compact80 ? black : line, width: compact80 ? .22 : .5),
     children: [
       pw.TableRow(
         repeat: true,
@@ -485,7 +573,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
               (v) => pw.Padding(
                 padding: pw.EdgeInsets.symmetric(
                   horizontal: thermal ? 1 : 4,
-                  vertical: narrow ? 7 : 3,
+                  vertical: narrow ? 7 : 1.0,
                 ),
                 child: centered(
                   v,
@@ -515,17 +603,17 @@ Future<Uint8List> createStyledA4InvoicePdf({
                   .map(
                     (entry) => pw.Padding(
                       padding: pw.EdgeInsets.symmetric(
-                        horizontal: narrow ? 2 : 1.5,
-                        vertical: narrow ? 5 : 2.5,
+                        horizontal: narrow ? 2 : .8,
+                        vertical: narrow ? 5 : 1.0,
                       ),
                       child: entry.key == 3
-                          ? txt(entry.value, size: narrow ? 8 : 7.5, bold: true)
+                          ? txt(entry.value, size: narrow ? 8 : 6.4, bold: true)
                           : centered(
                               entry.value,
                               // Fit long monetary amounts while keeping decimal digits together.
-                              size: !narrow && entry.key < 2 && entry.value.length > 7
-                                  ? (49.0 / entry.value.length).clamp(4.5, 7.0).toDouble()
-                                  : !narrow && entry.key == 4 && entry.value.length > 2 ? 6.0 : thermal ? 7 : 9,
+                              size: compact80 && entry.key < 2 && entry.value.length > 7
+                                  ? (44.8 / entry.value.length).clamp(4.5, 6.4).toDouble()
+                                  : compact80 && entry.key == 4 && entry.value.length > 2 ? 5.8 : compact80 ? 6.4 : thermal ? 7 : 9,
                               numeric: true,
                             ),
                     ),
@@ -536,10 +624,10 @@ Future<Uint8List> createStyledA4InvoicePdf({
   );
   final content = <pw.Widget>[
     masthead(),
-    pw.SizedBox(height: 9),
+    pw.SizedBox(height: compact80 ? 2 : 9),
     pw.Center(
       child: pw.Container(
-        padding: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 6),
+        padding: pw.EdgeInsets.symmetric(horizontal: compact80?8:22, vertical: compact80?1:6),
         decoration: pw.BoxDecoration(
           color: thermal ? PdfColors.white : black,
           border: pw.Border.all(color: thermal ? black : gold),
@@ -547,13 +635,13 @@ Future<Uint8List> createStyledA4InvoicePdf({
         ),
         child: centered(
           title,
-          size: thermal ? 14 : 19,
+          size: compact80 ? 10 : thermal ? 14 : 19,
           bold: true,
           color: thermal ? black : gold,
         ),
       ),
     ),
-    pw.SizedBox(height: 9),
+    pw.SizedBox(height: compact80 ? 2 : 9),
     detail('رقم الفاتورة', number, numeric: true),
     detail('التاريخ', formatDate(data['createdAt']), numeric: true),
     detail(
@@ -573,9 +661,9 @@ Future<Uint8List> createStyledA4InvoicePdf({
     if (partyPhone.isNotEmpty) detail('رقم الهاتف', partyPhone, numeric: true),
     if (!isSale && reference.isNotEmpty)
       detail('رقم فاتورة المورد', reference, numeric: true),
-    pw.SizedBox(height: 9),
+    pw.SizedBox(height: compact80 ? 2 : 9),
     table,
-    pw.SizedBox(height: 9),
+    pw.SizedBox(height: compact80 ? 2 : 9),
     summary(),
   ];
   final charsPerItemLine = narrow ? 15 : 22;
@@ -607,9 +695,9 @@ Future<Uint8List> createStyledA4InvoicePdf({
           crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: [
             ...content,
-            pw.SizedBox(height: 8),
-            pw.Divider(color: gold),
-            centered(footer, size: 8),
+            pw.SizedBox(height: compact80?3:8),
+            pw.Divider(color: compact80?black:gold),
+            centered(footer, size: compact80?7:8),
           ],
         ),
       ),
