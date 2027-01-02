@@ -1,5 +1,15 @@
 part of 'main.dart';
 
+// A 5-column thermal row shares exactly the saved line's values; the final
+// cell is the running line number, rendered in the rightmost column.
+List<String> vibThermalInvoiceItemCells({
+  required int zeroBasedIndex,
+  required String total,
+  required String price,
+  required String quantity,
+  required String name,
+}) => [total, price, quantity, name, '${zeroBasedIndex + 1}'];
+
 // Only server-confirmed customer balances are shown as current. An invoice
 // snapshot is historical and cannot account for subsequent receipts or sales.
 Future<({String label, num? amount})?> invoiceCurrentCustomerBalanceSummary({
@@ -459,11 +469,11 @@ Future<Uint8List> createStyledA4InvoicePdf({
   }
   final table = pw.Table(
     columnWidths: {
-      0: const pw.FlexColumnWidth(1.95),
-      1: const pw.FlexColumnWidth(1.95),
-      2: const pw.FlexColumnWidth(.85),
-      3: const pw.FlexColumnWidth(3.75),
-      4: const pw.FlexColumnWidth(.65),
+      0: pw.FlexColumnWidth(narrow ? 1.6 : 1.95),
+      1: pw.FlexColumnWidth(narrow ? 1.35 : 1.95),
+      2: pw.FlexColumnWidth(narrow ? .8 : .85),
+      3: pw.FlexColumnWidth(narrow ? 4.5 : 3.75),
+      4: pw.FlexColumnWidth(narrow ? .9 : .85),
     },
     border: pw.TableBorder.all(color: line, width: .5),
     children: [
@@ -475,7 +485,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
               (v) => pw.Padding(
                 padding: pw.EdgeInsets.symmetric(
                   horizontal: thermal ? 1 : 4,
-                  vertical: 7,
+                  vertical: narrow ? 7 : 3,
                 ),
                 child: centered(
                   v,
@@ -493,29 +503,29 @@ Future<Uint8List> createStyledA4InvoicePdf({
             color: i.isEven ? pale : PdfColors.white,
           ),
           children:
-              [
-                    money(displayLineTotal(items[i])),
-                    money(displayUnit(items[i])),
-                    '${items[i]['quantity'] ?? 0}',
-                    '${items[i]['productName'] ?? ''}${numValue(items[i]['discountPercent']) > 0 ? '\nخصم ${items[i]['discountPercent']}%' : ''}',
-                    '${i + 1}',
-                  ]
+              vibThermalInvoiceItemCells(
+                    zeroBasedIndex: i,
+                    total: money(displayLineTotal(items[i])),
+                    price: money(displayUnit(items[i])),
+                    quantity: '${items[i]['quantity'] ?? 0}',
+                    name: '${items[i]['productName'] ?? ''}${numValue(items[i]['discountPercent']) > 0 ? '\nخصم ${items[i]['discountPercent']}%' : ''}',
+                  )
                   .asMap()
                   .entries
                   .map(
                     (entry) => pw.Padding(
                       padding: pw.EdgeInsets.symmetric(
-                        horizontal: thermal ? 2 : 5,
-                        vertical: thermal ? 5 : 8,
+                        horizontal: narrow ? 2 : 1.5,
+                        vertical: narrow ? 5 : 2.5,
                       ),
                       child: entry.key == 3
-                          ? txt(entry.value, size: thermal ? 8 : 9)
+                          ? txt(entry.value, size: narrow ? 8 : 7.5, bold: true)
                           : centered(
                               entry.value,
                               // Fit long monetary amounts while keeping decimal digits together.
-                              size: thermal && entry.key < 2 && entry.value.length > 7
+                              size: !narrow && entry.key < 2 && entry.value.length > 7
                                   ? (49.0 / entry.value.length).clamp(4.5, 7.0).toDouble()
-                                  : thermal ? 7 : 9,
+                                  : !narrow && entry.key == 4 && entry.value.length > 2 ? 6.0 : thermal ? 7 : 9,
                               numeric: true,
                             ),
                     ),

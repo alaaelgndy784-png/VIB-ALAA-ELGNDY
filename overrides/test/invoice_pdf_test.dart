@@ -438,6 +438,34 @@ void main() {
     }
   });
 
+  test('80mm compact invoice item rows preserve 1, 2, 3, 4 and exact price strings', () {
+    final cells = List.generate(4, (i) => vibThermalInvoiceItemCells(
+      zeroBasedIndex: i, total: '5850.00', price: '2925.00',
+      quantity: '2', name: 'صنف رقم ${i+1}'));
+    expect(cells.map((row)=>row.last).toList(), ['1','2','3','4']);
+    expect(cells.first, ['5850.00','2925.00','2','صنف رقم 1']);
+  });
+  test('80mm compact four-item invoice with long names and prices renders complete PDF', () async {
+    final items = [
+      {'productName':'طقم خلاط ذهبي ألماني','quantity':2,'unitPrice':2925.0,'lineTotal':5850.0},
+      {'productName':'شطاف حراري أبيض مع خرطوم طويل','quantity':12,'unitPrice':135.50,'lineTotal':1626.0},
+      {'productName':'محبس زاوية معدن كروم','quantity':4,'unitPrice':72.25,'lineTotal':289.0},
+      {'productName':'خلاط مياه حوض طويل للمطبخ','quantity':1,'unitPrice':12345.67,'lineTotal':12345.67},
+    ];
+    final total = items.fold<double>(0,(sum,row)=>sum+(row['lineTotal'] as num).toDouble());
+    for (final isSale in [true,false]) {
+      final invoiceItems = isSale ? items : items.map((row)=>{...row,'unitCost':row['unitPrice']}).toList();
+      final pdf = await createInvoicePdf(isSale?'sales':'purchases','COMPACT-80-DEMO', {
+        'internalNumber': 7, 'items':invoiceItems,'total':total,'paid':0.0,'due':total,
+        'customerName':'عميل تجريبي','supplierName':'مورد تجريبي','status':'completed',
+        'createdAt':Timestamp.fromDate(DateTime(2027,1,2)),
+      },paperChoice:'80',settingsOverride:brand);
+      expect(String.fromCharCodes(pdf.take(4)),'%PDF');
+      expect(pdf.length,greaterThan(1000));
+      Directory('dist').createSync(recursive:true);
+      File('dist/VIB-80-COMPACT-FOUR-${isSale?"SALE":"PURCHASE"}.pdf').writeAsBytesSync(pdf);
+    }
+  });
   for (final paper in ['a4','80']) {
     for (final long in [false,true]) {
       test('$paper ${long ? 'long invoice pagination' : 'brand and totals'}', () async {
