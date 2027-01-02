@@ -29,45 +29,51 @@ List<({String label, String value, bool highlight})> vibCompactThermalSaleSummar
   final cashRefund = cents(data['partialCashRefund']) ?? 0;
   final debtReduction = cents(data['partialDebtReduction']) ?? 0;
   final historical = data['status']=='cancelled' || data['status']=='returned';
-  final previous = cents(data['customerPreviousBalance']);
-  final netTotal = total == null ? null : (total-returned).clamp(0,total).toInt();
-  final netPaid = originalPaid == null ? null : (originalPaid+linked-cashRefund).clamp(0, 9000000000000000).toInt();
+  final anonymous = '${data['customerId']??''}'.trim().isEmpty &&
+      '${data['customerName']??''}'.trim().isEmpty;
+  final previous = cents(data['customerPreviousBalance']) ?? (anonymous ? 0 : null);
+  final netTotal = total == null ? null : historical ? total : total-returned;
+  final netPaid = originalPaid == null ? null : historical ? originalPaid : originalPaid+linked-cashRefund;
   final openingDue = savedDue ?? (total != null && originalPaid != null ? total-originalPaid : null);
-  final remainingSigned = openingDue == null ? null : openingDue-linked-debtReduction;
-  final remaining = remainingSigned == null ? null : (remainingSigned < 0 ? 0 : remainingSigned);
+  final remaining = openingDue == null ? null : openingDue-linked-debtReduction;
   final paidStatus = historical ? 'وقت البيع' : remaining == null || netPaid == null
-      ? 'غير مؤكد'
-      : remaining==0 ? 'كلي'
-      : netPaid>0 ? 'جزئي' : 'لم يتم';
+      ? 'غير مؤكد' : remaining<=0 ? 'كلي' : netPaid>0 ? 'جزئي' : 'لم يتم';
+  final debtBefore = netTotal != null && previous != null ? previous+netTotal : null;
+  final historicalAfter = debtBefore != null && netPaid != null ? debtBefore-netPaid : null;
   final rows = <({String label,String value,bool highlight})>[];
-  void add(String label,int? amount,{bool highlight=false}) {
-    rows.add((label:label,value:amount==null?'غير مسجل':money(amount),highlight:highlight));
+  void add(String label,int? amount,{bool highlight=false,bool unavailable=false}) {
+    rows.add((label:label,value:amount==null?(unavailable?'غير متاح':'غير مسجل'):money(amount),highlight:highlight));
   }
+  // Optional adjustments are shown only if present and before the four
+  // requested settlement rows. No extra zero-discount or zero-return rows.
   if ((cents(discount)??0)>0) {
-    add('قبل الخصم',cents(gross));
     add('قيمة الخصم',cents(discount));
   }
-  add(historical?'أصل الفاتورة':'إجمالي الفاتورة',total);
   if (!historical && returned>0) {
     add('قيمة المرتجع',returned);
-    add('صافي الفاتورة',netTotal);
   }
-  if (previous != null) {
-    add(previous < 0 ? 'رصيد سابق للعميل' : 'دين سابق',previous.abs());
-    if (total != null) {
-      final balanceBeforePayment=previous+total;
-      add(balanceBeforePayment<0?'رصيد له وقت البيع':'إجمالي الدين قبل السداد',balanceBeforePayment.abs());
-    }
-  }
-  add(historical?'المدفوع وقت البيع':'المدفوع ($paidStatus)',historical?originalPaid:netPaid);
-  if (!historical) {
-    add('باقي هذه الفاتورة',remaining,highlight:currentCustomerBalance==null);
-    if (remainingSigned != null && remainingSigned<0) add('فرق دفع زائد',remainingSigned.abs());
-  }
-  if (currentCustomerBalance != null) {
-    final label=currentCustomerBalance.amount==null ? 'الحساب الحالي'
-        : currentCustomerBalance.label=='رصيد لصالح العميل حاليًا' ? 'رصيد للعميل حاليًا' : 'إجمالي الدين الحالي';
-    rows.add((label:label,value:currentCustomerBalance.amount==null?'غير متاح':money(cents(currentCustomerBalance.amount)!),highlight:true));
+  add(debtBefore!=null && debtBefore<0 ? 'إجمالي رصيد لصالحكم' : historical ? 'إجمالي الدين وقت البيع' : 'إجمالي الدين',debtBefore?.abs());
+  add(previous!=null && previous<0 ? 'السابق لصالحكم' : 'السابق طرفكم',previous?.abs());
+  add('التسديد ($paidStatus)',netPaid);
+  // A linked receipt reduces this invoice; general receipts affect the account
+  // only. A fresh signed server balance is authoritative, never the old saved
+  // customerBalanceAfter and never a negative amount labeled as debt.
+  if (currentCustomerBalance != null && currentCustomerBalance.amount != null) {
+    final raw=cents(currentCustomerBalance.amount)!;
+    final credit=currentCustomerBalance.label=='رصيد لصالح العميل حاليًا';
+    final signed=credit?-raw:raw;
+    final different=historicalAfter!=null && signed!=historicalAfter;
+    final label=historical ? 'الرصيد الحالي'
+        : 'الإجمالي بعد تنزيل الدفعة${different?' (الحالي)':''}';
+    add(credit?'$label - لصالحكم':label,raw.abs(),highlight:true);
+  } else if (historical) {
+    add('الرصيد الحالي',null,highlight:true,unavailable:true);
+  } else {
+    // If the server is unavailable, label the calculated sale-time remainder,
+    // never pretend that the historical calculation is a verified current debt.
+    final label='الإجمالي بعد تنزيل الدفعة${currentCustomerBalance!=null?' (وقت الفاتورة)':''}';
+    add(historicalAfter!=null && historicalAfter<0?'$label - لصالحكم':label,
+        historicalAfter?.abs(),highlight:true,unavailable:true);
   }
   return rows;
 }
