@@ -13,6 +13,21 @@ void main(){
     expect(vibHasSectionAccess(profile,'staff'),isFalse);
     expect(vibHasSectionAccess({...profile,'active':false},'sales'),isFalse);
   });
+  test('staff services can be revoked independently without opening other sections',(){
+    final p=<String,dynamic>{'role':'employee','active':true,'sectionPermissions':{'staff':true,'cash':true,'staff.chat':false}};
+    expect(vibHasSectionAccess(p,'staff.visits'),isTrue);
+    expect(vibHasSectionAccess(p,'staff.chat'),isFalse);
+    final grants=vibSectionPermissions(p);
+    vibSetStaffService(grants,'staff.visits',false);
+    expect(grants['staff'],isFalse);
+    vibSetStaffService(grants,'staff.chat',true);
+    expect(grants['staff'],isTrue);
+    expect(grants['staff.visits'],isFalse);
+    expect(grants['sales'],isFalse);
+    vibSetStaffSection(grants,'cash',false);
+    expect(grants['cash.report'],isFalse);
+    expect(grants['cash.receipts'],isFalse);
+  });
   testWidgets('all golden tiles independently tappable in employee layout',(tester)async{
     tester.view.physicalSize=const Size(360,940); tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
