@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
 /// 80 mm roll, 72 mm printable head (576 dots at 203 DPI).
@@ -7,6 +8,20 @@ import 'package:image/image.dart' as img;
 const int thermalPrintableDots = 576;
 const int thermalBandRows = 6;
 const Duration thermalBandPause = Duration(milliseconds: 55);
+
+/// The Android plugin's legacy writebytes casts a typed byte buffer to List<Int>
+/// and inserts a newline. Use the byte-exact method installed in the pinned
+/// Android dependency instead; Flutter's StandardMessageCodec sends a byte[].
+const MethodChannel thermalRawChannel = MethodChannel('groons.web.app/print');
+
+Future<bool> writeThermalRawBytes(List<int> bytes) async {
+  if (bytes.isEmpty || bytes.length > 512) {
+    throw ArgumentError('Invalid raw thermal frame size');
+  }
+  return (await thermalRawChannel.invokeMethod<bool>(
+    'writebytesRaw', Uint8List.fromList(bytes),
+  )) == true;
+}
 
 List<Uint8List> thermalRasterBands(img.Image source) {
   final resized = img.copyResize(source, width: thermalPrintableDots,
@@ -50,10 +65,12 @@ Future<void> sendThermalRasterJob(
   required Future<bool> Function(List<int>) write,
   required Future<void> Function(Duration) pause,
 }) async {
+  var framesSent = 0;
   Future<void> send(List<int> bytes) async {
     if (!await write(bytes)) {
-      throw StateError('الطابعة لم تستقبل كل بيانات الطباعة. أوقف الطباعة وافحص الاتصال قبل المحاولة مرة أخرى.');
+      throw StateError('توقف إرسال الطباعة عند الدفعة ${framesSent + 1}. افحص الاتصال والطابعة قبل إعادة الطباعة.');
     }
+    framesSent++;
   }
   await send([0x1b, 0x40]); // Initialize once; no resets inside image data.
   await pause(const Duration(milliseconds: 300));

@@ -1,9 +1,34 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import '../lib/thermal_raster.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Android raw bridge transmits typed frames without extra LF or altered bytes', () async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final received = <Uint8List>[];
+    messenger.setMockMethodCallHandler(thermalRawChannel, (call) async {
+      expect(call.method, 'writebytesRaw');
+      expect(call.arguments, isA<Uint8List>());
+      received.add(Uint8List.fromList(call.arguments as Uint8List));
+      return true;
+    });
+    try {
+      final im = img.Image(width: thermalPrintableDots, height: 19, numChannels: 3);
+      img.fill(im, color: img.ColorRgb8(255,255,255));
+      im.setPixelRgb(0, 18, 0, 0, 0);
+      final frames = thermalRasterBands(im);
+      await sendThermalRasterJob(frames, write: writeThermalRawBytes, pause: (_) async {});
+      expect(received, [[0x1b,0x40], [0x1b,0x61,0], ...frames, [0x1b,0x64,2]]);
+      expect(received.expand((f) => f).toList(), [0x1b,0x40,0x1b,0x61,0,...frames.expand((f)=>f),0x1b,0x64,2]);
+    } finally {
+      messenger.setMockMethodCallHandler(thermalRawChannel, null);
+    }
+  });
+
   img.Image white(int h) {
     final im = img.Image(width: thermalPrintableDots, height: h, numChannels: 3);
     img.fill(im, color: img.ColorRgb8(255,255,255));

@@ -158,6 +158,8 @@ jobs:
           if [ "$APP" = manager ]; then python3 ../overrides/android/configure_manager_ringtone.py "$APP"; fi
           if [ "$APP" = manager ]; then python3 ../overrides/android/generate_short_approval_sound.py; fi
           flutter pub get
+          python3 ../overrides/android/install_raw_thermal_bridge.py
+          flutter pub get
 
       - name: Verify actual gold settings and module menu
         if: matrix.app == 'manager'
@@ -199,12 +201,12 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          VERSION=0.2.136
+          VERSION=0.2.137
           if [ "${{ matrix.app }}" = staff ]; then VERSION=0.2.67; fi
-          sed -i -E 's/versionCode = .*/versionCode = 26136/' android/app/build.gradle.kts
+          sed -i -E 's/versionCode = .*/versionCode = 26137/' android/app/build.gradle.kts
           sed -i -E "s/versionName = .*/versionName = \"$VERSION\"/" android/app/build.gradle.kts
-          grep -q 'versionCode = 26136' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=26136 --build-name="$VERSION"
+          grep -q 'versionCode = 26137' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=26137 --build-name="$VERSION"
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -213,9 +215,9 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            # Flutter arm64-v8a split adds 2000 to base build-number 26136.
-            grep -F "versionCode='28136'" <<< "$BADGING"
-            grep -F "versionName='0.2.136'" <<< "$BADGING"
+            # Flutter arm64-v8a split adds 2000 to base build-number 26137.
+            grep -F "versionCode='28137'" <<< "$BADGING"
+            grep -F "versionName='0.2.137'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -225,7 +227,7 @@ jobs:
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             BADGING="$($AAPT dump badging dist/VIB-SALES-STAFF.apk | head -n 1)"
             grep -F "name='com.alaa.vibsales.staffscan'" <<< "$BADGING"
-            grep -F "versionCode='28136'" <<< "$BADGING"
+            grep -F "versionCode='28137'" <<< "$BADGING"
             grep -F "versionName='0.2.67'" <<< "$BADGING"
             "$SIGNER" verify --print-certs dist/VIB-SALES-STAFF.apk > dist/signature-check.txt
             grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" dist/signature-check.txt
@@ -1664,7 +1666,7 @@ jobs:
 
   publish-manager-thermal-80mm:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/feature/manager-thermal-approved-roll-0-2-136-20270102'
+    if: github.ref == 'refs/heads/feature/manager-thermal-raw-0-2-137-20270102'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -1680,20 +1682,20 @@ jobs:
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           BADGING="$("$AAPT" dump badging "$NEW" | sed -n '1p')"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-          grep -F "versionCode='28136'" <<< "$BADGING"
-          grep -F "versionName='0.2.136'" <<< "$BADGING"
+          grep -F "versionCode='28137'" <<< "$BADGING"
+          grep -F "versionName='0.2.137'" <<< "$BADGING"
           "$SIGNER" verify --print-certs "$NEW" > manager/signature.txt
           grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" manager/signature.txt
           (cd manager && sha256sum VIB-SALES-MANAGER.apk > SHA256SUMS.txt)
       - name: Publish signed manager update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.136-thermal-approved-roll-20270102
+          tag_name: vib-manager-0.2.137-thermal-raw-20270102
           target_commitish: ${{ github.sha }}
-          name: VIB Manager 0.2.136 - Approved 80mm compact roll
+          name: VIB Manager 0.2.137 - Raw Bluetooth 80mm repair
           prerelease: true
           make_latest: false
-          body: "Manager-only 0.2.136 based on verified 0.2.131. Shared 80mm Bluetooth raster transport uses small complete frames and pacing, preserves sparse final text, prevents overlapping print jobs, and routes supplier vouchers and payment reports to the same direct print path. Price and total columns widened; compact numbered item rows preserve the product name and exact amounts on both sales and purchase thermal invoices. Dense 80mm-only table and header, plus the four requested settlement rows (total debt, previous balance, payment status, post-payment balance), with credit and server-confirmed current balance labels. Natural-height 80mm roll eliminates trailing blank PDF paper; monochrome single logo, actual bold font, wider quantity column and 16-item balance preview. Financial data, staff APK and Firebase rules unchanged. Physical printer verification still required."
+          body: "Manager-only 0.2.137 preserves all 0.2.136 compact invoice and receipt layouts. Repairs Android byte transport: accepts typed byte arrays without the legacy List cast or extra newline, writes exact paced frames to the paired printer, and aborts on failed writes without repeating a partial job. Native dependency is isolated from caches. New channel serialization regression test and 50-item PDF test. No financial data, staff release, or Firebase rules changed. Actual printer verification required."
           files: |
             manager/VIB-SALES-MANAGER.apk
             manager/SHA256SUMS.txt

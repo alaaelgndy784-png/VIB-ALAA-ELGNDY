@@ -8260,7 +8260,7 @@ Future<void> _printPdfOnBluetoothThermal(
     }
     connected = true;
     await sendThermalRasterJob(bands,
-      write: (bytes) => PrintBluetoothThermal.writeBytes(bytes),
+      write: writeThermalRawBytes,
       pause: (duration) => Future<void>.delayed(duration));
   } finally {
     try {
