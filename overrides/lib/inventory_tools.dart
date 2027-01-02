@@ -228,7 +228,7 @@ class _InvoiceReturnPageState extends State<InvoiceReturnPage> {
           style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800),
           decoration:const InputDecoration(isDense:true,hintText:'رقم الفاتورة (اختياري)'),
           onChanged:(_)=>setState((){}),onSubmitted:(_)=>find())),
-        IconButton(tooltip:'عرض الفواتير في الفترة',onPressed:loading?null:find,icon:homeGoldIcon(Icons.search)),
+        TextButton(onPressed:loading?null:find,style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6),visualDensity:VisualDensity.compact),child:const Text('بحث في الفترة',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800,color:homeGold))),
         Tooltip(message:sales?'مرتجع المبيعات يضيف الكميات إلى مخزون الفاتورة.':'مرتجع المشتريات يخصم الكميات من المخزون الرئيسي.',
           child:const Icon(Icons.info_outline,color:homeGold,size:20)),
       ]),
