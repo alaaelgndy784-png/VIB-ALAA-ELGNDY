@@ -42,25 +42,19 @@ Future<Uint8List> createVibCustomerPaymentDetailPdf(
   final total = receiptReportMoney(report.totalCents);
 
   if (thermal) {
-    // Size thermal roll by actual rows rather than reserving excessive white paper.
-    // Reserve measured room for the final total and normal bottom cut margin,
-    // without the long blank feed of the previous implementation.
-    final estimatedHeight = 75 + entries.fold<double>(0, (sum, row) =>
-      sum + (single == null ? 19 : 14) + (details(row).length > 30 ? 6 : 0));
-    final rollHeight = estimatedHeight.clamp(95, 4100).toDouble();
+    // Bound each raster's height. The existing 80mm transport sends all
+    // pages continuously, preserving rows and the single final total.
     pw.Widget line(String value, {bool strong = false, double size = 9}) =>
       pw.Text(value, textAlign: pw.TextAlign.right,
         style: pw.TextStyle(font: font, fontSize: size,
           fontWeight: strong ? pw.FontWeight.bold : pw.FontWeight.normal));
-    pdf.addPage(pw.Page(
+    pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat(80 * PdfPageFormat.mm,
-        rollHeight * PdfPageFormat.mm, marginAll: 3 * PdfPageFormat.mm),
+        250 * PdfPageFormat.mm, marginAll: 3 * PdfPageFormat.mm),
+      maxPages: 1000,
       theme: pw.ThemeData.withFont(base: font, bold: font),
       textDirection: pw.TextDirection.rtl,
-      build: (_) => pw.Column(
-        mainAxisSize: pw.MainAxisSize.min,
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
+      build: (_) => [
           pw.Center(child: pw.Image(logo, width: 38, height: 38)),
           pw.SizedBox(height: 4),
           pw.Center(child: line('VIB للتجارة والتوزيع', strong: true, size: 12)),
@@ -80,7 +74,6 @@ Future<Uint8List> createVibCustomerPaymentDetailPdf(
           ],
           line('الإجمالي: ' + total, strong: true, size: 12),
         ],
-      ),
     ));
     return pdf.save();
   }
