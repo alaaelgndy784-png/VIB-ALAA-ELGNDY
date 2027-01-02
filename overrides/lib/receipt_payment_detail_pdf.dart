@@ -5,7 +5,7 @@ part of 'main.dart';
 Future<Uint8List> createVibCustomerPaymentDetailPdf(
   DateTime from, ReceiptDayReport report, pw.Font font,
   {required bool owner, required bool thermal, DateTime? to,
-   required bool suppliers}) async {
+   required bool suppliers,bool showBalances=false,int? currentBalanceCents}) async {
   initializeChequeTimeZones();
   final pdf = pw.Document();
   final logoData = await rootBundle.load('assets/vip-logo.png');
@@ -40,6 +40,10 @@ Future<Uint8List> createVibCustomerPaymentDetailPdf(
   final displayCount = report.receiptCount.toString() +
       (suppliers ? ' سند صرف' : ' عملية سداد');
   final total = receiptReportMoney(report.totalCents);
+  final balanceSummary=showBalances&&!suppliers?vibPaymentBalanceSummary(report,currentCents:currentBalanceCents):null;
+  String rowDetails(Map<String,dynamic> row)=>details(row)+
+    (showBalances&&!suppliers&&row['paymentSource']!='invoice'?
+      '\nالرصيد بعد السداد: '+vibReportBalanceText(vibRecordedPaymentBalance(row,before:false)):'');
 
   if (thermal) {
     // Bound each raster's height. The existing 80mm transport sends all
@@ -70,9 +74,17 @@ Future<Uint8List> createVibCustomerPaymentDetailPdf(
             if (single == null) line((suppliers ? 'المورد: ' : 'العميل: ') +
                 (entries[i]['customerName'] ?? 'غير مسجل').toString()),
             line('البيان: ' + details(entries[i])),
+            if(showBalances&&!suppliers&&entries[i]['paymentSource']!='invoice')
+              line('الرصيد بعد السداد: '+vibReportBalanceText(vibRecordedPaymentBalance(entries[i],before:false))),
             pw.Divider(height: 7),
           ],
-          line('الإجمالي: ' + total, strong: true, size: 12),
+          line('إجمالي السداد: ' + total, strong: true, size: 12),
+          if(balanceSummary!=null)...[
+            pw.Divider(),
+            line('الرصيد قبل أول سداد: '+vibReportBalanceText(balanceSummary.beforeCents),strong:true),
+            line('الرصيد بعد آخر سداد (وقت السند): '+vibReportBalanceText(balanceSummary.afterCents),strong:true),
+            line('إجمالي المديونية الحالية: '+vibReportBalanceText(balanceSummary.currentCents),strong:true,size:12),
+          ],
         ],
     ));
     return pdf.save();
@@ -163,7 +175,7 @@ Future<Uint8List> createVibCustomerPaymentDetailPdf(
               decoration: i.isOdd ? const pw.BoxDecoration(color: pale) : null,
               children: [
                 cell(amount(entries[i])),
-                cell(details(entries[i])),
+                cell(rowDetails(entries[i])),
                 cell((entries[i]['customerName'] ?? 'غير مسجل').toString()),
                 cell(receiptDisplayNumber(entries[i])),
                 cell(issued(entries[i])),
@@ -175,10 +187,18 @@ Future<Uint8List> createVibCustomerPaymentDetailPdf(
       pw.SizedBox(height: 12),
       pw.Container(
         alignment: pw.Alignment.centerLeft,
-        child: pw.Text('الإجمالي النهائي: ' + total, style: pw.TextStyle(
+        child: pw.Text('إجمالي السداد النهائي: ' + total, style: pw.TextStyle(
           font: font, fontSize: 15, color: PdfColors.red700,
           fontWeight: pw.FontWeight.bold)),
       ),
+      if(balanceSummary!=null)...[
+        pw.SizedBox(height:8),
+        pw.Text('الرصيد قبل أول سداد: '+vibReportBalanceText(balanceSummary.beforeCents),style:pw.TextStyle(font:font,fontSize:11,fontWeight:pw.FontWeight.bold)),
+        pw.Text('الرصيد بعد آخر سداد (وقت السند): '+vibReportBalanceText(balanceSummary.afterCents),style:pw.TextStyle(font:font,fontSize:11,fontWeight:pw.FontWeight.bold)),
+        pw.Container(padding:const pw.EdgeInsets.all(8),color:const PdfColor.fromInt(0xFFFFD655),
+          child:pw.Text('إجمالي المديونية الحالية: '+vibReportBalanceText(balanceSummary.currentCents),
+            style:pw.TextStyle(font:font,fontSize:13,fontWeight:pw.FontWeight.bold))),
+      ],
     ],
   ));
   return pdf.save();
