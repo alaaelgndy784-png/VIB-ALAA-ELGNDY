@@ -108,6 +108,7 @@ Future<Uint8List> createAccountStatementPdf(AccountPeriodReport r,pw.Font font) 
   final layout=await _VibGoldReportLayout.load(font);
   pdf.addPage(pw.MultiPage(pageTheme:layout.pageTheme,maxPages:1000,
     header:(_)=>layout.heading('كشف حساب ${r.supplier?'مورد':'عميل'}',
+      showVibName:true,
       subtitle:r.name,period:'من ${DateFormat('dd/MM/yyyy').format(r.from)} إلى ${DateFormat('dd/MM/yyyy').format(r.to)} - شامل اليوم الأخير'),
     footer:layout.footer,build:(_)=>[
       layout.summary('رصيد أول المدة',receiptReportMoney(r.opening)),
