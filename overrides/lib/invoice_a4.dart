@@ -1,5 +1,121 @@
 part of 'main.dart';
 
+// A 5-column thermal row shares exactly the saved line's values; the final
+// cell is the running line number, rendered in the rightmost column.
+List<String> vibThermalInvoiceItemCells({
+  required int zeroBasedIndex,
+  required String total,
+  required String price,
+  required String quantity,
+  required String name,
+}) => [total, price, quantity, name, '${zeroBasedIndex + 1}'];
+
+// 80mm receipt: invoice amounts are historical/linked to this invoice.
+// The separate server-confirmed customer balance is the current account
+// including general receipts and advances; never subtract them a second time.
+List<({String label, String value, bool highlight})> vibCompactThermalSaleSummary({
+  required Map<String,dynamic> data,
+  required num gross,
+  required num discount,
+  required ({String label,num? amount})? currentCustomerBalance,
+}) {
+  int? cents(dynamic value) => value is num && value.isFinite ? (value*100).round() : null;
+  String money(int value) => (value/100).toStringAsFixed(2);
+  final total = cents(data['total']);
+  final savedDue = cents(data['due']);
+  final originalPaid = cents(data['paid']) ?? (total != null && savedDue != null ? total-savedDue : null);
+  final linked = cents(data['receiptPaid']) ?? 0;
+  final returned = cents(data['partialReturnTotal']) ?? 0;
+  final cashRefund = cents(data['partialCashRefund']) ?? 0;
+  final debtReduction = cents(data['partialDebtReduction']) ?? 0;
+  final historical = data['status']=='cancelled' || data['status']=='returned';
+  final anonymous = '${data['customerId']??''}'.trim().isEmpty &&
+      '${data['customerName']??''}'.trim().isEmpty;
+  final previous = cents(data['customerPreviousBalance']) ?? (anonymous ? 0 : null);
+  final netTotal = total == null ? null : historical ? total : total-returned;
+  final netPaid = originalPaid == null ? null : historical ? originalPaid : originalPaid+linked-cashRefund;
+  final openingDue = savedDue ?? (total != null && originalPaid != null ? total-originalPaid : null);
+  final remaining = openingDue == null ? null : openingDue-linked-debtReduction;
+  final paidStatus = historical ? 'وقت البيع' : remaining == null || netPaid == null
+      ? 'غير مؤكد' : remaining<=0 ? 'كلي' : netPaid>0 ? 'جزئي' : 'لم يتم';
+  final debtBefore = netTotal != null && previous != null ? previous+netTotal : null;
+  final historicalAfter = debtBefore != null && netPaid != null ? debtBefore-netPaid : null;
+  final rows = <({String label,String value,bool highlight})>[];
+  void add(String label,int? amount,{bool highlight=false,bool unavailable=false}) {
+    rows.add((label:label,value:amount==null?(unavailable?'غير متاح':'غير مسجل'):money(amount),highlight:highlight));
+  }
+  // Optional adjustments are shown only if present and before the four
+  // requested settlement rows. No extra zero-discount or zero-return rows.
+  if ((cents(discount)??0)>0) {
+    add('قيمة الخصم',cents(discount));
+  }
+  if (!historical && returned>0) {
+    add('قيمة المرتجع',returned);
+  }
+  add(debtBefore!=null && debtBefore<0 ? 'إجمالي رصيد لصالحكم' : historical ? 'إجمالي الدين وقت البيع' : 'إجمالي الدين',debtBefore?.abs());
+  add(previous!=null && previous<0 ? 'السابق لصالحكم' : 'السابق طرفكم',previous?.abs());
+  add('التسديد ($paidStatus)',netPaid);
+  // A linked receipt reduces this invoice; general receipts affect the account
+  // only. A fresh signed server balance is authoritative, never the old saved
+  // customerBalanceAfter and never a negative amount labeled as debt.
+  if (currentCustomerBalance != null && currentCustomerBalance.amount != null) {
+    final raw=cents(currentCustomerBalance.amount)!;
+    final credit=currentCustomerBalance.label=='رصيد لصالح العميل حاليًا';
+    final signed=credit?-raw:raw;
+    final different=historicalAfter!=null && signed!=historicalAfter;
+    final label=historical ? 'الرصيد الحالي'
+        : 'الإجمالي بعد تنزيل الدفعة${different?' (الحالي)':''}';
+    add(credit?'$label - لصالحكم':label,raw.abs(),highlight:true);
+  } else if (historical) {
+    add('الرصيد الحالي',null,highlight:true,unavailable:true);
+  } else {
+    // If the server is unavailable, label the calculated sale-time remainder,
+    // never pretend that the historical calculation is a verified current debt.
+    final label='الإجمالي بعد تنزيل الدفعة${currentCustomerBalance!=null?' (وقت الفاتورة)':''}';
+    add(historicalAfter!=null && historicalAfter<0?'$label - لصالحكم':label,
+        historicalAfter?.abs(),highlight:true,unavailable:true);
+  }
+  return rows;
+}
+
+// Only server-confirmed customer balances are shown as current. An invoice
+// snapshot is historical and cannot account for subsequent receipts or sales.
+Future<({String label, num? amount})?> invoiceCurrentCustomerBalanceSummary({
+  required bool isSale,
+  required Map<String, dynamic> data,
+  required Future<num?> Function(String customerId) readBalance,
+}) async {
+  if (!isSale) return null;
+  final customerId = data['customerId'] is String
+      ? (data['customerId'] as String).trim() : '';
+  final customerName = '${data['customerName'] ?? ''}'.trim();
+  if (customerId.isEmpty && customerName.isEmpty) return null;
+  const unavailable = (label: 'رصيد العميل الحالي', amount: null);
+  if (customerId.isEmpty || data['localUnconfirmed'] == true ||
+      data['status'] == 'pending') return unavailable;
+  try {
+    final balance = await readBalance(customerId).timeout(const Duration(seconds: 8));
+    if (balance == null || !balance.isFinite) return unavailable;
+    final rounded = (balance * 100).round() / 100;
+    return rounded < 0
+        ? (label: 'رصيد لصالح العميل حاليًا', amount: rounded.abs())
+        : (label: 'إجمالي مديونية العميل الحالية', amount: rounded);
+  } catch (_) {
+    // Never substitute the old customerBalanceAfter or cache for live debt.
+    // A historical invoice can still be printed while the server is unavailable.
+    return unavailable;
+  }
+}
+
+Future<num?> _readInvoiceCustomerBalance(String customerId) async {
+  final snapshot = await db.collection('customers').doc(customerId)
+      .get(const GetOptions(source: Source.server));
+  if (!snapshot.exists || snapshot.metadata.isFromCache ||
+      snapshot.metadata.hasPendingWrites) return null;
+  final balance = snapshot.data()?['balance'];
+  return balance is num && balance.isFinite ? balance : null;
+}
+
 // Shared VIB invoice, with a vector wordmark and angled settlement cards.
 Future<Uint8List> createStyledA4InvoicePdf({
   required pw.Font font,
@@ -19,8 +135,12 @@ Future<Uint8List> createStyledA4InvoicePdf({
   required num? supplierBalance,
   required bool liveSupplierBalance,
   String paper = 'a4',
+  Future<num?> Function(String customerId)? readCustomerBalance,
 }) async {
+  final currentCustomerBalance = await invoiceCurrentCustomerBalanceSummary(
+    isSale: isSale, data: data, readBalance: readCustomerBalance ?? _readInvoiceCustomerBalance);
   final thermal = paper != 'a4', narrow = paper == '58';
+  final compact80 = paper == '80';
   const black = PdfColor.fromInt(0xFF080808);
   const gold = PdfColor.fromInt(0xFFD4AF37);
   const pale = PdfColor.fromInt(0xFFFFFBF0);
@@ -77,7 +197,8 @@ Future<Uint8List> createStyledA4InvoicePdf({
       ? 'customerPreviousBalance'
       : 'supplierPreviousBalance';
   final previous = data[previousKey] as num?;
-  // Saved total and balances remain authoritative. Discounts are already applied.
+  // Saved invoice totals and historical balances remain unchanged.
+  // The current account balance is separately read and explicitly labeled.
   final discount = items.fold<double>(0, (sum, item) {
     final base = item['basePrice'] as num?;
     if (!isSale || base == null || numValue(item['discountPercent']) <= 0)
@@ -87,14 +208,12 @@ Future<Uint8List> createStyledA4InvoicePdf({
   });
   final gross = total + discount;
   final percent = gross > 0 ? discount / gross * 100 : 0.0;
-  final finalBalance = isSale
-      ? data['customerBalanceAfter'] as num?
-      : supplierBalance;
+  final finalBalance = isSale ? null : supplierBalance;
   final finalLabel = finalBalance == null
       ? 'باقي الفاتورة'
       : !isSale && liveSupplierBalance
       ? 'رصيد المورد الحالي'
-      : isSale ? 'رصيد العميل بعد الفاتورة' : 'الإجمالي المتبقي';
+      : 'الإجمالي المتبقي';
   final totals = <({String label, String value, bool highlight})>[
     (label: 'إجمالي الفاتورة', value: money(gross), highlight: false),
     (
@@ -105,23 +224,28 @@ Future<Uint8List> createStyledA4InvoicePdf({
     (label: 'قيمة الخصم', value: money(discount), highlight: false),
     (label: 'بعد الخصم', value: money(total), highlight: false),
     (
-      label: 'الرصيد السابق',
+      label: isSale ? 'الرصيد السابق وقت البيع' : 'الرصيد السابق',
       value: previous == null ? 'غير مسجل' : money(previous),
       highlight: false,
     ),
     (
-      label: 'الإجمالي المستحق',
+      label: isSale ? 'الإجمالي المستحق وقت البيع' : 'الإجمالي المستحق',
       value: previous == null ? 'غير مسجل' : money(previous + total),
       highlight: false,
     ),
     (label: 'المدفوع نقدًا', value: money(paid), highlight: false),
-    if (isSale && finalBalance != null)
-      (label: 'باقي هذه الفاتورة', value: money(due), highlight: false),
+    if (isSale && receiptPaid > 0)
+      (label: data['onlinePaymentEver'] == true ? 'محصّل بعد الفاتورة' : 'محصّل بسندات قبض',
+       value: money(receiptPaid), highlight: false),
     (
-      label: finalLabel,
+      label: isSale && receiptPaid > 0 ? 'باقي هذه الفاتورة الآن' : finalLabel,
       value: money(finalBalance ?? due - receiptPaid),
-      highlight: true,
+      highlight: currentCustomerBalance == null,
     ),
+    if (currentCustomerBalance != null)
+      (label: currentCustomerBalance.label,
+       value: currentCustomerBalance.amount == null ? 'غير متاح' : money(currentCustomerBalance.amount!),
+       highlight: true),
   ];
   pw.Widget calculationCard(
     ({String label, String value, bool highlight}) entry,
@@ -171,6 +295,31 @@ Future<Uint8List> createStyledA4InvoicePdf({
   }
 
   pw.Widget summary() {
+    if (compact80) {
+      final entries = isSale
+          ? vibCompactThermalSaleSummary(data:data,gross:gross,discount:discount,currentCustomerBalance:currentCustomerBalance)
+          : [
+              ...totals,
+              if (receiptPaid > 0)
+                (label:'محصّل بعد الفاتورة',value:money(receiptPaid),highlight:false),
+              if (receiptPaid > 0)
+                (label:'باقي هذه الفاتورة الآن',value:money(due-receiptPaid),highlight:true),
+            ];
+      return pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+        for (final entry in entries)
+          pw.Container(
+            padding:const pw.EdgeInsets.symmetric(vertical:1.5,horizontal:2),
+            decoration:pw.BoxDecoration(border:pw.Border(bottom:pw.BorderSide(color:entry.highlight?black:line,width:entry.highlight ? .7 : .25))),
+            child:pw.Row(children:[
+              pw.Expanded(flex:3,child:txt(entry.label,size:entry.highlight?8:7,bold:entry.highlight)),
+              pw.SizedBox(width:3),
+              pw.Expanded(flex:2,child:pw.Directionality(
+                textDirection:entry.value=='غير مسجل'||entry.value=='غير متاح'?pw.TextDirection.rtl:pw.TextDirection.ltr,
+                child:txt(entry.value,size:entry.highlight?8.5:7.5,bold:true,align:pw.TextAlign.left))),
+            ]),
+          ),
+      ]);
+    }
     final columns = thermal ? 2 : 4;
     return pw.Column(
       children: [
@@ -186,7 +335,8 @@ Future<Uint8List> createStyledA4InvoicePdf({
                 pw.Expanded(child: txt(entry.label, size: 9, bold: entry.highlight)),
                 pw.SizedBox(width: 5),
                 pw.Expanded(child: pw.Directionality(
-                  textDirection: entry.value == 'غير مسجل' ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+                  textDirection: entry.value == 'غير مسجل' || entry.value == 'غير متاح'
+                       ? pw.TextDirection.rtl : pw.TextDirection.ltr,
                   child: txt(entry.value, size: 10, bold: true, align: pw.TextAlign.left))),
               ]),
             )
@@ -206,7 +356,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
               ),
             ),
           ),
-        if (receiptPaid > 0)
+        if (!isSale && receiptPaid > 0)
           pw.Container(
             padding: const pw.EdgeInsets.all(6),
             decoration: pw.BoxDecoration(border: pw.Border.all(color: line)),
@@ -227,9 +377,15 @@ Future<Uint8List> createStyledA4InvoicePdf({
     );
   }
 
-  pw.Widget wordmark() => pw.SizedBox(
+  pw.Widget wordmark() => compact80 ? pw.SizedBox(
+    height:34,width:126,
+    child:pw.Stack(alignment:pw.Alignment.center,children:[
+      pw.Positioned.fill(child:pw.SvgImage(
+        svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 50"><path d="M20 16 Q0 28 20 40 M160 16 Q180 28 160 40" fill="none" stroke="#000" stroke-width="3"/><path d="M70 1 L80 8 L90 0 L100 8 L110 1 L105 14 L75 14 Z" fill="#000"/></svg>')),
+      pw.Padding(padding:const pw.EdgeInsets.only(top:9),child:centered('VIB',size:23,bold:true,color:black,numeric:true)),
+    ])) : pw.SizedBox(
     height: thermal ? 45 : 60,
-    width: thermal ? 110 : 150,
+    width: compact80 ? 91 : thermal ? 110 : 150,
     child: pw.Stack(
       alignment: pw.Alignment.center,
       children: [
@@ -240,20 +396,20 @@ Future<Uint8List> createStyledA4InvoicePdf({
           ),
         ),
         pw.Padding(
-          padding: const pw.EdgeInsets.only(top: 12, left: 3),
+          padding: pw.EdgeInsets.only(top: compact80 ? 8 : 12, left: 3),
           child: centered(
             'VIB',
-            size: thermal ? 34 : 45,
+            size: compact80 ? 24 : thermal ? 34 : 45,
             bold: true,
             color: const PdfColor.fromInt(0xFF815715),
             numeric: true,
           ),
         ),
         pw.Padding(
-          padding: const pw.EdgeInsets.only(top: 8),
+          padding: pw.EdgeInsets.only(top: compact80 ? 5 : 8),
           child: centered(
             'VIB',
-            size: thermal ? 34 : 45,
+            size: compact80 ? 24 : thermal ? 34 : 45,
             bold: true,
             color: thermal ? black : gold,
             numeric: true,
@@ -265,10 +421,10 @@ Future<Uint8List> createStyledA4InvoicePdf({
   pw.Widget brand() => pw.Column(
     children: [
       wordmark(),
-      centered(company, size: thermal ? 10 : 14, bold: true, color: gold),
+      centered(company, size: compact80 ? 8 : thermal ? 10 : 14, bold: true, color: compact80 ? black : gold),
       centered(
         'ALAA ELGNDY',
-        size: thermal ? 8 : 10,
+        size: compact80 ? 6.7 : thermal ? 8 : 10,
         bold: true,
         color: thermal ? black : gold,
         numeric: true,
@@ -322,17 +478,17 @@ Future<Uint8List> createStyledA4InvoicePdf({
     ],
   );
   pw.Widget masthead() => pw.Container(
-    padding: pw.EdgeInsets.all(thermal ? 7 : 12),
+    padding: pw.EdgeInsets.all(compact80 ? 2 : thermal ? 7 : 12),
     decoration: pw.BoxDecoration(
       color: thermal ? PdfColors.white : black,
-      border: pw.Border(bottom: pw.BorderSide(color: thermal ? black : gold, width: 3)),
+      border: pw.Border(bottom: pw.BorderSide(color: thermal ? black : gold, width: compact80 ? .9 : 3)),
     ),
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         if (thermal) ...[
           brand(),
-          pw.SizedBox(height: 6),
+          pw.SizedBox(height: compact80 ? 2 : 6),
           pw.Directionality(
             textDirection: pw.TextDirection.ltr,
             child: pw.Row(
@@ -358,17 +514,17 @@ Future<Uint8List> createStyledA4InvoicePdf({
           ),
         if (address.isNotEmpty) ...[
           pw.SizedBox(height: 6),
-          centered(address, size: thermal ? 8 : 10, color: PdfColors.white),
+          centered(address, size: compact80 ? 7 : thermal ? 8 : 10, color: compact80 ? black : PdfColors.white),
         ],
       ],
     ),
   );
   pw.Widget detail(String label, String value, {bool numeric = false}) =>
       pw.Container(
-        padding: const pw.EdgeInsets.all(6),
+        padding: pw.EdgeInsets.symmetric(vertical:compact80?1.0:6,horizontal:compact80?2.0:6),
         decoration: pw.BoxDecoration(
-          color: pale,
-          border: pw.Border.all(color: line, width: .5),
+          color: compact80 ? PdfColors.white : pale,
+          border: compact80 ? null : pw.Border.all(color: line, width: .5),
         ),
         child: pw.Row(
           children: [
@@ -407,19 +563,19 @@ Future<Uint8List> createStyledA4InvoicePdf({
       partyName:partyName,partyPhone:partyPhone,reference:reference,title:title,
       gross:gross,discount:discount,percent:percent,total:total,paid:paid,due:due,
       receiptPaid:receiptPaid,previous:previous,finalBalance:finalBalance,
-      liveSupplierBalance:liveSupplierBalance,
+      liveSupplierBalance:liveSupplierBalance,currentCustomerBalance:currentCustomerBalance,
       displayUnit:displayUnit,displayLineTotal:displayLineTotal,
     );
   }
   final table = pw.Table(
     columnWidths: {
-      0: const pw.FlexColumnWidth(1.6),
-      1: const pw.FlexColumnWidth(1.35),
-      2: const pw.FlexColumnWidth(.8),
-      3: const pw.FlexColumnWidth(4.5),
-      4: pw.FlexColumnWidth(thermal ? .9 : .5),
+      0: pw.FlexColumnWidth(narrow ? 1.6 : 1.7),
+      1: pw.FlexColumnWidth(narrow ? 1.35 : 1.7),
+      2: pw.FlexColumnWidth(narrow ? .8 : 1.0),
+      3: pw.FlexColumnWidth(narrow ? 4.5 : 4.25),
+      4: pw.FlexColumnWidth(narrow ? .9 : .75),
     },
-    border: pw.TableBorder.all(color: line, width: .5),
+    border: pw.TableBorder.all(color: compact80 ? black : line, width: compact80 ? .22 : .5),
     children: [
       pw.TableRow(
         repeat: true,
@@ -429,11 +585,11 @@ Future<Uint8List> createStyledA4InvoicePdf({
               (v) => pw.Padding(
                 padding: pw.EdgeInsets.symmetric(
                   horizontal: thermal ? 1 : 4,
-                  vertical: 7,
+                  vertical: narrow ? 7 : 1.0,
                 ),
                 child: centered(
                   v,
-                  size: thermal ? 7 : 10,
+                  size: compact80 ? 6.1 : thermal ? 7 : 10,
                   bold: true,
                   color: thermal ? black : gold,
                 ),
@@ -447,26 +603,29 @@ Future<Uint8List> createStyledA4InvoicePdf({
             color: i.isEven ? pale : PdfColors.white,
           ),
           children:
-              [
-                    money(displayLineTotal(items[i])),
-                    money(displayUnit(items[i])),
-                    '${items[i]['quantity'] ?? 0}',
-                    '${items[i]['productName'] ?? ''}${numValue(items[i]['discountPercent']) > 0 ? '\nخصم ${items[i]['discountPercent']}%' : ''}',
-                    '${i + 1}',
-                  ]
+              vibThermalInvoiceItemCells(
+                    zeroBasedIndex: i,
+                    total: money(displayLineTotal(items[i])),
+                    price: money(displayUnit(items[i])),
+                    quantity: '${items[i]['quantity'] ?? 0}',
+                    name: '${items[i]['productName'] ?? ''}${numValue(items[i]['discountPercent']) > 0 ? '\nخصم ${items[i]['discountPercent']}%' : ''}',
+                  )
                   .asMap()
                   .entries
                   .map(
                     (entry) => pw.Padding(
                       padding: pw.EdgeInsets.symmetric(
-                        horizontal: thermal ? 2 : 5,
-                        vertical: thermal ? 5 : 8,
+                        horizontal: narrow ? 2 : .8,
+                        vertical: narrow ? 5 : 1.0,
                       ),
                       child: entry.key == 3
-                          ? txt(entry.value, size: thermal ? 8 : 9)
+                          ? txt(entry.value, size: narrow ? 8 : 6.4, bold: true)
                           : centered(
                               entry.value,
-                              size: thermal ? 7 : 9,
+                              // Fit long monetary amounts while keeping decimal digits together.
+                              size: compact80 && entry.key < 2 && entry.value.length > 7
+                                  ? (44.8 / entry.value.length).clamp(4.5, 6.4).toDouble()
+                                  : compact80 && entry.key == 4 && entry.value.length > 2 ? 5.8 : compact80 ? 6.4 : thermal ? 7 : 9,
                               numeric: true,
                             ),
                     ),
@@ -477,24 +636,24 @@ Future<Uint8List> createStyledA4InvoicePdf({
   );
   final content = <pw.Widget>[
     masthead(),
-    pw.SizedBox(height: 9),
+    pw.SizedBox(height: compact80 ? 2 : 9),
     pw.Center(
       child: pw.Container(
-        padding: const pw.EdgeInsets.symmetric(horizontal: 22, vertical: 6),
+        padding: pw.EdgeInsets.symmetric(horizontal: compact80?8:22, vertical: compact80?1:6),
         decoration: pw.BoxDecoration(
           color: thermal ? PdfColors.white : black,
-          border: pw.Border.all(color: thermal ? black : gold),
+          border: compact80 ? null : pw.Border.all(color: thermal ? black : gold),
           borderRadius: pw.BorderRadius.circular(5),
         ),
         child: centered(
           title,
-          size: thermal ? 14 : 19,
+          size: compact80 ? 10 : thermal ? 14 : 19,
           bold: true,
           color: thermal ? black : gold,
         ),
       ),
     ),
-    pw.SizedBox(height: 9),
+    pw.SizedBox(height: compact80 ? 2 : 9),
     detail('رقم الفاتورة', number, numeric: true),
     detail('التاريخ', formatDate(data['createdAt']), numeric: true),
     detail(
@@ -514,9 +673,9 @@ Future<Uint8List> createStyledA4InvoicePdf({
     if (partyPhone.isNotEmpty) detail('رقم الهاتف', partyPhone, numeric: true),
     if (!isSale && reference.isNotEmpty)
       detail('رقم فاتورة المورد', reference, numeric: true),
-    pw.SizedBox(height: 9),
+    pw.SizedBox(height: compact80 ? 2 : 9),
     table,
-    pw.SizedBox(height: 9),
+    pw.SizedBox(height: compact80 ? 2 : 9),
     summary(),
   ];
   final charsPerItemLine = narrow ? 15 : 22;
@@ -531,25 +690,29 @@ Future<Uint8List> createStyledA4InvoicePdf({
   // Reserve enough length for the complete header, item table, four-row summary, and footer.
   // Add one rendered row-height for each wrapped item-name line so thermal printers
   // do not clip the table or totals at the end of the finite PDF page.
-  final thermalPageHeightMm = 205.0 + estimatedItemLines * 8.0;
+  final thermalPageHeightMm = 205.0 + estimatedItemLines * 8.0
+      + (currentCustomerBalance != null ? 20.0 : 0.0);
   if (thermal) {
     pdf.addPage(
       pw.Page(
-        pageFormat: PdfPageFormat(
+        // 80mm continuous roll formats its page to the actual content height,
+        // instead of a large estimated rectangle with empty trailing paper.
+        // This keeps Bluetooth raster and printer-driver/PDF output consistent.
+        pageFormat: compact80 ? PdfPageFormat.roll80 : PdfPageFormat(
           (narrow ? 58 : 80) * PdfPageFormat.mm,
           thermalPageHeightMm * PdfPageFormat.mm,
         ),
         margin: const pw.EdgeInsets.all(4 * PdfPageFormat.mm),
-        theme: pw.ThemeData.withFont(base: font, bold: font),
+        theme: pw.ThemeData.withFont(base: font, bold: compact80 ? (boldFont ?? font) : font),
         textDirection: pw.TextDirection.rtl,
         build: (_) => pw.Column(
           mainAxisSize: pw.MainAxisSize.min,
           crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: [
             ...content,
-            pw.SizedBox(height: 8),
-            pw.Divider(color: gold),
-            centered(footer, size: 8),
+            pw.SizedBox(height: compact80?3:8),
+            pw.Divider(color: compact80?black:gold),
+            centered(footer, size: compact80?7:8),
           ],
         ),
       ),
@@ -596,8 +759,8 @@ Future<Uint8List> createStyledA4InvoicePdf({
 }
 
 
-// Digital PDF (A4): approved VIB black-and-gold sample. All amounts are read
-// from the original invoice; no refetching of current prices or balances.
+// Digital PDF (A4): original invoice amounts stay unchanged, with the
+// separately verified current customer balance at the end.
 Future<Uint8List> _vibGoldDigitalInvoice({
   required pw.Font font,required pw.Font boldFont,required pw.ImageProvider logo,
   required bool isSale,required String number,required Map<String,dynamic> data,
@@ -608,6 +771,7 @@ Future<Uint8List> _vibGoldDigitalInvoice({
   required double gross,required double discount,required double percent,
   required double total,required double paid,required double due,required double receiptPaid,
   required num? previous,required num? finalBalance,required bool liveSupplierBalance,
+  required ({String label,num? amount})? currentCustomerBalance,
   required double Function(Map<String,dynamic>) displayUnit,
   required double Function(Map<String,dynamic>) displayLineTotal,
 }) async {
@@ -637,7 +801,7 @@ Future<Uint8List> _vibGoldDigitalInvoice({
     decoration:pw.BoxDecoration(color:highlight?goldInk:panel,
       border:pw.Border(bottom:pw.BorderSide(color:border,width:.45))),
     child:pw.Directionality(textDirection:pw.TextDirection.ltr,child:pw.Row(children:[
-      pw.Expanded(child:text(value,numeric:true,align:pw.TextAlign.left,
+      pw.Expanded(child:text(value,numeric:value!='غير متاح',align:pw.TextAlign.left,
         size:highlight?21:14,color:highlight?black:goldInk)),
       pw.SizedBox(width:8),
       pw.Expanded(flex:2,child:text(label,size:highlight?16:12,color:highlight?black:white)),
@@ -725,15 +889,18 @@ Future<Uint8List> _vibGoldDigitalInvoice({
     summaryRow('المدفوع',money(paid)),
     if(receiptPaid>0)summaryRow(data['onlinePaymentEver']==true?'محصل بعد الفاتورة':'محصل بسندات قبض',money(receiptPaid)),
     summaryRow(receiptPaid>0?'باقي هذه الفاتورة الآن':'المتبقي من الفاتورة',
-      money(due-receiptPaid),highlight:true),
+      money(due-receiptPaid),highlight:currentCustomerBalance==null),
     if(previous!=null) ...[
       pw.SizedBox(height:5),
-      summaryRow('الرصيد السابق',money(previous)),
-      summaryRow('الإجمالي المستحق',money(previous+total)),
+      summaryRow(isSale?'الرصيد السابق وقت البيع':'الرصيد السابق',money(previous)),
+      summaryRow(isSale?'الإجمالي المستحق وقت البيع':'الإجمالي المستحق',money(previous+total)),
     ],
     if(finalBalance!=null)
-      summaryRow(isSale?'رصيد العميل بعد الفاتورة':
-        liveSupplierBalance?'رصيد المورد الحالي':'رصيد المورد بعد الفاتورة',money(finalBalance)),
+      summaryRow(liveSupplierBalance?'رصيد المورد الحالي':'رصيد المورد بعد الفاتورة',money(finalBalance)),
+    if(currentCustomerBalance!=null)
+      summaryRow(currentCustomerBalance.label,
+        currentCustomerBalance.amount==null?'غير متاح':money(currentCustomerBalance.amount!),
+        highlight:true),
     pw.SizedBox(height:10),
     text('طريقة السداد: $status',size:10),
   ];
