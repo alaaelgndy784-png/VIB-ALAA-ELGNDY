@@ -244,7 +244,7 @@ class VibStockReorderCompactRow extends StatelessWidget {
     this.onChanged,this.onTap});
 
   @override Widget build(BuildContext context) => Column(children:[
-    InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),
+    InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:2),
       child:Row(children:[
         Checkbox(value:requested!=null,onChanged:onChanged,visualDensity:VisualDensity.compact),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
