@@ -250,18 +250,19 @@ class VibStockReorderCompactRow extends StatelessWidget {
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Tooltip(message:name,child:Text('$number. $name',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(
-              color:Colors.white,fontSize:14,fontWeight:FontWeight.w800,height:1.15))),
+              color:Colors.white,fontSize:13,fontWeight:FontWeight.w800,height:1.08))),
           const SizedBox(height:2),
-          Text('المباع: $sold  |  مقترح: $suggested',style:const TextStyle(
-            color:Colors.white,fontSize:11,fontWeight:FontWeight.w700,height:1.15)),
+          Wrap(spacing:8,runSpacing:1,children:[
+            Text('رصيد: $stock',style:const TextStyle(color:homeGold,
+              fontSize:11,fontWeight:FontWeight.w800,height:1.1)),
+            Text('المباع: $sold',style:const TextStyle(color:Colors.white,
+              fontSize:11,fontWeight:FontWeight.w700,height:1.1)),
+            Text('مقترح: $suggested',style:const TextStyle(color:Colors.white,
+              fontSize:11,fontWeight:FontWeight.w700,height:1.1)),
+            if(requested!=null)Text('طلب: $requested',style:const TextStyle(
+              color:homeGold,fontSize:11,fontWeight:FontWeight.w800,height:1.1)),
+          ]),
         ])),
-        const SizedBox(width:6),
-        Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-          Text('رصيد: $stock',style:const TextStyle(color:homeGold,
-            fontSize:12,fontWeight:FontWeight.w800,height:1.15)),
-          if(requested!=null)Text('طلب: $requested',style:const TextStyle(
-            color:homeGold,fontSize:11,fontWeight:FontWeight.w700,height:1.15)),
-        ]),
       ]),
     )),
     const Divider(height:1,thickness:1,color:Color(0xFF362B18)),
