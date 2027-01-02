@@ -108,6 +108,7 @@ Future<Uint8List> createAccountStatementPdf(AccountPeriodReport r,pw.Font font) 
   pw.Widget cell(String text,{bool head=false})=>pw.Padding(padding:const pw.EdgeInsets.all(5),child:pw.Text(text,textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:9,color:head?PdfColors.white:PdfColors.black)));
   pdf.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,maxPages:1000,theme:pw.ThemeData.withFont(base:font,bold:font),textDirection:pw.TextDirection.rtl,
     footer:(c)=>pw.Text('${c.pageNumber} / ${c.pagesCount}',textAlign:pw.TextAlign.center),build:(_)=>[
+      pw.Center(child:pw.Directionality(textDirection:pw.TextDirection.ltr,child:pw.Text('VIB ALAA ELGNDY',style:pw.TextStyle(fontSize:16,fontWeight:pw.FontWeight.bold)))),
       pw.Text('VIB للتجارة والتوزيع',style:pw.TextStyle(fontSize:22)),
       pw.Text('كشف حساب ${r.supplier?'مورد':'عميل'}: ${r.name}',style:pw.TextStyle(fontSize:17)),
       pw.Text('من ${DateFormat('dd/MM/yyyy').format(r.from)} إلى ${DateFormat('dd/MM/yyyy').format(r.to)} - شامل اليوم الأخير'),
