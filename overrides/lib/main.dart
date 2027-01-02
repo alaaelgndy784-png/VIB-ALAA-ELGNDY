@@ -6324,6 +6324,8 @@ String vibReceiptReportFingerprint(ReceiptDayReport report) {
         row['receiptNumber'] ?? '',
         row['note'] ?? '',
         row['paymentMethod'] ?? '',
+        vibRecordedPaymentBalance(row,before:true) ?? '',
+        vibRecordedPaymentBalance(row,before:false) ?? '',
       ].join('§'));
     }
   }
@@ -6363,6 +6365,90 @@ double? parseReceiptAmount(String value) {
 
 String receiptReportMoney(int cents) => '${(cents / 100).toStringAsFixed(2)} ج.م';
 
+
+// Only use recorded account values; never subtract a receipt a second time.
+int? vibPaymentMoneyCents(Object? value) {
+  if(value is! num || !value.toDouble().isFinite)return null;
+  final scaled=value.toDouble()*100;
+  if(!scaled.isFinite)return null;
+  return scaled.round();
+}
+
+int? vibRecordedPaymentBalance(Map<String,dynamic> row,{required bool before}) {
+  if(row['paymentSource']=='invoice') return null;
+  final previous=vibPaymentMoneyCents(row['balanceBefore']);
+  final remaining=vibPaymentMoneyCents(row['balanceAfter']);
+  final paid=vibPaymentMoneyCents(row['amount']);
+  // An inconsistent legacy voucher is not a reliable source for a balance.
+  if(previous!=null && remaining!=null && paid!=null &&
+      previous-paid!=remaining)return null;
+  return before?previous:remaining;
+}
+
+String vibReportBalanceText(int? cents) {
+  if(cents==null)return 'غير مسجل';
+  if(cents<0)return '${receiptReportMoney(cents.abs())} (رصيد دائن للعميل)';
+  if(cents==0)return '${receiptReportMoney(0)} (الحساب متعادل)';
+  return '${receiptReportMoney(cents)} (مديونية)';
+}
+
+class VibPaymentBalanceSummary {
+  final int? beforeCents,afterCents,currentCents;
+  const VibPaymentBalanceSummary(this.beforeCents,this.afterCents,this.currentCents);
+}
+VibPaymentBalanceSummary? vibPaymentBalanceSummary(ReceiptDayReport report,{int? currentCents}) {
+  if(report.customers.length!=1 || report.customers.single.receipts.isEmpty)return null;
+  final rows=report.customers.single.receipts;
+  return VibPaymentBalanceSummary(
+    vibRecordedPaymentBalance(rows.first,before:true),
+    vibRecordedPaymentBalance(rows.last,before:false),currentCents);
+}
+
+bool vibCanViewPaymentBalance(Map<String,dynamic>? profile,{required bool owner}) =>
+  owner || (profile?['role']=='employee' && profile?['active']==true &&
+      profile?['canViewCustomerBalance']==true);
+
+class VibPaymentBalancePanel extends StatefulWidget {
+  final ReceiptDayReport report;
+  final bool confirmed;
+  const VibPaymentBalancePanel({super.key,required this.report,required this.confirmed});
+  @override State<VibPaymentBalancePanel> createState()=>_VibPaymentBalancePanelState();
+}
+class _VibPaymentBalancePanelState extends State<VibPaymentBalancePanel> {
+  late final Stream<DocumentSnapshot<Map<String,dynamic>>>? balanceStream;
+  @override void initState(){
+    super.initState();
+    final id=widget.report.customers.single.id.trim();
+    balanceStream=id.isEmpty?null:db.collection('customers').doc(id)
+      .snapshots(includeMetadataChanges:true);
+  }
+  Widget item(String label,String value,{bool highlight=false})=>Padding(
+    padding:const EdgeInsets.symmetric(vertical:2),
+    child:Row(children:[
+      Expanded(child:Text(label,style:TextStyle(fontSize:highlight?13:11,
+        fontWeight:FontWeight.w800,color:highlight?homeGold:Colors.white))),
+      const SizedBox(width:6),
+      Flexible(child:Text(value,textAlign:TextAlign.end,style:TextStyle(
+        fontSize:highlight?14:11,fontWeight:FontWeight.w900,
+        color:highlight?homeGold:Colors.white))),
+    ]));
+  @override Widget build(BuildContext context)=>StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+    stream:balanceStream,builder:(context,snapshot){
+      final confirmed=widget.confirmed && snapshot.hasData && !snapshot.hasError &&
+        !snapshot.data!.metadata.isFromCache && !snapshot.data!.metadata.hasPendingWrites;
+      final current=confirmed?vibPaymentMoneyCents(snapshot.data!.data()?['balance']):null;
+      final summary=vibPaymentBalanceSummary(widget.report,currentCents:current)!;
+      final currentText=confirmed?vibReportBalanceText(summary.currentCents):
+        snapshot.hasError || balanceStream==null?'غير متاح':'في انتظار تأكيد المزامنة';
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        const Divider(height:8),
+        item('الرصيد قبل أول سداد',vibReportBalanceText(summary.beforeCents)),
+        item('الرصيد بعد آخر سداد (وقت السند)',vibReportBalanceText(summary.afterCents)),
+        item('إجمالي المديونية الحالية',currentText,highlight:true),
+      ]);
+    });
+}
+
 class CustomerPaymentReport extends StatefulWidget {
   final bool owner;
   final bool suppliers;
@@ -6388,6 +6474,7 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
   late final Stream<QuerySnapshot<Map<String, dynamic>>> receipts;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> cancellations;
   late final Stream<VibSalesPaymentSnapshot> invoicePayments;
+  late final Stream<DocumentSnapshot<Map<String,dynamic>>>? staffPaymentProfile;
 
   @override
   void initState() {
@@ -6399,6 +6486,9 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
         : db.collection('receipts');
     if (!widget.owner) q = q.where('actorId', isEqualTo: FirebaseAuth.instance.currentUser!.uid);
     receipts = q.snapshots(includeMetadataChanges: true);
+    staffPaymentProfile=widget.owner || widget.suppliers ? null :
+      db.collection('users').doc(FirebaseAuth.instance.currentUser!.uid)
+        .snapshots(includeMetadataChanges:true);
     cancellations = widget.owner
         ? db.collection('voucherCancellations').snapshots(includeMetadataChanges: true)
         : const Stream<QuerySnapshot<Map<String, dynamic>>>.empty();
@@ -6634,7 +6724,13 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
               final cached = snapshot.data!.metadata.isFromCache || invoiceSnapshot.data!.fromCache ||
                 (widget.owner && cancelSnapshot.data!.metadata.isFromCache) ||
                 (widget.suppliers && legacySnapshot.data!.metadata.isFromCache);
-              return Column(children: [
+              return StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+                stream:staffPaymentProfile,builder:(context,profileSnapshot){
+                final profileConfirmed=profileSnapshot.hasData && !profileSnapshot.hasError &&
+                  !profileSnapshot.data!.metadata.isFromCache && !profileSnapshot.data!.metadata.hasPendingWrites;
+                final showBalances=!widget.suppliers && vibCanViewPaymentBalance(
+                  profileConfirmed?profileSnapshot.data!.data():null,owner:widget.owner);
+                return Column(children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
                   child: Text(
@@ -6657,6 +6753,9 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
                       ]),
                       Text('${report.customers.length} ${widget.suppliers ? 'مورد' : 'عميل'} • ${report.receiptCount} ${widget.suppliers ? 'سند صرف' : 'عملية سداد'}',
                         style: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
+                      if(showBalances && report.customers.length==1)
+                        VibPaymentBalancePanel(key:ValueKey(vibReceiptPartySelectionKey(report.customers.single)),
+                          report:report,confirmed:!cached&&!pending),
                       if (cached || pending)
                         const Text('انتظر تأكيد مزامنة البيانات قبل الطباعة', style: TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
                     ]),
@@ -6703,11 +6802,14 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                         trailing: Text(receiptReportMoney(((row['amount'] as num) * 100).round()),
                           style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 13)),
-                        subtitle: Text('${row['paymentSource'] == 'invoice' ? 'رقم الفاتورة' : 'رقم السند'}: ${receiptDisplayNumber(row)} • ${row['paymentSourceLabel'] ?? (widget.suppliers ? 'سند صرف' : 'سند قبض')} • المسؤول: ${row['actorName'] ?? ''}\n${row['note'] ?? ''}',
+                        subtitle: Text('${row['paymentSource'] == 'invoice' ? 'رقم الفاتورة' : 'رقم السند'}: ${receiptDisplayNumber(row)} • ${row['paymentSourceLabel'] ?? (widget.suppliers ? 'سند صرف' : 'سند قبض')} • المسؤول: ${row['actorName'] ?? ''}\n${row['note'] ?? ''}' +
+                            (showBalances && row['paymentSource']!='invoice' ?
+                              '\nالرصيد بعد السداد: '+vibReportBalanceText(vibRecordedPaymentBalance(row,before:false)):''),
                           style: const TextStyle(fontSize: 11, height: 1.15,fontWeight:FontWeight.w700)),
                       ),
                     ))).toList())),
               ]);
+                });
                 },
               );
             },
@@ -6727,9 +6829,11 @@ String receiptReportStamp(Map<String,dynamic> row,DateTime? to) {
 
 Future<Uint8List> createCustomerPaymentReportPdf(DateTime day,
     ReceiptDayReport report, pw.Font font, {required bool owner,
-    bool thermal = false, DateTime? to, bool suppliers = false}) =>
+    bool thermal = false, DateTime? to, bool suppliers = false,
+    bool showBalances=false,int? currentBalanceCents}) =>
   createVibCustomerPaymentDetailPdf(day, report, font,
-    owner: owner, thermal: thermal, to: to, suppliers: suppliers);
+    owner: owner, thermal: thermal, to: to, suppliers: suppliers,
+    showBalances:showBalances,currentBalanceCents:currentBalanceCents);
 
 Future<void> printCustomerPaymentReport(BuildContext context, DateTime day, ReceiptDayReport report, {required bool owner, bool thermal = false,DateTime? to,bool suppliers=false,
     String customerQuery = '', String? selectedPartyKey}) async {
@@ -6780,7 +6884,25 @@ Future<void> printCustomerPaymentReport(BuildContext context, DateTime day, Rece
     }
     if(confirmed.receiptCount==0) throw StateError('لا توجد حركات سداد في الفترة المحددة');
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
-    final bytes = await createCustomerPaymentReportPdf(day, confirmed, font, owner: owner, thermal: thermal,to:to,suppliers:suppliers);
+    Map<String,dynamic>? staffProfile;
+    if(!owner && !suppliers){
+      final profileSnapshot=await db.collection('users').doc(FirebaseAuth.instance.currentUser!.uid)
+        .get(const GetOptions(source:Source.server));
+      if(profileSnapshot.metadata.isFromCache || profileSnapshot.metadata.hasPendingWrites)
+        throw StateError('انتظر تأكيد صلاحيات الموظف من السيرفر');
+      staffProfile=profileSnapshot.data();
+    }
+    final showBalances=!suppliers && vibCanViewPaymentBalance(staffProfile,owner:owner);
+    int? currentBalanceCents;
+    if(showBalances && confirmed.customers.length==1 && confirmed.customers.single.id.trim().isNotEmpty){
+      final account=await db.collection('customers').doc(confirmed.customers.single.id)
+        .get(const GetOptions(source:Source.server));
+      if(account.metadata.isFromCache || account.metadata.hasPendingWrites)
+        throw StateError('انتظر تأكيد الرصيد الحالي من السيرفر');
+      currentBalanceCents=vibPaymentMoneyCents(account.data()?['balance']);
+    }
+    final bytes = await createCustomerPaymentReportPdf(day, confirmed, font, owner: owner, thermal: thermal,to:to,suppliers:suppliers,
+      showBalances:showBalances,currentBalanceCents:currentBalanceCents);
     if (thermal) {
       final prefs = await SharedPreferences.getInstance();
       await _printPdfOnBluetoothThermal(context, bytes, printerMac: prefs.getString(_thermalPrinterMacKey));
