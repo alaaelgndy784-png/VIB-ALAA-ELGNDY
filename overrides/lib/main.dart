@@ -1486,16 +1486,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         if (_staffAllowed('sales')) unawaited(EmployeeOfflineSaleSync.instance.syncPending());
       });
     }
-    if (widget.role=='owner' || _staffAllowed('staff')) ChatAlerts.instance.watch(widget.uid,widget.role=='owner');
+    if (widget.role=='owner' || _staffAllowed('staff.chat')) ChatAlerts.instance.watch(widget.uid,widget.role=='owner');
   }
   bool _staffAllowed(String section) => widget.permissionsConfirmed && widget.sectionPermissions[section]==true;
   @override void didUpdateWidget(covariant Home oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.role!='employee') return;
-    final prev=oldWidget.permissionsConfirmed && oldWidget.sectionPermissions['staff']==true;
-    if (prev != _staffAllowed('staff')) {
+    final prev=oldWidget.permissionsConfirmed && oldWidget.sectionPermissions['staff.chat']==true;
+    if (prev != _staffAllowed('staff.chat')) {
       ChatAlerts.instance.stop();
-      if (_staffAllowed('staff')) ChatAlerts.instance.watch(widget.uid,false);
+      if (_staffAllowed('staff.chat')) ChatAlerts.instance.watch(widget.uid,false);
     }
     if (_staffAllowed('sales') && !(oldWidget.permissionsConfirmed && oldWidget.sectionPermissions['sales']==true)) {
       unawaited(EmployeeOfflineSaleSync.instance.syncPending());
@@ -1503,7 +1503,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
   void _openStaff(String section,String title,Widget child) {
     if (!_staffAllowed(section)) { vibDenied(context); return; }
-    openPage(title, VibStaffAccessGate(uid:widget.uid, section:section, child:child));
+    final gated=VibStaffAccessGate(uid:widget.uid, section:section, child:child);
+    if(child is CustomerPaymentReport){
+      Navigator.push(context,MaterialPageRoute(builder:(_)=>Directionality(
+        textDirection:TextDirection.rtl,child:gated)));
+      return;
+    }
+    openPage(title,gated);
   }
   Future<void> _writePresence(bool online) async {
     if(widget.role!='employee' || _presenceWriteInFlight) return;
@@ -1547,7 +1553,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     Navigator.push(context, MaterialPageRoute(builder: (_) => Directionality(
       textDirection: TextDirection.rtl,
       child: Theme(data: widget.role == 'owner' ? managerTheme(context) : Theme.of(context),
-        child: Scaffold(appBar: AppBar(title: widget.role == 'owner' ? vibMetalTitle(title) : Text(title)), body: SafeArea(top:false,child:child))),
+        child: child is CustomerPaymentReport ? child : Scaffold(appBar: AppBar(title: widget.role == 'owner' ? vibMetalTitle(title) : Text(title)), body: SafeArea(top:false,child:child))),
     )));
   }
 
@@ -1596,9 +1602,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         indicatorColor: const Color(0xFF544100),
         selectedIndex:0,
         onDestinationSelected:(index) {
-          if(index==1) _openStaff('sales','فواتير المبيعات',Sales(owner:false,branchId:widget.branchId));
-          if(index==2) _openStaff('staff','محادثة المدير',StaffChatPage(employeeId:widget.uid,owner:false,title:'محادثة المدير'));
-          if(index==3) openPage('حسابي',ManagerProfilePage(name:widget.name,onSignOut:_signOut));
+          if(index==1) _openStaff('sales.invoices','فواتير المبيعات',Sales(owner:false,branchId:widget.branchId));
+          if(index==2) _openStaff('staff.chat','محادثة المدير',StaffChatPage(employeeId:widget.uid,owner:false,title:'محادثة المدير'));
+          if(index==3) openPage('حسابي',ManagerProfilePage(name:widget.name,onSignOut:_signOut,showFont:false));
         },
         destinations:const [
           NavigationDestination(icon:Icon(Icons.home_outlined,color:gold),label:'الرئيسية'),
@@ -2469,8 +2475,8 @@ class StaffDashboard extends StatelessWidget {
       VibManagerAction(title,icon,(_)=>openSection(section,title,child()));
     final sections = [
       VibManagerSection('sales','المبيعات',Icons.shopping_cart,[
-        action('sales','فواتير المبيعات',Icons.receipt_long,()=>Sales(owner:false,branchId:branchId)),
-        action('sales','متابعة اعتماد الفواتير',Icons.pending_actions,()=>const PendingSalesPage(owner:false)),
+        action('sales.invoices','فواتير المبيعات',Icons.receipt_long,()=>Sales(owner:false,branchId:branchId)),
+        action('sales.pending','متابعة اعتماد الفواتير',Icons.pending_actions,()=>const PendingSalesPage(owner:false)),
       ]),
       VibManagerSection('purchases','المشتريات',Icons.shopping_bag,[
         action('purchases','الفواتير والمشتريات',Icons.receipt_long,()=>canPurchase ? const Purchases(owner:false) : const VibPermissionDenied()),
@@ -2485,7 +2491,8 @@ class StaffDashboard extends StatelessWidget {
         action('suppliers','عرض الموردين',Icons.local_shipping,()=>const VibStaffReadOnlyList(expenses:false)),
       ]),
       VibManagerSection('cash','الصندوق',Icons.account_balance_wallet,[
-        action('cash','سندات القبض',Icons.receipt_long,()=>ReceiptVouchers(owner:false,branchId:branchId)),
+        action('cash.receipts','سندات القبض',Icons.receipt_long,()=>ReceiptVouchers(owner:false,branchId:branchId)),
+        action('cash.report','حركة سداد العملاء',Icons.assessment_outlined,()=>const CustomerPaymentReport(owner:false)),
       ]),
       VibManagerSection('expenses','المصروفات',Icons.payments,[
         action('expenses','عرض المصروفات فقط',Icons.receipt_long,()=>const VibStaffReadOnlyList(expenses:true)),
@@ -2494,12 +2501,12 @@ class StaffDashboard extends StatelessWidget {
         action('reports','تقرير مبيعاتي وتحصيلاتي',Icons.analytics,()=>VibStaffPersonalReport(uid:uid,branchId:branchId)),
       ]),
       VibManagerSection('staff','الموظفين',Icons.badge,[
-        action('staff','تسجيل زيارة',Icons.location_on,()=>EmployeeVisitsPage(uid:uid,employeeName:employeeName,branchId:branchId)),
-        action('staff','محادثة المدير',Icons.forum,()=>StaffChatPage(employeeId:uid,owner:false,title:'محادثة المدير')),
+        action('staff.visits','تسجيل زيارة',Icons.location_on,()=>EmployeeVisitsPage(uid:uid,employeeName:employeeName,branchId:branchId)),
+        action('staff.chat','محادثة المدير',Icons.forum,()=>StaffChatPage(employeeId:uid,owner:false,title:'محادثة المدير')),
       ]),
       VibManagerSection('settings','الإعدادات',Icons.settings,[
-        action('settings','حجم الخط',Icons.format_size_rounded,()=>const VibFontSizePage()),
-        action('settings','حسابي',Icons.person,()=>ManagerProfilePage(name:employeeName,onSignOut:onSignOut)),
+        action('settings.font','حجم الخط',Icons.format_size_rounded,()=>const VibFontSizePage()),
+        action('settings.profile','حسابي',Icons.person,()=>ManagerProfilePage(name:employeeName,onSignOut:onSignOut,showFont:false)),
       ]),
     ];
     return ListView(padding:EdgeInsets.zero,children:[
@@ -2512,7 +2519,8 @@ class StaffDashboard extends StatelessWidget {
 class ManagerProfilePage extends StatelessWidget {
   final String name;
   final Future<void> Function() onSignOut;
-  const ManagerProfilePage({super.key, required this.name, required this.onSignOut});
+  final bool showFont;
+  const ManagerProfilePage({super.key, required this.name, required this.onSignOut,this.showFont=true});
   @override
   Widget build(BuildContext context) => Center(child: SingleChildScrollView(padding:const EdgeInsets.all(24),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2521,7 +2529,7 @@ class ManagerProfilePage extends StatelessWidget {
       const SizedBox(height: 14),
       Text(name.isEmpty ? 'المدير' : name, style: const TextStyle(color: homeGold, fontWeight: FontWeight.bold, fontSize: 20)),
       const SizedBox(height: 20),
-      OutlinedButton.icon(icon:const Icon(Icons.format_size_rounded),label:const Text('حجم الخط'),
+      if(showFont) OutlinedButton.icon(icon:const Icon(Icons.format_size_rounded),label:const Text('حجم الخط'),
         onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Directionality(
           textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('حجم الخط')),body:const VibFontSizePage()))))),
       const SizedBox(height:12),
@@ -6225,7 +6233,13 @@ Future<void> assignEmployee(BuildContext context, String uid, Map<String, dynami
         for(final entry in vibSectionTitles.entries)
           SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,
             title:Text(entry.value,style:const TextStyle(fontSize:13,color:Colors.white,fontWeight:FontWeight.w800)),
-            value:sectionPermissions[entry.key]==true,onChanged:saving?null:(v)=>setDialogState(()=>sectionPermissions[entry.key]=v)),
+            value:sectionPermissions[entry.key]==true,onChanged:saving?null:(v)=>setDialogState(()=>vibSetStaffSection(sectionPermissions,entry.key,v))),
+        const Divider(),
+        const Align(alignment:AlignmentDirectional.centerStart,child:Text('الخدمات بالتفصيل',style:TextStyle(color:homeGold,fontWeight:FontWeight.w900))),
+        for(final entry in vibStaffServiceTitles.entries)
+          SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,
+            title:Text(entry.value,style:const TextStyle(fontSize:13,color:Colors.white,fontWeight:FontWeight.w800)),
+            value:sectionPermissions[entry.key]==true,onChanged:saving?null:(v)=>setDialogState(()=>vibSetStaffService(sectionPermissions,entry.key,v))),
         const Divider(),
         const Align(alignment:AlignmentDirectional.centerStart,child:Text('صلاحيات إضافية',style:TextStyle(color:homeGold,fontWeight:FontWeight.w900))),
         SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:const Text('تعديل سعر البيع'),value:canEditSalePrice,onChanged:saving?null:(v)=>setDialogState(()=>canEditSalePrice=v)),
@@ -6330,7 +6344,7 @@ class ReceiptVouchers extends StatelessWidget {
       Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: PendingReceiptShortcut(owner: owner)),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: SizedBox(width: double.infinity,
         child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
-          Directionality(textDirection: TextDirection.rtl, child: CustomerPaymentReport(owner: owner)))),
+          Directionality(textDirection: TextDirection.rtl, child: owner ? const CustomerPaymentReport(owner:true) : VibStaffAccessGate(uid:FirebaseAuth.instance.currentUser!.uid,section:'cash.report',child:const CustomerPaymentReport(owner:false))))),
           icon: const Icon(Icons.assessment_outlined), label: const Text('تقرير حركة سداد العملاء')))),
       Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: query.snapshots(),
@@ -6552,6 +6566,16 @@ class CustomerPaymentReport extends StatefulWidget {
 class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
   final customerSearch = TextEditingController();
   String? selectedPaymentPartyKey;
+  bool _printing80mm=false;
+  Future<void> _printThermalReport(ReceiptDayReport report) async {
+    if(_printing80mm)return;
+    setState(()=>_printing80mm=true);
+    try {
+      await printCustomerPaymentReport(context,day,report,owner:widget.owner,thermal:true,
+        to:endDay,suppliers:widget.suppliers,customerQuery:customerSearch.text,
+        selectedPartyKey:selectedPaymentPartyKey);
+    } finally {if(mounted)setState(()=>_printing80mm=false);}
+  }
   late DateTime day, endDay, draftDay, draftEndDay;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> receipts;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> cancellations;
@@ -6860,11 +6884,8 @@ class _CustomerPaymentReportState extends State<CustomerPaymentReport> {
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(vertical: 6)),
-                    onPressed: report.receiptCount == 0 || cached || pending ? null :
-                      () => printCustomerPaymentReport(context, day, report, owner: widget.owner, thermal: true,
-                      to: endDay, suppliers: widget.suppliers,
-                      customerQuery: customerSearch.text, selectedPartyKey: selectedPaymentPartyKey),
-                    icon: const Icon(Icons.receipt_long), label: const Text('طباعة 80 مم'))),
+                    onPressed: report.receiptCount == 0 || cached || pending || _printing80mm ? null : () => _printThermalReport(report),
+                    icon: const Icon(Icons.receipt_long), label: Text(_printing80mm?'جاري الطباعة…':'طباعة 80 مم'))),
                 ]),
                 Expanded(child: report.receiptCount == 0
                   ? const Center(child: Text('لا توجد حركات سداد في الفترة المختارة'))
@@ -10252,7 +10273,7 @@ void openStaffChat(BuildContext context, {required bool owner, String initialDra
   final uid = FirebaseAuth.instance.currentUser!.uid;
   Navigator.push(context, MaterialPageRoute(builder: (_) => Directionality(
     textDirection: TextDirection.rtl,
-    child: owner ? const StaffChatInbox() : VibStaffAccessGate(uid:uid,section:'staff',child:StaffChatPage(employeeId: uid, owner: false, title: 'محادثة المدير', initialDraft: initialDraft)),
+    child: owner ? const StaffChatInbox() : VibStaffAccessGate(uid:uid,section:'staff.chat',child:StaffChatPage(employeeId: uid, owner: false, title: 'محادثة المدير', initialDraft: initialDraft)),
   )));
 }
 
