@@ -474,6 +474,46 @@ void main() {
     expect(cells.map((row)=>row.last).toList(), ['1','2','3','4']);
     expect(cells.first, ['5850.00','2925.00','2','صنف رقم 1','1']);
   });
+  test('approved compact 80mm layout with sixteen numbered rows, real four-row balance footer', () async {
+    final font=pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
+    final bold=pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
+    final logo=pw.MemoryImage((await rootBundle.load('assets/vip-logo.png')).buffer.asUint8List());
+    final specs=<({String name,int qty,double price})>[
+      (name:'طقم خلاط ذهبي ألماني',qty:1,price:2925.0),
+      (name:'شطاف ABS حراري',qty:2,price:135.50),
+      (name:'محبس زاوية كروم',qty:4,price:72.25),
+      (name:'خرطوم دش 150 سم',qty:3,price:75.0),
+      (name:'سماعة دش سوداء',qty:2,price:145.0),
+      (name:'خلاط حوض طويل',qty:1,price:830.0),
+      (name:'مصفاة حوض استانلس',qty:3,price:52.50),
+      (name:'جلبة نيكل نحاس',qty:8,price:23.25),
+      (name:'كوع نحاس ½ بوصة',qty:6,price:37.50),
+      (name:'وصلة مرنة 40 سم',qty:4,price:65.0),
+      (name:'قلب خلاط سيراميك',qty:2,price:120.0),
+      (name:'بلف سخان نحاس',qty:2,price:85.0),
+      (name:'طبة نيكل ½ بوصة',qty:10,price:15.0),
+      (name:'صنبور غسالة تركي',qty:1,price:185.0),
+      (name:'حامل سماعة دش',qty:3,price:42.50),
+      (name:'محبس دفن كروم',qty:1,price:240.0),
+    ];
+    final items=<Map<String,dynamic>>[
+      for(final s in specs) {'productName':s.name,'quantity':s.qty,'unitPrice':s.price,'lineTotal':s.qty*s.price}
+    ];
+    final total=items.fold<double>(0,(sum,r)=>sum+(r['lineTotal'] as num).toDouble());
+    expect(total,6771.0);
+    final bytes=await createStyledA4InvoicePdf(font:font,boldFont:bold,logo:logo,isSale:true,
+      number:'000001',barcode:'',data:{
+        'customerId':'preview-customer','customerName':'عميل تجريبي','customerPhone':'01000000000',
+        'customerPreviousBalance':2000.0,'total':total,'paid':600.0,'due':total-600.0,
+        'createdAt':Timestamp.fromDate(DateTime(2027,1,2)),'status':'completed',
+      },items:items,company:'VIB للتجارة والتوزيع',address:'',taxNumber:'123-456-789',
+      commercialRegister:'54321',phones:['01000000000','01100000000'],footer:'خالص مع الشكر',
+      supplierBalance:null,liveSupplierBalance:false,paper:'80',readCustomerBalance:(_)async=>8171.0);
+    expect(String.fromCharCodes(bytes.take(4)),'%PDF');
+    expect(bytes.length,greaterThan(1000));
+    Directory('dist').createSync(recursive:true);
+    File('dist/VIB-80-APPROVED-SIXTEEN-ITEMS.pdf').writeAsBytesSync(bytes);
+  });
   test('80mm compact four-item invoice with long names and prices renders complete PDF', () async {
     final items = [
       {'productName':'طقم خلاط ذهبي ألماني','quantity':2,'unitPrice':2925.0,'lineTotal':5850.0},

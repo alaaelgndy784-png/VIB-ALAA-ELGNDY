@@ -377,8 +377,14 @@ Future<Uint8List> createStyledA4InvoicePdf({
     );
   }
 
-  pw.Widget wordmark() => pw.SizedBox(
-    height: compact80 ? 34 : thermal ? 45 : 60,
+  pw.Widget wordmark() => compact80 ? pw.SizedBox(
+    height:34,width:126,
+    child:pw.Stack(alignment:pw.Alignment.center,children:[
+      pw.Positioned.fill(child:pw.SvgImage(
+        svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 50"><path d="M20 16 Q0 28 20 40 M160 16 Q180 28 160 40" fill="none" stroke="#000" stroke-width="3"/><path d="M70 1 L80 8 L90 0 L100 8 L110 1 L105 14 L75 14 Z" fill="#000"/></svg>')),
+      pw.Padding(padding:const pw.EdgeInsets.only(top:9),child:centered('VIB',size:23,bold:true,color:black,numeric:true)),
+    ])) : pw.SizedBox(
+    height: thermal ? 45 : 60,
     width: compact80 ? 91 : thermal ? 110 : 150,
     child: pw.Stack(
       alignment: pw.Alignment.center,
@@ -415,10 +421,10 @@ Future<Uint8List> createStyledA4InvoicePdf({
   pw.Widget brand() => pw.Column(
     children: [
       wordmark(),
-      centered(company, size: thermal ? 10 : 14, bold: true, color: gold),
+      centered(company, size: compact80 ? 8 : thermal ? 10 : 14, bold: true, color: compact80 ? black : gold),
       centered(
         'ALAA ELGNDY',
-        size: thermal ? 8 : 10,
+        size: compact80 ? 6.7 : thermal ? 8 : 10,
         bold: true,
         color: thermal ? black : gold,
         numeric: true,
@@ -475,7 +481,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
     padding: pw.EdgeInsets.all(compact80 ? 2 : thermal ? 7 : 12),
     decoration: pw.BoxDecoration(
       color: thermal ? PdfColors.white : black,
-      border: pw.Border(bottom: pw.BorderSide(color: thermal ? black : gold, width: 3)),
+      border: pw.Border(bottom: pw.BorderSide(color: thermal ? black : gold, width: compact80 ? .9 : 3)),
     ),
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -518,7 +524,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
         padding: pw.EdgeInsets.symmetric(vertical:compact80?1.0:6,horizontal:compact80?2.0:6),
         decoration: pw.BoxDecoration(
           color: compact80 ? PdfColors.white : pale,
-          border: pw.Border.all(color: line, width: compact80 ? .25 : .5),
+          border: compact80 ? null : pw.Border.all(color: line, width: .5),
         ),
         child: pw.Row(
           children: [
@@ -565,8 +571,8 @@ Future<Uint8List> createStyledA4InvoicePdf({
     columnWidths: {
       0: pw.FlexColumnWidth(narrow ? 1.6 : 1.7),
       1: pw.FlexColumnWidth(narrow ? 1.35 : 1.7),
-      2: pw.FlexColumnWidth(narrow ? .8 : .75),
-      3: pw.FlexColumnWidth(narrow ? 4.5 : 4.5),
+      2: pw.FlexColumnWidth(narrow ? .8 : 1.0),
+      3: pw.FlexColumnWidth(narrow ? 4.5 : 4.25),
       4: pw.FlexColumnWidth(narrow ? .9 : .75),
     },
     border: pw.TableBorder.all(color: compact80 ? black : line, width: compact80 ? .22 : .5),
@@ -583,7 +589,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
                 ),
                 child: centered(
                   v,
-                  size: thermal ? 7 : 10,
+                  size: compact80 ? 6.1 : thermal ? 7 : 10,
                   bold: true,
                   color: thermal ? black : gold,
                 ),
@@ -636,7 +642,7 @@ Future<Uint8List> createStyledA4InvoicePdf({
         padding: pw.EdgeInsets.symmetric(horizontal: compact80?8:22, vertical: compact80?1:6),
         decoration: pw.BoxDecoration(
           color: thermal ? PdfColors.white : black,
-          border: pw.Border.all(color: thermal ? black : gold),
+          border: compact80 ? null : pw.Border.all(color: thermal ? black : gold),
           borderRadius: pw.BorderRadius.circular(5),
         ),
         child: centered(
@@ -689,12 +695,15 @@ Future<Uint8List> createStyledA4InvoicePdf({
   if (thermal) {
     pdf.addPage(
       pw.Page(
-        pageFormat: PdfPageFormat(
+        // 80mm continuous roll formats its page to the actual content height,
+        // instead of a large estimated rectangle with empty trailing paper.
+        // This keeps Bluetooth raster and printer-driver/PDF output consistent.
+        pageFormat: compact80 ? PdfPageFormat.roll80 : PdfPageFormat(
           (narrow ? 58 : 80) * PdfPageFormat.mm,
           thermalPageHeightMm * PdfPageFormat.mm,
         ),
         margin: const pw.EdgeInsets.all(4 * PdfPageFormat.mm),
-        theme: pw.ThemeData.withFont(base: font, bold: font),
+        theme: pw.ThemeData.withFont(base: font, bold: compact80 ? (boldFont ?? font) : font),
         textDirection: pw.TextDirection.rtl,
         build: (_) => pw.Column(
           mainAxisSize: pw.MainAxisSize.min,
