@@ -11,6 +11,51 @@ void main() {
   setUpAll(() async {
     font=pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
   });
+  group('confirmed customer payment report balances',(){
+    final row=<String,dynamic>{'id':'r1','customerId':'c1','customerName':'عميل',
+      'amount':1050,'balanceBefore':5000,'balanceAfter':3950,'paymentSource':'receipt'};
+    final report=ReceiptDayReport([ReceiptCustomerTotal('c1','عميل',[row],105000)],1,105000);
+    test('latest account balance is not the receipt amount subtracted again',(){
+      final b=vibPaymentBalanceSummary(report,currentCents:480000)!;
+      expect(b.beforeCents,500000);
+      expect(b.afterCents,395000);
+      expect(b.currentCents,480000);
+      expect(report.totalCents,105000);
+    });
+    test('missing and inconsistent historic balances are never fabricated',(){
+      expect(vibRecordedPaymentBalance({...row,'balanceAfter':7000},before:false),isNull);
+      expect(vibRecordedPaymentBalance({'amount':1050},before:false),isNull);
+      expect(vibRecordedPaymentBalance({...row,'paymentSource':'invoice'},before:false),isNull);
+      expect(vibReportBalanceText(null),'غير مسجل');
+      expect(vibReportBalanceText(-5000),contains('رصيد دائن'));
+      expect(vibReportBalanceText(0),contains('الحساب متعادل'));
+      expect(vibPaymentBalanceSummary(report)!.currentCents,isNull);
+      expect(vibPaymentBalanceSummary(const ReceiptDayReport([],0,0)),isNull);
+    });
+    test('employees need explicit balance permission',(){
+      expect(vibCanViewPaymentBalance(null,owner:true),isTrue);
+      expect(vibCanViewPaymentBalance(null,owner:false),isFalse);
+      final p={'role':'employee','active':true,'canViewCustomerBalance':true};
+      expect(vibCanViewPaymentBalance(p,owner:false),isTrue);
+      expect(vibCanViewPaymentBalance({...p,'canViewCustomerBalance':false},owner:false),isFalse);
+      expect(vibCanViewPaymentBalance({...p,'active':false},owner:false),isFalse);
+    });
+    for(final thermal in [false,true]){
+      for(final count in [1,100]){
+        test('customer payment PDF renders $count items and confirmed balance (thermal=$thermal)',()async{
+          final now=DateTime(2027,1,2,12);
+          final stamped=List.generate(count,(i)=><String,dynamic>{...row,'id':'r$i',
+            'createdAt':Timestamp.fromDate(now.add(Duration(seconds:i))),'receiptDate':Timestamp.fromDate(now.add(Duration(seconds:i))),
+            'balanceBefore':200000-i*1050,'balanceAfter':200000-(i+1)*1050});
+          final r=ReceiptDayReport([ReceiptCustomerTotal('c1','عميل',stamped,105000*count)],count,105000*count);
+          final bytes=await createCustomerPaymentReportPdf(now,r,font,owner:true,thermal:thermal,
+            showBalances:true,currentBalanceCents:480000);
+          expect(String.fromCharCodes(bytes.take(4)),'%PDF');
+          expect(bytes.length,greaterThan(1000));
+        });
+      }
+    }
+  });
   test('receipt, approval and cancellation money is always exactly two decimals', () {
     final legacy = <String, dynamic>{
       'amount': 3499.9800000000005,
