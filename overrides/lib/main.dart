@@ -22,7 +22,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart' as esc;
+import 'thermal_raster.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image/image.dart' as img;
 import 'package:printing/printing.dart';
@@ -6965,6 +6965,9 @@ Future<void> printCustomerPaymentReport(BuildContext context, DateTime day, Rece
     final filename = 'VIB-${suppliers?'SUPPLIER-PAYMENTS':'CUSTOMER-PAYMENTS'}-${DateFormat('yyyy-MM-dd').format(day)}-${DateFormat('yyyy-MM-dd').format(to ?? day)}-${thermal ? '80MM' : 'A4'}.pdf';
     if (share) {
       await Printing.sharePdf(bytes: bytes, filename: filename);
+    } else if (thermal) {
+      final prefs = await SharedPreferences.getInstance();
+      await _printPdfOnBluetoothThermal(context, bytes, printerMac: prefs.getString(_thermalPrinterMacKey));
     } else {
       await Printing.layoutPdf(name: filename, onLayout: (_) async => bytes);
     }
@@ -7577,7 +7580,12 @@ Future<void> printSupplierPaymentVoucher(BuildContext context,String id,Map<Stri
   try {
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
     final bytes = await createSupplierPaymentVoucherPdf(id,data,font,thermal:thermal);
-    await Printing.layoutPdf(name:'VIB-SUPPLIER-PAYMENT-${supplierPaymentVoucherDisplayNumber(data)}-${thermal ? '80MM' : 'A4'}.pdf',onLayout:(_) async => bytes);
+    if (thermal) {
+      final prefs = await SharedPreferences.getInstance();
+      await _printPdfOnBluetoothThermal(context, bytes, printerMac: prefs.getString(_thermalPrinterMacKey));
+    } else {
+      await Printing.layoutPdf(name:'VIB-SUPPLIER-PAYMENT-${supplierPaymentVoucherDisplayNumber(data)}-A4.pdf',onLayout:(_) async => bytes);
+    }
   } catch(e) { if(context.mounted) await showInvoiceSaveProblem(context,'تعذر طباعة سند الصرف: $e',title:'طباعة سند الصرف',button:'تمام'); }
 }
 
@@ -8214,83 +8222,52 @@ Future<({String mac, String name})?> _chooseBluetoothThermalPrinter(BuildContext
   }
 }
 
+bool _thermalPrintInProgress = false;
+
 Future<void> _printPdfOnBluetoothThermal(
   BuildContext context,
   Uint8List pdfBytes, {
   String? printerMac,
 }) async {
-  if (!await _ensureThermalBluetoothPermission(context)) throw StateError('لم يتم السماح بالاتصال بطابعة البلوتوث.');
-  if (!await PrintBluetoothThermal.bluetoothEnabled) throw StateError('شغّل البلوتوث على الموبايل.');
-  var mac = printerMac;
-  var name = '';
-  final printers = (await PrintBluetoothThermal.pairedBluetooths)
-        .where((device) => !_isBluetoothAudioDevice(device.name)).toList();
-  if (mac == null || !printers.any((printer) => printer.macAdress == mac)) {
-    final selected = await _chooseBluetoothThermalPrinter(context);
-    if (selected == null) throw StateError('لم يتم اختيار طابعة حرارية؛ لم تُطبع الفاتورة.');
-    mac = selected.mac;
-    name = selected.name;
-  } else {
-    name = printers.firstWhere((printer) => printer.macAdress == mac).name;
+  if (_thermalPrintInProgress) {
+    throw StateError('في طباعة شغالة بالفعل؛ انتظر لحين اكتمالها.');
   }
-  if (!await PrintBluetoothThermal.connect(macPrinterAddress: mac)) {
-    throw StateError('تعذر الاتصال بـ$name. تأكد أن الطابعة مشحونة ومقترنة.');
-  }
+  _thermalPrintInProgress = true;
+  var connected = false;
   try {
+    if (!await _ensureThermalBluetoothPermission(context)) throw StateError('لم يتم السماح بالاتصال بطابعة البلوتوث.');
+    if (!await PrintBluetoothThermal.bluetoothEnabled) throw StateError('شغّل البلوتوث على الموبايل.');
+    var mac = printerMac;
+    var name = '';
+    final printers = (await PrintBluetoothThermal.pairedBluetooths)
+        .where((device) => !_isBluetoothAudioDevice(device.name)).toList();
+    if (mac == null || !printers.any((printer) => printer.macAdress == mac)) {
+      final selected = await _chooseBluetoothThermalPrinter(context);
+      if (selected == null) throw StateError('لم يتم اختيار طابعة حرارية؛ لم تتم الطباعة.');
+      mac = selected.mac;
+      name = selected.name;
+    } else {
+      name = printers.firstWhere((printer) => printer.macAdress == mac).name;
+    }
     final pages = await Printing.raster(pdfBytes, dpi: 203).toList();
-    if (pages.isEmpty) throw StateError('ملف الفاتورة لا يحتوي على صفحات للطباعة.');
-    final profile = await esc.CapabilityProfile.load();
-    final generator = esc.Generator(esc.PaperSize.mm80, profile);
-    if (!await PrintBluetoothThermal.writeBytes(generator.reset())) {
-      throw StateError('تعذر تهيئة طابعة 80 مم.');
-    }
-    var printedAnyInk = false;
-    // Each thermal PDF page must be printed in order, never discarded.
-    // Use small raster bands to avoid overflowing the printer buffer.
+    final bands = <Uint8List>[];
     for (final page in pages) {
-      final resized = img.copyResize(page.asImage(), width: 576);
-      final bitmap = img.Image(width: resized.width, height: resized.height, numChannels: 3);
-      img.fill(bitmap, color: img.ColorRgb8(255, 255, 255));
-      img.compositeImage(bitmap, resized);
-      final rowInk = List<int>.filled(bitmap.height, 0);
-      for (var y = 0; y < bitmap.height; y++) {
-        var darkPixels = 0;
-        for (var x = 0; x < bitmap.width; x++) {
-          final pixel = bitmap.getPixel(x, y);
-          final luminance = (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) / 1000;
-          final channel = luminance < 230 ? 0 : 255;
-          bitmap.setPixelRgb(x, y, channel, channel, channel);
-          if (channel == 0) darkPixels++;
-        }
-        rowInk[y] = darkPixels;
-      }
-      var lastInkRow = -1;
-      var rollingInk = 0;
-      for (var y = 0; y < rowInk.length; y++) {
-        rollingInk += rowInk[y];
-        if (y >= 7) rollingInk -= rowInk[y - 7];
-        if (y >= 6 && rollingInk >= 260) lastInkRow = y;
-      }
-      if (lastInkRow < 0) continue;
-      final height = (lastInkRow + 32).clamp(1, bitmap.height).toInt();
-      printedAnyInk = true;
-      for (var top = 0; top < height; top += 128) {
-        final bandHeight = (height - top).clamp(1, 128).toInt();
-        final band = img.copyCrop(bitmap, x: 0, y: top, width: bitmap.width, height: bandHeight);
-        if (!await PrintBluetoothThermal.writeBytes(
-          generator.imageRaster(band, align: esc.PosAlign.center))) {
-          throw StateError('الطابعة ما استقبلتش كل بيانات الفاتورة.');
-        }
-        await Future.delayed(const Duration(milliseconds: 70));
-      }
+      bands.addAll(thermalRasterBands(page.asImage()));
     }
-    if (!printedAnyInk) throw StateError('صفحات الفاتورة فارغة.');
-    if (!await PrintBluetoothThermal.writeBytes(generator.feed(2))) {
-      throw StateError('تعذر إنهاء طباعة الفاتورة.');
+    if (bands.isEmpty) throw StateError('صفحات المستند فارغة.');
+    if (!await PrintBluetoothThermal.connect(macPrinterAddress: mac)) {
+      throw StateError('تعذر الاتصال بـ$name. تأكد أن الطابعة مشحونة ومقترنة.');
     }
-    await Future.delayed(const Duration(seconds: 2));
+    connected = true;
+    await sendThermalRasterJob(bands,
+      write: (bytes) => PrintBluetoothThermal.writeBytes(bytes),
+      pause: (duration) => Future<void>.delayed(duration));
   } finally {
-    await PrintBluetoothThermal.disconnect;
+    try {
+      if (connected) await PrintBluetoothThermal.disconnect;
+    } finally {
+      _thermalPrintInProgress = false;
+    }
   }
 }
 

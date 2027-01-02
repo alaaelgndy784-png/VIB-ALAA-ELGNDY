@@ -459,11 +459,11 @@ Future<Uint8List> createStyledA4InvoicePdf({
   }
   final table = pw.Table(
     columnWidths: {
-      0: const pw.FlexColumnWidth(1.6),
-      1: const pw.FlexColumnWidth(1.35),
-      2: const pw.FlexColumnWidth(.8),
-      3: const pw.FlexColumnWidth(4.5),
-      4: pw.FlexColumnWidth(thermal ? .9 : .5),
+      0: const pw.FlexColumnWidth(1.95),
+      1: const pw.FlexColumnWidth(1.95),
+      2: const pw.FlexColumnWidth(.85),
+      3: const pw.FlexColumnWidth(3.75),
+      4: const pw.FlexColumnWidth(.65),
     },
     border: pw.TableBorder.all(color: line, width: .5),
     children: [
@@ -512,7 +512,10 @@ Future<Uint8List> createStyledA4InvoicePdf({
                           ? txt(entry.value, size: thermal ? 8 : 9)
                           : centered(
                               entry.value,
-                              size: thermal ? 7 : 9,
+                              // Fit long monetary amounts while keeping decimal digits together.
+                              size: thermal && entry.key < 2 && entry.value.length > 7
+                                  ? (49.0 / entry.value.length).clamp(4.5, 7.0).toDouble()
+                                  : thermal ? 7 : 9,
                               numeric: true,
                             ),
                     ),
