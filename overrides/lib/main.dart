@@ -55,6 +55,8 @@ part 'manager_sections.dart';
 part 'gold_dashboard.dart';
 
 part 'cheques.dart';
+part 'cheque_scan.dart';
+part 'manager_backup_notice.dart';
 part 'chat_alerts.dart';
 part 'approval_alerts.dart';
 part 'manager_visit_push.dart';
@@ -394,7 +396,8 @@ class EmployeeOfflineSaleNotice extends StatelessWidget {
 TextTheme vibReadableTextTheme(TextTheme source) {
   TextStyle? strong(TextStyle? value,{FontWeight weight=FontWeight.w700,Color ink=Colors.white}) {
     if(value==null)return null;
-    return value.copyWith(color:ink,fontWeight:(value.fontWeight?.index??0)>weight.index?value.fontWeight:weight);
+    final effective = !staffApp && weight.index < FontWeight.w800.index ? FontWeight.w800 : weight;
+    return value.copyWith(color:ink,fontWeight:(value.fontWeight?.index??0)>effective.index?value.fontWeight:effective);
   }
   return source.copyWith(
     displayLarge:strong(source.displayLarge,weight:FontWeight.w800,ink:homeGold),
@@ -457,7 +460,7 @@ class VibFontSizeScope extends StatelessWidget {
       final media=MediaQuery.of(context);
       final scaler=percent==VibFontSizeController.defaultPercent?media.textScaler:
         VibRelativeTextScaler(media.textScaler,percent/100);
-      return MediaQuery(data:media.copyWith(textScaler:scaler),child:child!);
+      return MediaQuery(data:media.copyWith(textScaler:staffApp?scaler:scaler.clamp(maxScaleFactor:1.25)),child:child!);
     },
   );
 }
@@ -537,7 +540,9 @@ class VibApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor:homeGold,brightness:Brightness.dark).copyWith(
         primary:homeGold,onPrimary:Colors.black,secondary:homeGold,onSecondary:Colors.black,
         onSurface:Colors.white,onSurfaceVariant:Colors.white,error:homeGold,onError:Colors.black),
-      appBarTheme: const AppBarTheme(backgroundColor:Color(0xFF171717),foregroundColor:homeGold),
+      appBarTheme: const AppBarTheme(backgroundColor:Color(0xFF171717),foregroundColor:homeGold,
+        titleTextStyle:TextStyle(color:homeGold,fontSize:21,fontWeight:FontWeight.w900)),
+      dividerColor: const Color(0xFF8E682B),
       textTheme: vibReadableTextTheme(ThemeData.dark().textTheme),
       primaryTextTheme:vibReadableTextTheme(ThemeData.dark().primaryTextTheme),
       textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(textStyle:const TextStyle(fontWeight:FontWeight.w700))),
@@ -773,7 +778,6 @@ class _LoginPageState extends State<LoginPage> {
   static const _secure = FlutterSecureStorage();
   String? error;
   bool busy = false;
-  bool backupAfterLogin = false;
   bool playLoginChime = true;
   bool showManualLogin = staffApp, biometricBusy = false;
   final AudioPlayer _loginPlayer = AudioPlayer();
@@ -826,7 +830,6 @@ class _LoginPageState extends State<LoginPage> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      backupAfterLogin = prefs.getBool('vib_backup_after_login') ?? false;
       playLoginChime = prefs.getBool('vib_login_chime') ?? true;
     });
   }
@@ -1171,23 +1174,6 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   ],
                   const SizedBox(height: 8),
-                  CheckboxListTile(
-                    value: backupAfterLogin,
-                    onChanged: (value) {
-                      final selected = value ?? false;
-                      setState(() => backupAfterLogin = selected);
-                      unawaited(_setLoginPreference('vib_backup_after_login', selected));
-                    },
-                    controlAffinity: ListTileControlAffinity.trailing,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 3),
-                    dense: true,
-                    activeColor: const Color(0xFFFFD66E),
-                    title: const Text('نسخ نسخة احتياطية إلى Google Drive',
-                      style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-                    subtitle: const Text('يظهر خيار Drive بعد دخول المدير',
-                      style: TextStyle(color: Colors.white, fontSize: 11,fontWeight:FontWeight.w700)),
-                    secondary: const Icon(Icons.cloud_upload_outlined, color: Color(0xFFFFD66E), size: 21),
-                  ),
                   SwitchListTile(
                     value: playLoginChime,
                     onChanged: (value) {
@@ -1243,6 +1229,10 @@ const homeGoldMetal = LinearGradient(
   begin:Alignment.topCenter,end:Alignment.bottomCenter,
   colors:[Color(0xFFFFF5C3),Color(0xFFFFD45A),Color(0xFFAE7418),Color(0xFFFFE69A)],
 );
+Widget vibMetalTitle(String title)=>ShaderMask(
+  blendMode:BlendMode.srcIn,shaderCallback:(rect)=>homeGoldMetal.createShader(rect),
+  child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,
+    style:const TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w900)));
 Widget homeGoldIcon(IconData icon,{double size=24})=>ShaderMask(
   shaderCallback:(rect)=>homeGoldMetal.createShader(rect),
   child:Icon(icon,color:Colors.white,size:size));
@@ -1281,6 +1271,12 @@ const managerSurface = Color(0xFF15120C);
 const managerBorder = Color(0xFF76500D);
 ThemeData managerTheme(BuildContext context) => Theme.of(context).copyWith(
   scaffoldBackgroundColor:Colors.black,
+  textTheme:vibReadableTextTheme(Theme.of(context).textTheme),
+  primaryTextTheme:vibReadableTextTheme(Theme.of(context).primaryTextTheme),
+  textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(foregroundColor:homeGold,textStyle:const TextStyle(fontWeight:FontWeight.w800))),
+  outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(foregroundColor:homeGold,
+    side:const BorderSide(color:Color(0xFFD6AC55)),textStyle:const TextStyle(fontWeight:FontWeight.w800))),
+  filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(backgroundColor:homeGold,foregroundColor:Colors.black,textStyle:const TextStyle(fontWeight:FontWeight.w800))),
   colorScheme:Theme.of(context).colorScheme.copyWith(surface:const Color(0xFF151515),primary:homeGold,secondary:homeGold,
     onSurface:Colors.white,onSurfaceVariant:Colors.white),
   appBarTheme:const AppBarTheme(backgroundColor:Colors.black,foregroundColor:homeGold,centerTitle:true,elevation:0,
@@ -1482,7 +1478,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ManagerOfflineVoucherSync.instance.start();
       unawaited(ManagerOfflineDraftStore.instance.syncPending());
       unawaited(ManagerSaleEditQueue.instance.syncPending());
-      unawaited(_backupAtOwnerLogin());
     } else {
       _writePresence(true);
       if (_staffAllowed('sales')) unawaited(EmployeeOfflineSaleSync.instance.syncPending());
@@ -1509,13 +1504,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void _openStaff(String section,String title,Widget child) {
     if (!_staffAllowed(section)) { vibDenied(context); return; }
     openPage(title, VibStaffAccessGate(uid:widget.uid, section:section, child:child));
-  }
-  Future<void> _backupAtOwnerLogin() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool('vib_backup_after_login') != true) return;
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
-    await backupToDrive(context);
   }
   Future<void> _writePresence(bool online) async {
     if(widget.role!='employee' || _presenceWriteInFlight) return;
@@ -1559,8 +1547,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     Navigator.push(context, MaterialPageRoute(builder: (_) => Directionality(
       textDirection: TextDirection.rtl,
       child: Theme(data: widget.role == 'owner' ? managerTheme(context) : Theme.of(context),
-        child: Scaffold(appBar: AppBar(title: Text(title,
-          style: title == 'تقرير بيع وشراء المنتج' ? const TextStyle(color: homeGold,fontWeight:FontWeight.w700) : null)), body: child)),
+        child: Scaffold(appBar: AppBar(title: widget.role == 'owner' ? vibMetalTitle(title) : Text(title)), body: SafeArea(top:false,child:child))),
     )));
   }
 
@@ -1582,6 +1569,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               managerName: widget.name,
               openPage: openPage,
             )),
+            VibBackupNotice(uid: widget.uid),
           ])),
           bottomNavigationBar: VibManagerBottomNav(
             onDestinationSelected: (index) {
@@ -3307,7 +3295,7 @@ class SaleLine {
 InputDecoration _vibInvoiceInput(String label, {IconData? icon}) => InputDecoration(
   labelText: label,
   isDense: true,
-  contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+  contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
   prefixIcon: icon == null ? null : Icon(icon, size: 18, color: gold),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(10),
@@ -3966,13 +3954,51 @@ Future<void> newSaleDialog(BuildContext context, bool owner, String branchId) as
 }
 
 
+String vibStaffDisplayName(Map<String,dynamic> data) {
+  final name='${data['name']??''}'.trim(),phone='${data['phone']??''}'.trim();
+  if(name.isEmpty||name==phone||RegExp(r'^\+?[0-9]{7,15}$').hasMatch(name)) {
+    return data['role']=='owner'?'المدير':'اسم غير مسجل';
+  }
+  return name;
+}
+String vibStaffDisplayPhone(Map<String,dynamic> data) {
+  final phone='${data['phone']??''}'.trim(),name='${data['name']??''}'.trim();
+  if(phone.isNotEmpty)return phone;
+  return RegExp(r'^\+?[0-9]{7,15}$').hasMatch(name)?name:'رقم غير مسجل';
+}
 class Branches extends StatelessWidget {
   const Branches({super.key});
-  @override
-  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: db.collection('branches').snapshots(), builder: (context, snap) {
-    if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-    return Column(children: [FilledButton.icon(onPressed: () => branchDialog(context), icon: const Icon(Icons.add), label: const Text('فرع جديد')), Expanded(child: ListView(children: snap.data!.docs.map((d) => ListTile(title: Text('${d.data()['name'] ?? d.id}'), subtitle: Text('رمز الفرع: ${d.id}'), trailing: IconButton(icon: const Icon(Icons.inventory), onPressed: () => stockDialog(context, d.id)))).toList()))]);
-  });
+  @override Widget build(BuildContext context)=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+    stream:db.collection('branches').snapshots(),builder:(context,snap){
+      if(snap.hasError)return const Center(child:Text('تعذر تحميل الفروع'));
+      if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+      return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('users').snapshots(),builder:(context,users){
+        if(users.hasError)return const Center(child:Text('تعذر تحميل الموظفين'));
+        if(!users.hasData)return const Center(child:CircularProgressIndicator());
+        return Column(children:[
+          Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:4),child:FilledButton.icon(
+            onPressed:()=>branchDialog(context),icon:const Icon(Icons.add,size:18),label:const Text('فرع جديد',style:TextStyle(fontSize:13)))),
+          Expanded(child:ListView.builder(itemCount:snap.data!.docs.length,itemBuilder:(context,i){
+            final branch=snap.data!.docs[i];
+            final employees=users.data!.docs.where((u)=>u.data()['branchId']==branch.id&&u.data()['role']=='employee').toList();
+            return Card(margin:const EdgeInsets.symmetric(horizontal:10,vertical:4),child:Padding(
+              padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Row(children:[
+                  Expanded(child:Text(branch.id=='main'?'المخزون الرئيسي':'${branch.data()['name']??'فرع غير مسمى'}',
+                    style:const TextStyle(color:homeGold,fontSize:16,fontWeight:FontWeight.w900))),
+                  if(branch.id!='main')IconButton(tooltip:'نقل مخزون للفرع',icon:homeGoldIcon(Icons.inventory),onPressed:()=>stockDialog(context,branch.id)),
+                ]),
+                if(employees.isEmpty)const Text('لا يوجد موظف مخصص',style:TextStyle(color:Colors.white,fontSize:12)),
+                for(final u in employees) ListTile(contentPadding:EdgeInsets.zero,dense:true,
+                  title:Text(vibStaffDisplayName(u.data()),style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.w900)),
+                  subtitle:Text(vibStaffDisplayPhone(u.data()),textDirection:TextDirection.ltr,textAlign:TextAlign.right,
+                    style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800)),
+                  trailing:IconButton(tooltip:'صلاحيات الموظف',icon:homeGoldIcon(Icons.manage_accounts),onPressed:()=>assignEmployee(context,u.id,u.data()))),
+              ])));
+          })),
+        ]);
+      });
+    });
 }
 Future<void> branchDialog(BuildContext context) async {
   final name = TextEditingController();
@@ -4023,15 +4049,25 @@ class _StaffState extends State<Staff> {
       final now=DateTime.now();
       return ListView.builder(itemCount:rows.length,itemBuilder:(context,i){final row=rows[i],data=row.data(),employee=data['role']=='employee';
         final online=employee && staffPresenceIsOnline(presence[row.id],now);
-        return ListTile(title:Row(children:[
-          if(employee) Padding(padding:const EdgeInsetsDirectional.only(end:7),child:Tooltip(message:online?'متصل الآن':'غير متصل',child:Container(width:10,height:10,decoration:BoxDecoration(color:online?homeGold:Colors.grey,borderRadius:BorderRadius.circular(8))))),
-          Expanded(child:Text('${i+1}. ${data['name'] ?? data['phone'] ?? row.id}',overflow:TextOverflow.ellipsis,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700))),
-        ]),
-          subtitle:Text(data['role']=='owner'?'المدير':data['role']=='pending'?'بانتظار التفعيل':'${data['branchId'] ?? ''} • ${data['canPurchase']==true?'المشتريات مسموحة':'المشتريات ممنوعة'}',style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
-          trailing:data['role']=='owner'?const Icon(Icons.verified_user,color:vibBlue):Row(mainAxisSize:MainAxisSize.min,children:[
-            IconButton(tooltip:'صلاحيات الموظف',icon:const Icon(Icons.manage_accounts,color:vibNeon),onPressed:()=>assignEmployee(context,row.id,data)),
-            IconButton(tooltip:'حذف الموظف',icon:const Icon(Icons.delete_forever,color:Colors.redAccent),onPressed:()=>deleteEmployee(context,row.id,data)),
-          ]));});
+        return Card(margin:const EdgeInsets.symmetric(horizontal:10,vertical:4),
+          child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),child:Row(children:[
+            if(employee) Padding(padding:const EdgeInsetsDirectional.only(end:7),
+              child:Tooltip(message:online?'متصل الآن':'غير متصل',child:Container(width:9,height:9,
+                decoration:BoxDecoration(color:online?homeGold:Colors.grey,shape:BoxShape.circle)))),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(vibStaffDisplayName(data),style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w900)),
+              Text(vibStaffDisplayPhone(data),textDirection:TextDirection.ltr,
+                style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800)),
+              Text(data['role']=='owner'?'المدير':data['role']=='pending'?'بانتظار التفعيل':
+                data['active']==true?'دخول مسموح':'دخول مغلق',
+                style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w800)),
+            ])),
+            if(data['role']=='owner')homeGoldIcon(Icons.verified_user)
+            else ...[
+              IconButton(tooltip:'صلاحيات الموظف',icon:homeGoldIcon(Icons.manage_accounts),onPressed:()=>assignEmployee(context,row.id,data)),
+              IconButton(tooltip:'حذف الموظف',icon:const Icon(Icons.delete_forever,color:Colors.redAccent,size:20),onPressed:()=>deleteEmployee(context,row.id,data)),
+            ],
+          ])));});
     });
   });
 }
@@ -4063,7 +4099,7 @@ class Management extends StatelessWidget {
         icon: icon,
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Directionality(
           textDirection: TextDirection.rtl,
-          child: Theme(data: managerTheme(context), child: Scaffold(appBar: AppBar(title: Text(title)), body: page))))),
+          child: Theme(data: managerTheme(context), child: Scaffold(appBar: AppBar(title: vibMetalTitle(title)), body: SafeArea(top:false,child:page)))))),
       ),
     );
   @override
@@ -6152,15 +6188,16 @@ class AccountMovements extends StatelessWidget {
 String movementName(String kind) => switch (kind) { 'purchase' => 'مشتريات', 'payment' => 'سداد مورد', 'collection' => 'تحصيل عميل', 'sale' => 'مبيعات', 'sales_return' => 'مرتجع مبيعات', 'purchase_return' => 'مرتجع مشتريات', 'transfer_in' => 'تحويل وارد', 'transfer_out' => 'تحويل صادر', 'adjustment' => 'تسوية مخزون', 'saleCorrection' => 'تعديل فاتورة بيع', 'purchaseCorrection' => 'تعديل فاتورة مشتريات', 'purchasePayment' => 'سداد فاتورة مشتريات', 'supplierPayment' => 'سداد مورد', 'customerCollection' => 'تحصيل عميل', 'collectionCancellation' => 'إلغاء سند قبض', 'paymentCancellation' => 'إلغاء سند صرف', 'deposit' => 'إيداع بالصندوق', 'withdrawal' => 'سحب من الصندوق', 'expense' => 'مصروف', 'opening' => 'رصيد افتتاحي', _ => kind };
 
 Future<void> assignEmployee(BuildContext context, String uid, Map<String, dynamic> data) async {
-  final name = TextEditingController(text: '${data['name'] ?? ''}');
+  if(data['role']=='owner'||data['role']=='deleted')return;
+  final name = TextEditingController(text: vibStaffDisplayName(data)=='اسم غير مسجل'?'':vibStaffDisplayName(data));
   final branches = await db.collection('branches').get();
-  if (!context.mounted) return;
+  if (!context.mounted) {name.dispose();return;}
   if (branches.docs.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف فرعًا أولًا')));
-    return;
+    name.dispose();return;
   }
-  String selected = branches.docs.any((d) => d.id == data['branchId'])
-      ? data['branchId'] as String : branches.docs.first.id;
+  String? selected = branches.docs.any((d) => d.id == data['branchId'])
+      ? data['branchId'] as String : null;
   bool enabled = data['active'] == true;
   bool canPrint = data['canPrint'] == true;
   final sectionPermissions=vibSectionPermissions(data);
@@ -6169,41 +6206,50 @@ Future<void> assignEmployee(BuildContext context, String uid, Map<String, dynami
   bool canViewCustomerBalance=data['canViewCustomerBalance']==true;
   bool canViewCustomerStatement=data['canViewCustomerStatement']==true;
   bool canAddCustomer=data['canAddCustomer']==true;
-  await showDialog<void>(context: context, builder: (dialogContext) => StatefulBuilder(
+  bool saving=false;
+  await showDialog<void>(context: context, barrierDismissible:false,builder: (dialogContext) => StatefulBuilder(
     builder: (c, setDialogState) => AlertDialog(
       title: const Text('صلاحيات الموظف'),
       content: SingleChildScrollView(child:Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الموظف')),
-        DropdownButtonFormField<String>(initialValue: selected,
-          decoration: const InputDecoration(labelText: 'الفرع'),
-          items: branches.docs.map((d) => DropdownMenuItem(value: d.id, child: Text('${d.data()['name']}'))).toList(),
-          onChanged: (v) { if (v != null) setDialogState(() => selected = v); }),
-        SwitchListTile(title: const Text('تفعيل الدخول'), value: enabled,
-          onChanged: (v) => setDialogState(() => enabled = v)),
-        SwitchListTile(title:const Text('السماح بتعديل سعر البيع'),value:canEditSalePrice,onChanged:(v)=>setDialogState(()=>canEditSalePrice=v)),
-        SwitchListTile(title:const Text('إظهار سعر التكلفة في شاشة البيع'),value:showSaleCost,onChanged:(v)=>setDialogState(()=>showSaleCost=v)),
+        Text(vibStaffDisplayPhone(data),textDirection:TextDirection.ltr,
+          style:const TextStyle(color:homeGold,fontSize:14,fontWeight:FontWeight.w900)),
+        TextField(controller:name,enabled:!saving,decoration:const InputDecoration(labelText:'اسم الموظف',isDense:true)),
+        DropdownButtonFormField<String>(initialValue:selected,isExpanded:true,
+          decoration:const InputDecoration(labelText:'الفرع',isDense:true),
+          items:branches.docs.map((d)=>DropdownMenuItem(value:d.id,child:Text(d.id=='main'?'المخزون الرئيسي':'${d.data()['name']??'فرع غير مسمى'}',maxLines:1,overflow:TextOverflow.ellipsis))).toList(),
+          onChanged:saving?null:(v)=>setDialogState(()=>selected=v)),
+        SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:const Text('تفعيل الدخول'),value:enabled,
+          onChanged:saving?null:(v)=>setDialogState(()=>enabled=v)),
         const Divider(),
-        const Text('صلاحيات الأقسام (كل قسم مغلق حتى يتم السماح به)',style:TextStyle(fontWeight:FontWeight.bold)),
+        const Align(alignment:AlignmentDirectional.centerStart,child:Text('الأقسام',style:TextStyle(color:homeGold,fontWeight:FontWeight.w900))),
         for(final entry in vibSectionTitles.entries)
-          SwitchListTile(title:Text(entry.value),value:sectionPermissions[entry.key]==true,
-            onChanged:(v)=>setDialogState(()=>sectionPermissions[entry.key]=v)),
-        const Text('الموظف لا يملك صلاحية إدارة الحسابات أو تغيير صلاحيات الآخرين. التقارير شخصية والمصروفات والموردون للعرض فقط.'),
+          SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,
+            title:Text(entry.value,style:const TextStyle(fontSize:13,color:Colors.white,fontWeight:FontWeight.w800)),
+            value:sectionPermissions[entry.key]==true,onChanged:saving?null:(v)=>setDialogState(()=>sectionPermissions[entry.key]=v)),
         const Divider(),
-        SwitchListTile(title: const Text('السماح بطباعة الفواتير'), value: canPrint,
-          onChanged: (v) => setDialogState(() => canPrint = v)),
-        const Divider(),
-        SwitchListTile(title:const Text('عرض أرصدة العملاء'),value:canViewCustomerBalance,
-          onChanged:(v)=>setDialogState(()=>canViewCustomerBalance=v)),
-        SwitchListTile(title:const Text('السماح بكشف حساب العميل من تاريخ إلى تاريخ'),value:canViewCustomerStatement,
-          onChanged:(v)=>setDialogState(()=>canViewCustomerStatement=v)),
-        SwitchListTile(title:const Text('السماح للموظف بإضافة عميل جديد'),value:canAddCustomer,
-          onChanged:(v)=>setDialogState(()=>canAddCustomer=v)),
+        const Align(alignment:AlignmentDirectional.centerStart,child:Text('صلاحيات إضافية',style:TextStyle(color:homeGold,fontWeight:FontWeight.w900))),
+        SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:const Text('تعديل سعر البيع'),value:canEditSalePrice,onChanged:saving?null:(v)=>setDialogState(()=>canEditSalePrice=v)),
+        SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:const Text('عرض سعر التكلفة'),value:showSaleCost,onChanged:saving?null:(v)=>setDialogState(()=>showSaleCost=v)),
+        SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:const Text('طباعة الفواتير'),value:canPrint,onChanged:saving?null:(v)=>setDialogState(()=>canPrint=v)),
+        SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:const Text('عرض رصيد العميل'),value:canViewCustomerBalance,onChanged:saving?null:(v)=>setDialogState(()=>canViewCustomerBalance=v)),
+        SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:const Text('كشف حساب العميل'),value:canViewCustomerStatement,onChanged:saving?null:(v)=>setDialogState(()=>canViewCustomerStatement=v)),
+        SwitchListTile(dense:true,contentPadding:EdgeInsets.zero,title:const Text('إضافة عميل جديد'),value:canAddCustomer,onChanged:saving?null:(v)=>setDialogState(()=>canAddCustomer=v)),
+        const Text('التقارير شخصية، والمصروفات والموردون للعرض فقط.',style:TextStyle(fontSize:11,color:homeGold)),
       ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
-        FilledButton(onPressed: () async {
-          if (name.text.trim().isEmpty) return;
+      actions: [TextButton(onPressed:saving?null:()=>Navigator.pop(c),child:const Text('إلغاء')),
+        FilledButton(onPressed:saving?null:() async {
+          if(name.text.trim().isEmpty||selected==null){
+            await showInvoiceSaveProblem(c,'اكتب اسم الموظف واختر الفرع.',title:'صلاحيات الموظف');return;
+          }
+          setDialogState(()=>saving=true);
           try {
-            await db.collection('users').doc(uid).update({
+            await db.runTransaction((tx) async {
+              final actor=FirebaseAuth.instance.currentUser!.uid;
+              final ref=db.collection('users').doc(uid);
+              final actorData=(await tx.get(db.collection('users').doc(actor))).data();
+              final target=(await tx.get(ref)).data();
+              if(actor==uid||actorData?['role']!='owner'||actorData?['active']!=true||target==null||target['role']=='owner'||target['role']=='deleted')throw StateError('لا يمكن تعديل هذا الحساب');
+              tx.update(ref,{
               'name': name.text.trim(), 'role': 'employee', 'branchId': selected,
               'active': enabled, 'canPrint': canPrint, 'canPurchase':sectionPermissions['purchases']==true,
               'allowStaffPurchases':sectionPermissions['purchases']==true,
@@ -6212,14 +6258,16 @@ Future<void> assignEmployee(BuildContext context, String uid, Map<String, dynami
               'canViewCustomerBalance':canViewCustomerBalance,
               'canViewCustomerStatement':canViewCustomerStatement,
               'canAddCustomer':canAddCustomer,
+              });
             });
             if (c.mounted) Navigator.pop(c);
           } catch (_) {
-            if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content: Text('تعذر حفظ صلاحيات الموظف')));
+            if (c.mounted) {setDialogState(()=>saving=false);ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content: Text('تعذر حفظ صلاحيات الموظف')));}
           }
-        }, child: const Text('حفظ'))],
+        }, child: Text(saving?'جارٍ الحفظ…':'حفظ الصلاحيات'))],
     ),
   ));
+  name.dispose();
 }
 
 Future<void> mainStockDialog(BuildContext context, String productId, String name) async {
@@ -7873,7 +7921,18 @@ Future<void> backupToDrive(BuildContext context) async {
     await file.writeAsString(jsonEncode(payload), flush: true);
 
     notice.close();
-    await Share.shareXFiles([XFile(file.path)], text: 'نسخة احتياطية VIB Sales - اختر Google Drive للحفظ');
+    final result = await Share.shareXFiles([XFile(file.path)], text: 'نسخة احتياطية VIB Sales - اختر Google Drive للحفظ');
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (!context.mounted || uid == null || result.status == ShareResultStatus.dismissed) return;
+    // Android's share result does not prove the file reached Drive.
+    final confirmed = await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+      title:const Text('تأكيد حفظ النسخة'),
+      content:const Text('هل تم حفظ ملف النسخة الاحتياطية بالفعل في Google Drive أو مكان آمن؟'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog,false),child:const Text('ليس بعد')),
+        FilledButton(onPressed:()=>Navigator.pop(dialog,true),child:const Text('تم الحفظ'))]));
+    if (confirmed == true && FirebaseAuth.instance.currentUser?.uid == uid) {
+      await VibBackupNotice.recordConfirmed(uid);
+    }
   } catch (e) {
     notice.close();
     if (context.mounted) messenger.showSnackBar(SnackBar(content: Text('تعذر إنشاء النسخة الاحتياطية: $e')));

@@ -91,9 +91,9 @@ void main(){
   });
   test('application body, labels and titles have clear heavy weights',(){
     final theme=vibReadableTextTheme(ThemeData.dark().textTheme);
-    expect(theme.bodyLarge!.fontWeight,FontWeight.w700);
-    expect(theme.bodyMedium!.fontWeight,FontWeight.w700);
-    expect(theme.labelLarge!.fontWeight,FontWeight.w700);
+    expect(theme.bodyLarge!.fontWeight,FontWeight.w800);
+    expect(theme.bodyMedium!.fontWeight,FontWeight.w800);
+    expect(theme.labelLarge!.fontWeight,FontWeight.w800);
     expect(theme.titleLarge!.fontWeight,FontWeight.w800);
   });
   testWidgets('ornate approval cards and thick financial captions fit narrow phones',(tester)async{
@@ -164,7 +164,7 @@ void main(){
   test('VIB text theme uses bold white bodies and matching gold titles',(){
     final theme=vibReadableTextTheme(ThemeData.dark().textTheme);
     expect(theme.bodyMedium?.color,Colors.white);
-    expect(theme.bodyMedium?.fontWeight,FontWeight.w700);
+    expect(theme.bodyMedium?.fontWeight,FontWeight.w800);
     expect(theme.titleLarge?.color,homeGold);
     expect(theme.titleLarge?.fontWeight,FontWeight.w800);
   });

@@ -185,96 +185,67 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
     Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
   ]);
 
+  Future<void> _choosePeriod() async {
+    await showModalBottomSheet<void>(context:context,builder:(sheet)=>SafeArea(
+      child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,children:[
+        const Text('فترة عرض الفواتير',style:TextStyle(color:homeGold,fontWeight:FontWeight.w900)),
+        MovementPeriodControls(from:from,to:to,enabled:true,compact:true,onConfirm:(start,end){
+          setState(()=>selectRange(start,end)); Navigator.pop(sheet);
+        }),
+        ListTile(leading:const Icon(Icons.today),title:const Text('اليوم وأمس'),onTap:(){
+          final now=DateTime.now();
+          setState(()=>selectRange(DateTime(now.year,now.month,now.day-1),now,includeYesterday:true));
+          Navigator.pop(sheet);
+        }),
+        if(!staffApp) ListTile(key:ValueKey(sales?'sales-complete-history':'purchases-complete-history'),
+          leading:const Icon(Icons.all_inbox_outlined),title:const Text('كل الفواتير (شاملة المؤرشفة)'),
+          onTap:(){showAllHistory();Navigator.pop(sheet);}),
+      ]))));
+  }
+
   @override Widget build(BuildContext context) => Column(children: [
-    Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      child: Row(children: [
-        Expanded(child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 34), visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-            textStyle: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
-          onPressed: () => openVibReport(context, sales ? 'تقرير حركة المبيعات' : 'تقرير حركة المشتريات',
-            InvoiceMovementReportPage(type:widget.type)),
-          icon: const Icon(Icons.summarize_outlined, size: 15),
-          label: const Text('تقرير الحركة', maxLines: 1, overflow: TextOverflow.ellipsis))),
-        const SizedBox(width: 6),
-        Expanded(child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 34),
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-            textStyle: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
-          onPressed: () { final now = DateTime.now();
-            setState(() => selectRange(DateTime(now.year, now.month, now.day - 1),
-              DateTime(now.year, now.month, now.day), includeYesterday:true)); },
-          icon: const Icon(Icons.today, size: 15), label: const Text('اليوم وأمس', maxLines: 1))),
-        if (!staffApp) ...[
-          const SizedBox(width: 4),
-          IconButton.filledTonal(
-            tooltip: sales ? 'فواتير مرتجع التجار' : 'فواتير مرتجع الموردين',
-            icon: const Icon(Icons.assignment_return, size: 19),
-            onPressed: () => openVibReport(context,
-              sales ? 'فواتير مرتجع المبيعات' : 'فواتير مرتجع المشتريات',
-              ReturnInvoicesPage(type: widget.type)),
-          ),
-        ],
-      ])),
-    if (!staffApp) Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-      child: SizedBox(width: double.infinity, child: OutlinedButton.icon(
-        key: ValueKey(sales ? 'sales-complete-history' : 'purchases-complete-history'),
-        onPressed: showAllHistory,
-        icon: const Icon(Icons.all_inbox_outlined, size: 18),
-        label: Text(sales
-            ? 'كل فواتير المبيعات من أول يوم — شاملة المؤرشفة'
-            : 'كل فواتير المشتريات من أول يوم — شاملة المؤرشفة'),
-      ))),
-    if (_allDates) const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      child: Text('عرض السجل كاملًا للقراءة فقط، بلا تغيير في المخزون أو الحسابات. اختر تاريخًا واضغط تطبيق لتضييق الفترة.',
-        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: homeGold,fontWeight:FontWeight.w700))),
-    if (!staffApp) Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-      child: OutlinedButton.icon(
-        key: const ValueKey('show-cancelled-invoices'),
-        icon: Icon(_showCancelled ? Icons.visibility_off_outlined : Icons.history),
-        label: Text(_showCancelled ? 'إخفاء الفواتير الملغاة من العرض' : 'إظهار الفواتير الملغاة للمراجعة'),
-        onPressed: () => setState(() => _showCancelled = !_showCancelled),
-      )),
-    if (!staffApp) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-      child: SizedBox(width: double.infinity, child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 34),
-          visualDensity: VisualDensity.compact),
-        icon: const Icon(Icons.inventory_2_outlined, size: 17),
-        label: Text(sales ? 'تقرير حركة صنف في فواتير المبيعات'
-          : 'تقرير حركة صنف في فواتير المشتريات'),
-        onPressed: () => openVibReport(context,
-          sales ? 'حركة صنف - المبيعات' : 'حركة صنف - المشتريات',
-          ProductInvoiceMovementPage(type: widget.type))))),
-    Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 4), child: Row(children: [
-      Expanded(child: TextField(
-        controller: partySearchController,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: 'بحث باسم ${sales ? 'العميل' : 'المورد'}',
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-          prefixIcon: const Icon(Icons.search, size: 19),
-        ),
-        onSubmitted: (_) => searchByParty(),
-      )),
-      const SizedBox(width: 8),
-      SizedBox(height: 35, child: FilledButton.icon(
-        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 9),
-          visualDensity: VisualDensity.compact, textStyle: const TextStyle(fontSize: 12,fontWeight:FontWeight.w700)),
-        onPressed: searchByParty, icon: const Icon(Icons.search, size: 15),
-        label: const Text('بحث'))),
-      if (_searchingByParty) IconButton(tooltip: 'مسح البحث', onPressed: clearPartySearch, icon: const Icon(Icons.close)),
+    Padding(padding:const EdgeInsets.fromLTRB(10,4,8,0),child:Row(children:[
+      Expanded(child:TextField(controller:partySearchController,
+        style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.w800),
+        textInputAction:TextInputAction.search,onSubmitted:(_)=>searchByParty(),
+        decoration:InputDecoration(isDense:true,hintText:sales?'اسم العميل':'اسم المورد',
+          contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:8),
+          prefixIcon:const Icon(Icons.search,size:19),
+          suffixIcon:_searchingByParty?IconButton(tooltip:'مسح البحث',
+            onPressed:clearPartySearch,icon:const Icon(Icons.close,size:19)):null))),
+      IconButton(tooltip:'بحث',onPressed:searchByParty,icon:homeGoldIcon(Icons.search,size:24)),
+      PopupMenuButton<String>(tooltip:'خيارات الفواتير',icon:homeGoldIcon(Icons.more_vert),
+        onSelected:(value){
+          if(value=='report')openVibReport(context,sales?'تقرير حركة المبيعات':'تقرير حركة المشتريات',
+            InvoiceMovementReportPage(type:widget.type));
+          if(value=='returns')openVibReport(context,sales?'فواتير مرتجع المبيعات':'فواتير مرتجع المشتريات',
+            ReturnInvoicesPage(type:widget.type));
+          if(value=='product')openVibReport(context,sales?'حركة صنف - المبيعات':'حركة صنف - المشتريات',
+            ProductInvoiceMovementPage(type:widget.type));
+          if(value=='cancelled')setState(()=>_showCancelled=!_showCancelled);
+        },
+        itemBuilder:(_)=>[
+          const PopupMenuItem(value:'report',child:Text('تقرير الحركة')),
+          if(!staffApp) ...[
+            const PopupMenuItem(value:'returns',child:Text('فواتير المرتجع')),
+            const PopupMenuItem(value:'product',child:Text('حركة صنف في الفواتير')),
+            PopupMenuItem(key:const ValueKey('show-cancelled-invoices'),value:'cancelled',
+              child:Text(_showCancelled?'إخفاء الفواتير الملغاة':'إظهار الفواتير الملغاة')),
+          ],
+        ]),
     ])),
-    MovementPeriodControls(key:ValueKey('${from.toIso8601String()}-${to.toIso8601String()}'),from:from,to:to,enabled:true,compact:true,onConfirm:(start,end)=>setState(()=>selectRange(start,end))),
-    if (_partySearchError.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(_partySearchError, style: const TextStyle(color: homeGold,fontWeight:FontWeight.w700))),
-    const SizedBox(height: 3),
-    if(numbering)const Padding(padding:EdgeInsets.all(8),child:Text('جاري تجهيز الأرقام الثابتة للفواتير القديمة...')),
-    if(numberError.isNotEmpty)Text(numberError,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[
+      Expanded(child:TextButton.icon(onPressed:_choosePeriod,
+        icon:homeGoldIcon(Icons.date_range,size:19),
+        label:Text(_searchingByParty?'نتائج البحث':_allDates?'كل الفواتير':_showYesterdayAndToday?'اليوم وأمس':
+          '${DateFormat('dd/MM/yy').format(from)} – ${DateFormat('dd/MM/yy').format(to)}',
+          maxLines:1,overflow:TextOverflow.ellipsis,
+          style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)))),
+      if(_showCancelled) const Tooltip(message:'تشمل الفواتير الملغاة',child:Icon(Icons.history,color:homeGold)),
+    ])),
+    if(_partySearchError.isNotEmpty) Padding(padding:const EdgeInsets.symmetric(horizontal:12),
+      child:Text(_partySearchError,style:const TextStyle(color:homeGold,fontSize:12))),
+    if(numberError.isNotEmpty) Text(numberError,style:const TextStyle(color:homeGold,fontSize:12)),
     Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: invoices, builder: (context, snapshot) {
       if(numbering)return const Center(child:CircularProgressIndicator());
       if (snapshot.hasError && !snapshot.hasData) return const Center(child: Text('تعذر تحميل الفواتير؛ راجع اتصال الإنترنت وحاول مرة أخرى'));
@@ -299,9 +270,9 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
             ]);
       final totalCents=rows.fold<int>(0,(sum,row){final value=row.data()['total'];if(value is! num || !value.isFinite)return sum;return sum+(value*100).round();});
       return Column(children: [
-        if (snapshot.data!.metadata.isFromCache) const Padding(
-          padding: EdgeInsets.all(5),
-          child: Text('البيانات من ذاكرة الجهاز؛ اتصل بالإنترنت للتأكد من السجل الكامل.', style: TextStyle(color: homeGold, fontSize: 12,fontWeight:FontWeight.w700))),
+        if (snapshot.data!.metadata.isFromCache) const Tooltip(
+          message:'البيانات من ذاكرة الجهاز؛ اتصل بالإنترنت للتأكد من السجل الكامل.',
+          child:Text('عرض محلي • قد لا يشمل كل الفواتير',style:TextStyle(color:homeGold,fontSize:11))),
         Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('الفواتير: ${displayRows.length} • الإجمالي: ${movementReportMoney(totalCents)}',
           style: const TextStyle(color: homeGold, fontSize: 13, fontWeight: FontWeight.bold))),
         Expanded(child: displayRows.isEmpty ? const Center(child:Text('لا توجد فواتير في الفترة المختارة')) : ListView.builder(itemCount: displayRows.length, itemBuilder: (context, index) {
@@ -319,30 +290,35 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage> with WidgetsBin
               side: BorderSide(color: dayColor.withOpacity(0.9), width: 1.2),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: ListTile(
-              leading: Icon(Icons.receipt_long_outlined,color:dayColor),
-              title: FutureBuilder<Map<String,dynamic>>(future: null,builder:(context,serial)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Text(party.isEmpty ? (sales ? 'بدون عميل مسجل' : 'مورد غير مسمى') : party,
-                  style:TextStyle(color:homeGold,fontWeight:FontWeight.bold,fontSize:16)),
-                Text('رقم الفاتورة: ${invoiceDisplayNumber(widget.type,row.id,data)}'),
-              ])),
-              subtitle: Text('${formatDate(data['createdAt'])}${sales ? ' • فرع: ${data['branchId'] ?? ''}' : ''}${cancelled ? '\nفاتورة ملغاة بالخطأ' : returned ? '\nفاتورة مرتجعة' : ''}${row.grouped ? '\n${row.sources.length} أصناف قديمة مجمعة' : ''}'),
-              trailing: !sales && !staffApp ? SizedBox(width: 110, child: Column(
-                mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('$total ج.م', maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: returned ? homeGold : homeGold,
-                      fontWeight: FontWeight.bold, fontSize: 12)),
-                  SizedBox(height: 30, child: PurchaseInvoiceDeleteButton(
-                    invoiceId: row.id, invoice: data, grouped: row.grouped)),
-                ],
-              )) : Text('$total ج.م',
-                style: TextStyle(color: returned ? homeGold : homeGold,
-                  fontWeight: FontWeight.bold)),
-              onTap: () => !sales && row.grouped
-                  ? showVibGroupedPurchase(context, row)
-                  : showInvoiceOverview(context, widget.type, row.id, initialData: data),
-            ),
+            child: InkWell(borderRadius:BorderRadius.circular(12),
+              onTap:() => !sales && row.grouped
+                ? showVibGroupedPurchase(context,row)
+                : showInvoiceOverview(context,widget.type,row.id,initialData:data),
+              child:Padding(padding:const EdgeInsets.fromLTRB(12,9,12,8),child:Column(
+                crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Row(children:[
+                  Expanded(child:Text(party.isEmpty?(sales?'بدون عميل مسجل':'مورد غير مسمى'):party,
+                    style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:15))),
+                  const SizedBox(width:6),
+                  homeGoldIcon(Icons.receipt_long_outlined,size:20),
+                ]),
+                const SizedBox(height:4),
+                Text('رقم: $number  •  ${formatDate(data['createdAt'])}',
+                  style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12)),
+                if(sales && '${data['branchId']??''}'.isNotEmpty)
+                  Text('فرع: ${data['branchId']}',style:const TextStyle(fontSize:12,color:Colors.white)),
+                if(returned || row.grouped) Text(
+                  [if(cancelled)'ملغاة بالخطأ' else if(returned)'مرتجعة',
+                    if(row.grouped)'${row.sources.length} أصناف مجمعة'].join(' • '),
+                  style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w800)),
+                Row(children:[
+                  Expanded(child:Text('$total ج.م',
+                    style:const TextStyle(color:homeGold,fontSize:16,fontWeight:FontWeight.w900))),
+                  if(!sales&&!staffApp) PurchaseInvoiceDeleteButton(
+                    invoiceId:row.id,invoice:data,grouped:row.grouped),
+                ]),
+              ]))),
+
           );
         })),
       ]);

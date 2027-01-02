@@ -162,7 +162,7 @@ jobs:
       - name: Verify actual gold settings and module menu
         if: matrix.app == 'manager'
         working-directory: VIB-SALES-INDEPENDENT
-        run: flutter test test/manager_sections_test.dart
+        run: flutter test test/manager_sections_test.dart test/manager_compact_update_test.dart
 
       - name: Verify manager bottom navigation layout and tap targets
         if: matrix.app == 'manager'
@@ -194,12 +194,12 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          VERSION=0.2.129
+          VERSION=0.2.130
           if [ "${{ matrix.app }}" = staff ]; then VERSION=0.2.67; fi
-          sed -i -E 's/versionCode = .*/versionCode = 26129/' android/app/build.gradle.kts
+          sed -i -E 's/versionCode = .*/versionCode = 26130/' android/app/build.gradle.kts
           sed -i -E "s/versionName = .*/versionName = \"$VERSION\"/" android/app/build.gradle.kts
-          grep -q 'versionCode = 26129' android/app/build.gradle.kts
-          flutter build apk --release --split-per-abi --build-number=26129 --build-name="$VERSION"
+          grep -q 'versionCode = 26130' android/app/build.gradle.kts
+          flutter build apk --release --split-per-abi --build-number=26130 --build-name="$VERSION"
           mkdir -p dist
           if [ "${{ matrix.app }}" = manager ]; then cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-MANAGER.apk; else cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/VIB-SALES-STAFF.apk; fi
           if [ "${{ matrix.app }}" = manager ]; then
@@ -208,9 +208,9 @@ jobs:
             BADGING="$($AAPT dump badging dist/VIB-SALES-MANAGER.apk | head -n 1)"
             echo "$BADGING"
             grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-            # Flutter arm64-v8a split adds 2000 to base build-number 26129.
-            grep -F "versionCode='28129'" <<< "$BADGING"
-            grep -F "versionName='0.2.129'" <<< "$BADGING"
+            # Flutter arm64-v8a split adds 2000 to base build-number 26130.
+            grep -F "versionCode='28130'" <<< "$BADGING"
+            grep -F "versionName='0.2.130'" <<< "$BADGING"
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             test -x "$SIGNER"
             "$SIGNER" verify --print-certs dist/VIB-SALES-MANAGER.apk > dist/signature-check.txt
@@ -220,7 +220,7 @@ jobs:
             SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
             BADGING="$($AAPT dump badging dist/VIB-SALES-STAFF.apk | head -n 1)"
             grep -F "name='com.alaa.vibsales.staffscan'" <<< "$BADGING"
-            grep -F "versionCode='28129'" <<< "$BADGING"
+            grep -F "versionCode='28130'" <<< "$BADGING"
             grep -F "versionName='0.2.67'" <<< "$BADGING"
             "$SIGNER" verify --print-certs dist/VIB-SALES-STAFF.apk > dist/signature-check.txt
             grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" dist/signature-check.txt
@@ -1657,9 +1657,9 @@ jobs:
             verified/SHA256SUMS.txt
           fail_on_unmatched_files: true
 
-  publish-manager-unified-invoice-pdf:
+  publish-manager-compact-cheques-permissions:
     needs: [verify-rules, build]
-    if: github.ref == 'refs/heads/feature/manager-unified-invoice-pdf-0-2-129-20261231'
+    if: github.ref == 'refs/heads/feature/manager-compact-cheques-permissions-0-2-130-20270102'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -1675,20 +1675,20 @@ jobs:
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           BADGING="$("$AAPT" dump badging "$NEW" | sed -n '1p')"
           grep -F "name='com.alaa.vibsales.managerscan'" <<< "$BADGING"
-          grep -F "versionCode='28129'" <<< "$BADGING"
-          grep -F "versionName='0.2.129'" <<< "$BADGING"
+          grep -F "versionCode='28130'" <<< "$BADGING"
+          grep -F "versionName='0.2.130'" <<< "$BADGING"
           "$SIGNER" verify --print-certs "$NEW" > manager/signature.txt
           grep -iF "5b0b9b961fea105fd0ae225b7400046be9c98bad40f13ea13a8c1929811d2a2f" manager/signature.txt
           (cd manager && sha256sum VIB-SALES-MANAGER.apk > SHA256SUMS.txt)
       - name: Publish signed manager update
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: vib-manager-0.2.129-unified-invoice-pdf-20261231
+          tag_name: vib-manager-0.2.130-compact-cheques-permissions-20270102
           target_commitish: ${{ github.sha }}
-          name: VIB Manager 0.2.129 - Unified gold invoice and report PDFs
+          name: VIB Manager 0.2.130 - Compact screens, cheque OCR and staff permissions
           prerelease: true
           make_latest: false
-          body: "Manager-only PDF and sharing update based on 0.2.128. Gold A4 customer withdrawals, payment reports, accounting and inventory reports, product invoices, returns and purchase requests; adjacent A4 WhatsApp PDF sharing. Thermal output, financial calculations, customer data and Firebase rules unchanged. Not physically tested on owner device."
+          body: "Manager-only update based on 0.2.129. Compact invoice and product/return toolbars, single-line column labels, cheque OCR with review and device-local photo, system cheque sound settings, two-day backup warning, readable employee names and individual permission controls. Financial calculations, existing data and Firebase rules unchanged. Device camera and notification sound require testing on owner phone."
           files: |
             manager/VIB-SALES-MANAGER.apk
             manager/SHA256SUMS.txt

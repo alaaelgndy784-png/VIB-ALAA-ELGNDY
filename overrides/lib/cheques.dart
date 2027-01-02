@@ -198,6 +198,12 @@ class ChequeReminders {
       await synchronize();
     } catch(e) {warning.value='تم حفظ الشيك، لكن تعذر تحديث التذكيرات: $e';}
   }
+  Future<void> chooseTone() async {
+    await initialize();
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
+      'vib_cheques_v1','مواعيد الشيكات',description:'تذكير بمواعيد استحقاق الشيكات',importance:Importance.high));
+    await _vibRingtoneChannel.invokeMethod<void>('chooseChequeTone');
+  }
   Future<void> test() async {
     await requestPermissions();
     if(await android?.areNotificationsEnabled() != true) throw StateError('اسمح بإشعارات التطبيق أولًا');
@@ -227,21 +233,36 @@ class _ChequeAgendaState extends State<ChequeAgenda> with WidgetsBindingObserver
   }
 
   @override Widget build(BuildContext context) => Column(children:[
-    Padding(padding:const EdgeInsets.all(12),child:Column(children:[
-      FilledButton.icon(onPressed:() => editChequeDialog(context,widget.uid),icon:const Icon(Icons.add),label:const Text('تسجيل شيك جديد')),
-      Wrap(spacing:8,children:[
-        OutlinedButton.icon(onPressed:() => notificationAction(false),icon:const Icon(Icons.notifications_active),label:const Text('تفعيل التنبيهات')),
-        TextButton(onPressed:() => notificationAction(true),child:const Text('اختبار إشعار')),
-      ]),
-      const Text('متابعة الشيكات لا تغيّر الصندوق أو أرصدة الموردين. السداد الفعلي يُسجل بسند منفصل.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700),textAlign:TextAlign.center),
-      ValueListenableBuilder<String?>(valueListenable:ChequeReminders.instance.warning,builder:(_,message,__) =>
-        message == null ? const SizedBox.shrink() : Padding(padding:const EdgeInsets.only(top:8),child:Text(message,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)))),
-      Wrap(spacing:6,runSpacing:4,children:[
-        ChoiceChip(label:const Text('القادمة والمتأخرة'),selected:section=='open',onSelected:(_) => setState(() => section='open')),
-        ChoiceChip(label:const Text('مدفوعة والأصل عند التاجر'),selected:section=='waitingOriginal',onSelected:(_) => setState(() => section='waitingOriginal')),
-        ChoiceChip(label:const Text('تم التنفيذ / استلام الأصل'),selected:section=='done',onSelected:(_) => setState(() => section='done')),
-      ]),
+    Padding(padding:const EdgeInsets.fromLTRB(10,4,8,0),child:Row(children:[
+      Expanded(child:FilledButton.icon(onPressed:()async{await editChequeDialog(context,widget.uid);if(mounted)setState((){});},
+        icon:const Icon(Icons.add,size:19),
+        label:const Text('شيك جديد',style:TextStyle(fontSize:13,fontWeight:FontWeight.w900)))),
+      IconButton(tooltip:'تصوير شيك',icon:homeGoldIcon(Icons.camera_alt_outlined),
+        onPressed:()async{await editChequeDialog(context,widget.uid,autoScan:true);if(mounted)setState((){});}),
+      PopupMenuButton<String>(tooltip:'تنبيهات وإعدادات',icon:homeGoldIcon(Icons.more_vert),
+        onSelected:(value) async {
+          if(value=='tone') {
+            try {await ChequeReminders.instance.chooseTone();}
+            catch(e){if(mounted)await showInvoiceSaveProblem(context,'تعذر فتح إعدادات نغمة الشيك: $e',title:'التذكيرات',button:'تمام');}
+          } else if(value=='test') {await notificationAction(true);}
+          else if(value=='enable'){await notificationAction(false);}
+          else if(value=='info'&&mounted){await showInvoiceSaveProblem(context,'متابعة الشيكات لا تغيّر الصندوق أو أرصدة الموردين. السداد الفعلي يُسجل بسند منفصل.',title:'متابعة الشيكات',button:'تمام');}
+        },itemBuilder:(_)=>const [
+          PopupMenuItem(value:'tone',child:Text('اختيار نغمة التذكير')),
+          PopupMenuItem(value:'enable',child:Text('تفعيل التنبيهات')),
+          PopupMenuItem(value:'test',child:Text('اختبار النغمة')),
+          PopupMenuItem(value:'info',child:Text('معلومات المتابعة')),
+        ]),
     ])),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:DropdownButton<String>(
+      value:section,isExpanded:true,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800),
+      items:const [DropdownMenuItem(value:'open',child:Text('القادمة والمتأخرة')),
+        DropdownMenuItem(value:'waitingOriginal',child:Text('مدفوعة • الأصل عند التاجر')),
+        DropdownMenuItem(value:'done',child:Text('تم التنفيذ / استلام الأصل'))],
+      onChanged:(value){if(value!=null)setState(()=>section=value);},
+    )),
+    ValueListenableBuilder<String?>(valueListenable:ChequeReminders.instance.warning,builder:(_,message,__) =>
+      message==null?const SizedBox.shrink():Tooltip(message:message,child:const Text('راجع إعدادات التنبيهات',style:TextStyle(color:homeGold,fontSize:12)))),
     Expanded(child:StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
       stream:db.collection('settings').doc('cheques_${widget.uid}').snapshots(includeMetadataChanges:true),
       builder:(context,snapshot) {
@@ -257,8 +278,8 @@ class _ChequeAgendaState extends State<ChequeAgenda> with WidgetsBindingObserver
         final nearestId=section=='open' ? nearestRemindedChequeId(rows,tz.TZDateTime.now(chequeZone)) : null;
         return Column(children:[
           if(awaitingCount>0) Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:
-            Text('تنبيه: عندك $awaitingCount شيك مسدد بتحويل وأصله لسه عند التاجر.',
-              style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold),textAlign:TextAlign.center)),
+            Text('أصول عند التجار: $awaitingCount',
+              style:const TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w900),textAlign:TextAlign.center)),
           Expanded(child: rows.isEmpty
             ? Center(child:Text(section=='waitingOriginal' ? 'مفيش أصول شيكات معلقة عند التجار'
               : section=='done' ? 'لا توجد شيكات منفذة' : 'سجل أول شيك وحدد موعده'))
@@ -273,21 +294,26 @@ class _ChequeAgendaState extends State<ChequeAgenda> with WidgetsBindingObserver
                 : section=='done' ? (originalReceived ? 'تم استلام أصل الشيك' : 'تم التنفيذ')
                 : late ? 'متأخر' : due==today ? 'مستحق اليوم' : 'قادم';
               return Card(
-                color:awaiting ? const Color(0xFF3B2B16) : highlighted ? const Color(0xFF123B2D) : null,
+                color:awaiting ? const Color(0xFF3B2B16) : highlighted ? const Color(0xFF302713) : null,
                 shape:awaiting || highlighted
                   ? RoundedRectangleBorder(borderRadius:BorderRadius.circular(12),
                       side:BorderSide(color:awaiting ? Colors.orangeAccent : homeGold,width:2))
                   : null,
-                child:Padding(padding:const EdgeInsets.all(12),child:Column(
+                child:Padding(padding:const EdgeInsets.all(9),child:Column(
                   crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                  Text('${row['party']} • شيك ${row['type'] == 'received' ? 'وارد' : 'صادر'}',
-                    style:const TextStyle(color:homeGold,fontWeight:FontWeight.bold)),
-                  Text('رقم الشيك: ${row['number']} • البنك: ${row['bank']}'),
-                  Text('${vibVoucherMoney(row['amount'])} ج.م • الاستحقاق: $due'),
+                  Row(children:[
+                    Expanded(child:Text('${row['party']} • ${row['type']=='received'?'وارد':'صادر'}',
+                      style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:15))),
+                    ChequePhotoButton(uid:widget.uid,id:'${row['id']}'),
+                  ]),
+                  Text('${row['number']} • ${row['bank']}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12)),
+                  Row(children:[
+                    Expanded(child:Text('${vibVoucherMoney(row['amount'])} ج.م',
+                      style:const TextStyle(color:homeGold,fontSize:15,fontWeight:FontWeight.w900))),
+                    Flexible(child:Text(due,style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),
+                  ]),
                   Text(highlighted ? '$status • أقرب شيك بتذكير نشط' : status,
-                    style:TextStyle(color:awaiting ? homeGold :
-                      highlighted ? homeGold : late ? homeGold : homeGold,
-                      fontWeight:FontWeight.bold)),
+                    style:TextStyle(color:homeGold,fontSize:12,fontWeight:FontWeight.w800)),
                   if(paidByTransfer) Text('تم السداد بتحويل بتاريخ: ${row['transferPaidDate'] ?? 'غير مسجل'}'),
                   if(paidByTransfer && '${row['transferReference'] ?? ''}'.trim().isNotEmpty)
                     Text('مرجع التحويل: ${row['transferReference']}'),
@@ -296,27 +322,26 @@ class _ChequeAgendaState extends State<ChequeAgenda> with WidgetsBindingObserver
                   if(awaiting && row['originalReminderAt'] is Timestamp)
                     Text('تذكير باستلام الأصل: ${chequeTimeLabel(row['originalReminderAt'])}'),
                   if(row['reminderEnabled'] == true && row['reminderAt'] is Timestamp && section=='open')
-                    Text('تذكير الاستحقاق: ${chequeTimeLabel(row['reminderAt'])}'),
+                    Text('التذكير: ${chequeTimeLabel(row['reminderAt'])}',style:const TextStyle(fontSize:12,color:Colors.white)),
                   if('${row['note'] ?? ''}'.isNotEmpty) Text('${row['note']}'),
-                  Wrap(spacing:6,runSpacing:2,children:[
-                    if(awaiting) FilledButton.icon(
-                      onPressed:() => markChequeOriginalReceived(context,widget.uid,row),
-                      icon:const Icon(Icons.assignment_turned_in_outlined),
-                      label:const Text('استلمت أصل الشيك')),
-                    if(section=='open' && row['type']=='issued' && !paidByTransfer ||
-                       section=='done' && row['type']=='issued' && !paidByTransfer)
-                      TextButton.icon(onPressed:() => markChequeTransferPaid(context,widget.uid,row),
-                        icon:const Icon(Icons.account_balance_outlined),label:const Text('سددته بتحويل')),
-                    if(originalReceived && section=='done')
-                      TextButton.icon(onPressed:() => undoChequeOriginalReceived(context,widget.uid,row),
-                        icon:const Icon(Icons.undo),label:const Text('تصحيح استلام الأصل')),
-                    TextButton.icon(onPressed:() => editChequeDialog(context,widget.uid,existing:row),
-                      icon:const Icon(Icons.edit),label:const Text('تعديل')),
-                    TextButton.icon(onPressed:() => changeChequeStatus(context,widget.uid,row,section=='open'),
-                      icon:Icon(section=='open' ? Icons.check_circle : Icons.restore),
-                      label:Text(section=='open' ? 'تم التنفيذ' : 'إعادة فتح')),
-                    IconButton(tooltip:'حذف الشيك',onPressed:() => deleteCheque(context,widget.uid,row),
-                      icon:const Icon(Icons.delete_outline,color:Colors.redAccent)),
+                  Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+                    TextButton.icon(onPressed:()async{await editChequeDialog(context,widget.uid,existing:row);if(mounted)setState((){});},
+                      icon:const Icon(Icons.edit,size:16),label:const Text('تعديل',style:TextStyle(fontSize:12))),
+                    PopupMenuButton<String>(tooltip:'خيارات الشيك',icon:homeGoldIcon(Icons.more_horiz,size:21),
+                      onSelected:(choice){
+                        if(choice=='original')markChequeOriginalReceived(context,widget.uid,row);
+                        if(choice=='transfer')markChequeTransferPaid(context,widget.uid,row);
+                        if(choice=='undo')undoChequeOriginalReceived(context,widget.uid,row);
+                        if(choice=='status')changeChequeStatus(context,widget.uid,row,section=='open');
+                        if(choice=='delete')deleteCheque(context,widget.uid,row);
+                      },itemBuilder:(_)=>[
+                        if(awaiting)const PopupMenuItem(value:'original',child:Text('استلمت أصل الشيك')),
+                        if((section=='open'||section=='done')&&row['type']=='issued'&&!paidByTransfer)
+                          const PopupMenuItem(value:'transfer',child:Text('سددته بتحويل')),
+                        if(originalReceived&&section=='done')const PopupMenuItem(value:'undo',child:Text('تصحيح استلام الأصل')),
+                        PopupMenuItem(value:'status',child:Text(section=='open'?'تم التنفيذ':'إعادة فتح')),
+                        const PopupMenuItem(value:'delete',child:Text('حذف الشيك',style:TextStyle(color:Colors.redAccent))),
+                      ]),
                   ]),
                 ])));
             })),
@@ -339,7 +364,7 @@ Future<void> saveChequeRecord(String uid,Map<String,dynamic> item,{int? expected
   await ChequeReminders.instance.refresh(uid);
 }
 
-Future<void> editChequeDialog(BuildContext context,String uid,{Map<String,dynamic>? existing}) async {
+Future<void> editChequeDialog(BuildContext context,String uid,{Map<String,dynamic>? existing,bool autoScan=false}) async {
   final number=TextEditingController(text:existing?['number'] ?? ''),party=TextEditingController(text:existing?['party'] ?? ''),bank=TextEditingController(text:existing?['bank'] ?? ''),amount=TextEditingController(text:existing == null ? '' : '${existing['amount']}'),note=TextEditingController(text:existing?['note'] ?? '');
   final now=tz.TZDateTime.now(chequeZone),id=existing?['id'] ?? db.collection('settings').doc().id;
   DateTime due=existing == null ? DateTime(now.year,now.month,now.day+7) : DateTime.parse(existing['dueDate']);
@@ -347,30 +372,76 @@ Future<void> editChequeDialog(BuildContext context,String uid,{Map<String,dynami
   String type=existing?['type'] ?? 'issued';
   bool enabled=existing?['reminderEnabled'] ?? true,saving=false;
   int? days=existing == null ? 1 : existing['leadDays'] as int?;
+  XFile? scannedPhoto;
+  bool scanning=false,reviewed=false,needsDate=false,autoStarted=false;
+  String scanStatus='';
+  Future<void> scan(BuildContext dialog,StateSetter update,{ImageSource? quickSource}) async {
+    if(scanning||saving)return;
+    final source=quickSource??await showModalBottomSheet<ImageSource>(context:dialog,builder:(c)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      ListTile(leading:homeGoldIcon(Icons.camera_alt),title:const Text('تصوير بالكاميرا'),onTap:()=>Navigator.pop(c,ImageSource.camera)),
+      ListTile(leading:homeGoldIcon(Icons.photo_library),title:const Text('اختيار صورة'),onTap:()=>Navigator.pop(c,ImageSource.gallery)),
+    ])));
+    if(source==null||!dialog.mounted)return;
+    update(()=>scanning=true);
+    try {
+      final photo=await ImagePicker().pickImage(source:source,maxWidth:2400,imageQuality:92);
+      if(photo==null||!dialog.mounted)return;
+      String raw='';
+      try {raw=await TesseractOcr.extractText(photo.path,config:const OCRConfig(language:'ara+eng',engine:OCREngine.tesseract));} catch(_) {}
+      if(!dialog.mounted)return;
+      final found=parseChequeScan(raw);
+      update((){
+        scannedPhoto=photo;reviewed=false;
+        if(found.number!=null)number.text=found.number!;
+        if(found.party!=null)party.text=found.party!;
+        if(found.bank!=null)bank.text=found.bank!;
+        if(found.amount!=null)amount.text=found.amount!;
+        needsDate=found.due==null;
+        if(found.due!=null){due=found.due!;if(days!=null)remind=chequeReminderBefore(due,days!,remind.hour,remind.minute);}
+        scanStatus=raw.trim().isEmpty?'تعذرت القراءة. أدخل البيانات من الصورة.':'تمت القراءة. راجع كل الحقول وأكمل الناقص.';
+      });
+    } catch(e) {if(dialog.mounted)update(()=>scanStatus='تعذر التصوير أو اختيار الصورة. حاول مرة أخرى.');}
+    finally {if(dialog.mounted)update(()=>scanning=false);}
+  }
   Future<void> pickReminder(BuildContext dialog,StateSetter update) async {
-    final date=await showDatePicker(context:dialog,initialDate:DateTime(remind.year,remind.month,remind.day),firstDate:DateTime(2000),lastDate:DateTime(2100));
+    final date=await showDatePicker(context:dialog,initialDate:DateTime(remind.year,remind.month,remind.day),firstDate:DateTime(2000),lastDate:DateTime(2100,12,31));
     if(date == null || !dialog.mounted) return;
     final time=await showTimePicker(context:dialog,initialTime:TimeOfDay(hour:remind.hour,minute:remind.minute));
     if(time != null && dialog.mounted) update(() { remind=tz.TZDateTime(chequeZone,date.year,date.month,date.day,time.hour,time.minute);days=null; });
   }
-  await showDialog<void>(context:context,barrierDismissible:false,builder:(dialog) => StatefulBuilder(builder:(dialog,update) => AlertDialog(
+  await showDialog<void>(context:context,barrierDismissible:false,builder:(dialog) => StatefulBuilder(builder:(dialog,update) {
+    if(autoScan&&!autoStarted){autoStarted=true;WidgetsBinding.instance.addPostFrameCallback((_){if(dialog.mounted)scan(dialog,update,quickSource:ImageSource.camera);});}
+    return AlertDialog(
     title:Text(existing == null ? 'تسجيل موعد شيك' : 'تعديل موعد الشيك'),
     content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      DropdownButtonFormField<String>(initialValue:type,isExpanded:true,decoration:const InputDecoration(labelText:'نوع الشيك'),items:const [DropdownMenuItem(value:'issued',child:Text('صادر — عليّ')),DropdownMenuItem(value:'received',child:Text('وارد — ليا'))],onChanged:saving || existing?['settlementMethod']=='bank_transfer' ? null : (v) => update(() => type=v!)),
-      TextField(controller:number,enabled:!saving,maxLength:60,decoration:const InputDecoration(labelText:'رقم الشيك *')),
-      TextField(controller:party,enabled:!saving,maxLength:120,decoration:const InputDecoration(labelText:'اسم المستفيد / صاحب الشيك *')),
-      TextField(controller:bank,enabled:!saving,maxLength:120,decoration:const InputDecoration(labelText:'البنك (اختياري)')),
-      TextField(controller:amount,enabled:!saving,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'قيمة الشيك *')),
-      OutlinedButton.icon(onPressed:saving ? null : () async { final date=await showDatePicker(context:dialog,initialDate:due,firstDate:DateTime(2000),lastDate:DateTime(2100));if(date != null && dialog.mounted) update(() {due=date;if(days != null) remind=chequeReminderBefore(due,days!,remind.hour,remind.minute);}); },icon:const Icon(Icons.calendar_month),label:Text('تاريخ الاستحقاق: ${chequeDate(due)}')),
-      SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('تذكير على الموبايل'),value:enabled,onChanged:saving ? null : (v) => update(() => enabled=v)),
+      OutlinedButton.icon(onPressed:saving||scanning?null:()=>scan(dialog,update),
+        icon:const Icon(Icons.document_scanner_outlined),label:Text(scanning?'جارٍ قراءة الشيك…':'تصوير / قراءة الشيك')),
+      if(scanning)const LinearProgressIndicator(),
+      if(scannedPhoto!=null) ...[
+        GestureDetector(onTap:()=>_viewChequePhoto(dialog,File(scannedPhoto!.path)),
+          child:Image.file(File(scannedPhoto!.path),height:100,fit:BoxFit.contain)),
+        Text(scanStatus,style:const TextStyle(color:homeGold,fontSize:12)),
+        CheckboxListTile(dense:true,contentPadding:EdgeInsets.zero,value:reviewed,
+          onChanged:saving||scanning?null:(v)=>update(()=>reviewed=v==true),
+          title:const Text('راجعت بيانات الشيك والصورة',style:TextStyle(fontSize:12))),
+      ] else if(scanStatus.isNotEmpty) Text(scanStatus),
+      if(existing!=null && scannedPhoto==null) ChequePhotoButton(uid:uid,id:'$id'),
+      DropdownButtonFormField<String>(initialValue:type,isExpanded:true,decoration:const InputDecoration(labelText:'نوع الشيك'),items:const [DropdownMenuItem(value:'issued',child:Text('صادر — عليّ')),DropdownMenuItem(value:'received',child:Text('وارد — ليا'))],onChanged:saving||scanning || existing?['settlementMethod']=='bank_transfer' ? null : (v) => update(() => type=v!)),
+      TextField(controller:number,enabled:!saving&&!scanning,maxLength:60,decoration:const InputDecoration(labelText:'رقم الشيك *')),
+      TextField(controller:party,enabled:!saving&&!scanning,maxLength:120,decoration:const InputDecoration(labelText:'اسم المستفيد / صاحب الشيك *')),
+      TextField(controller:bank,enabled:!saving&&!scanning,maxLength:120,decoration:const InputDecoration(labelText:'البنك (اختياري)')),
+      TextField(controller:amount,enabled:!saving&&!scanning,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'قيمة الشيك *')),
+      OutlinedButton.icon(onPressed:saving||scanning ? null : () async { final date=await showDatePicker(context:dialog,initialDate:due,firstDate:DateTime(2000),lastDate:DateTime(2100,12,31));if(date != null && dialog.mounted) update(() {due=date;needsDate=false;if(days != null) remind=chequeReminderBefore(due,days!,remind.hour,remind.minute);}); },icon:const Icon(Icons.calendar_month),label:Text('تاريخ الاستحقاق: ${chequeDate(due)}')),
+      SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('تذكير على الموبايل'),value:enabled,onChanged:saving||scanning ? null : (v) => update(() => enabled=v)),
       if(enabled) ...[
-        DropdownButtonFormField<int>(key:ValueKey(days),isExpanded:true,initialValue:days ?? -1,decoration:const InputDecoration(labelText:'وقت التذكير'),items:const [DropdownMenuItem(value:0,child:Text('يوم الاستحقاق')),DropdownMenuItem(value:1,child:Text('قبلها بيوم')),DropdownMenuItem(value:3,child:Text('قبلها بثلاثة أيام')),DropdownMenuItem(value:7,child:Text('قبلها بأسبوع')),DropdownMenuItem(value:-1,child:Text('تاريخ وساعة أحددهم'))],onChanged:saving ? null : (v) { if(v == -1) {update(() => days=null);pickReminder(dialog,update);} else if(v != null) update(() {days=v;remind=chequeReminderBefore(due,v,remind.hour,remind.minute);}); }),
-        OutlinedButton.icon(onPressed:saving ? null : () => pickReminder(dialog,update),icon:const Icon(Icons.alarm),label:Text('التذكير: ${DateFormat('yyyy/MM/dd • HH:mm').format(remind)}')),
+        DropdownButtonFormField<int>(key:ValueKey(days),isExpanded:true,initialValue:days ?? -1,decoration:const InputDecoration(labelText:'وقت التذكير'),items:const [DropdownMenuItem(value:0,child:Text('يوم الاستحقاق')),DropdownMenuItem(value:1,child:Text('قبلها بيوم')),DropdownMenuItem(value:3,child:Text('قبلها بثلاثة أيام')),DropdownMenuItem(value:7,child:Text('قبلها بأسبوع')),DropdownMenuItem(value:-1,child:Text('تاريخ وساعة أحددهم'))],onChanged:saving||scanning ? null : (v) { if(v == -1) {update(() => days=null);pickReminder(dialog,update);} else if(v != null) update(() {days=v;remind=chequeReminderBefore(due,v,remind.hour,remind.minute);}); }),
+        OutlinedButton.icon(onPressed:saving||scanning ? null : () => pickReminder(dialog,update),icon:const Icon(Icons.alarm),label:Text('التذكير: ${DateFormat('yyyy/MM/dd • HH:mm').format(remind)}')),
         const Text('بتوقيت القاهرة. الإشعار يحتاج السماح بإشعارات التطبيق والمنبهات.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
       ],
-      TextField(controller:note,enabled:!saving,maxLength:300,maxLines:2,decoration:const InputDecoration(labelText:'ملاحظات')),
+      TextField(controller:note,enabled:!saving&&!scanning,maxLength:300,maxLines:2,decoration:const InputDecoration(labelText:'ملاحظات')),
     ])),
-    actions:[TextButton(onPressed:saving ? null : () => Navigator.pop(dialog),child:const Text('إلغاء')),FilledButton(onPressed:saving ? null : () async {
+    actions:[TextButton(onPressed:saving||scanning ? null : () => Navigator.pop(dialog),child:const Text('إلغاء')),FilledButton(onPressed:saving||scanning ? null : () async {
+      if(scannedPhoto!=null&&(!reviewed||needsDate)){await showInvoiceSaveProblem(dialog,'راجع بيانات الصورة واختر تاريخ الاستحقاق ثم أكد المراجعة.',title:'مراجعة الشيك',button:'رجوع');return;}
       final value=double.tryParse(_ocrNumber(amount.text.trim().replaceAll(',', '.')));
       if(existing?['settlementMethod']=='bank_transfer' && type!='issued') {
         await showInvoiceSaveProblem(dialog,'الشيك المسدد بتحويل لازم يفضل شيك صادر. صحح حالة السداد أولًا لو سجلتها بالغلط.',title:'متابعة الشيك',button:'رجوع');return;
@@ -380,6 +451,10 @@ Future<void> editChequeDialog(BuildContext context,String uid,{Map<String,dynami
       update(() => saving=true);
       try {
         await saveChequeRecord(uid,{'id':id,'number':number.text.trim(),'party':party.text.trim(),'bank':bank.text.trim(),'amount':(value*100).round()/100,'type':type,'dueDate':chequeDate(due),'reminderEnabled':enabled,'leadDays':days,'reminderAt':Timestamp.fromDate(remind),'status':existing?['status'] ?? 'open','note':note.text.trim()},expectedRevision:existing?['revision'] as int?);
+        if(scannedPhoto!=null) {
+          try {await _saveChequePhoto(uid,'$id',scannedPhoto!);}
+          catch(_) {if(dialog.mounted)await showInvoiceSaveProblem(dialog,'تم حفظ بيانات الشيك، لكن لم تُحفظ صورته على الجهاز. يمكنك إضافة الصورة بالتعديل.',title:'صورة الشيك',button:'تمام');}
+        }
         if(enabled && existing?['status'] != 'done') {
           try { await ChequeReminders.instance.requestPermissions(); } catch(e) {ChequeReminders.instance.warning.value='تم حفظ الشيك، لكن تعذر تفعيل تذكيره: $e';}
         }
@@ -387,7 +462,7 @@ Future<void> editChequeDialog(BuildContext context,String uid,{Map<String,dynami
         if(context.mounted) await showInvoiceSaveProblem(context,ChequeReminders.instance.warning.value == null ? 'تم حفظ موعد الشيك${enabled && existing?['status'] != 'done' ? ' وتفعيل تذكيره على هذا الموبايل' : ''}.' : 'تم حفظ موعد الشيك. ${ChequeReminders.instance.warning.value}',title:'مواعيد الشيكات',button:'تمام',success:true);
       } catch(e) {if(dialog.mounted) {update(() => saving=false);await showInvoiceSaveProblem(dialog,'تعذر حفظ الشيك: $e',title:'موعد الشيك',button:'رجوع');}}
     },child:Text(saving ? 'جارٍ الحفظ…' : 'حفظ الشيك'))],
-  )));
+  );}));
   for(final c in [number,party,bank,amount,note]) {c.dispose();}
 }
 
@@ -426,7 +501,7 @@ Future<void> markChequeTransferPaid(BuildContext context,String uid,Map<String,d
               final date=await showDatePicker(context:dialog,
                 initialDate:DateTime(remind.year,remind.month,remind.day),
                 firstDate:DateTime(today.year,today.month,today.day),
-                lastDate:DateTime(2100));
+                lastDate:DateTime(2100,12,31));
               if(date==null || !dialog.mounted)return;
               final time=await showTimePicker(context:dialog,
                 initialTime:TimeOfDay(hour:remind.hour,minute:remind.minute));
@@ -546,6 +621,9 @@ Future<void> changeChequeStatus(BuildContext context,String uid,Map<String,dynam
 Future<void> deleteCheque(BuildContext context,String uid,Map<String,dynamic> row) async {
   final yes=await showDialog<bool>(context:context,builder:(dialog) => AlertDialog(title:const Text('حذف الشيك'),content:Text('حذف الشيك رقم ${row['number']} وإلغاء تذكيره؟'),actions:[TextButton(onPressed:() => Navigator.pop(dialog,false),child:const Text('إلغاء')),FilledButton(onPressed:() => Navigator.pop(dialog,true),child:const Text('حذف'))])) ?? false;
   if(!yes) return;
-  try {await saveChequeRecord(uid,{'id':row['id']},expectedRevision:(row['revision'] as int?) ?? 0,remove:true);}
+  try {
+    await saveChequeRecord(uid,{'id':row['id']},expectedRevision:(row['revision'] as int?) ?? 0,remove:true);
+    try {final photo=await _existingChequePhoto(uid,'${row['id']}');await photo?.delete();}catch(_){}
+  }
   catch(e) {if(context.mounted) await showInvoiceSaveProblem(context,'تعذر حذف الشيك: $e',title:'مواعيد الشيكات',button:'تمام');}
 }

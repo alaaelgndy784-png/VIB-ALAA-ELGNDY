@@ -270,7 +270,8 @@ class _ProductInvoiceMovementPageState extends State<ProductInvoiceMovementPage>
         child: Row(children: [
           Expanded(child: TextField(controller: _search, enabled: !_loading,
             decoration: const InputDecoration(
-              labelText: 'اسم الصنف أو كوده في الفاتورة',
+              labelText: 'اسم الصنف أو الكود',
+              labelStyle: TextStyle(fontSize:12,color:homeGold,fontWeight:FontWeight.w800),
               prefixIcon: Icon(Icons.inventory_2_outlined),
               isDense: true),
             onChanged: (_) {
@@ -279,31 +280,23 @@ class _ProductInvoiceMovementPageState extends State<ProductInvoiceMovementPage>
             onSubmitted: (_) => _findInvoices())),
           const SizedBox(width: 6),
           OutlinedButton(onPressed: _loading ? null : _selectProduct,
-            child: const Text('اختيار صنف')),
+            child: const Text('اختيار',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800))),
         ])),
-      CheckboxListTile(
-        dense: true,
-        title: const Text('البحث في كل الفواتير من أول التسجيل'),
-        subtitle: const Text('يمكن تضييق الفترة لتسريع البحث وتقليل قراءة البيانات',
-          style: TextStyle(fontSize: 11,fontWeight:FontWeight.w700)),
-        value: _allDates,
-        onChanged: _loading ? null : (value) => setState(() {
-          _allDates = value ?? true; _complete = false; _hits = [];
+      Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Row(children:[
+        Expanded(child:Text(_allDates?'كل الفواتير':'فترة محددة',style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800))),
+        Switch(value:_allDates,onChanged:_loading?null:(value)=>setState((){
+          _allDates=value;_complete=false;_hits=[];
         })),
+        IconButton(tooltip:'بحث عن فواتير الصنف',onPressed:_loading?()=>setState((){
+          ++_generation;_loading=false;_complete=false;_error='تم إيقاف الفحص، النتائج جزئية.';
+        }):_findInvoices,icon:homeGoldIcon(_loading?Icons.stop_circle_outlined:Icons.search)),
+      ])),
       if (!_allDates) MovementPeriodControls(
         key: ValueKey(_from.toIso8601String() + _to.toIso8601String()),
         from: _from, to: _to, compact: true, enabled: !_loading,
         onConfirm: (from, to) => setState(() { _from = from; _to = to; _complete = false; _hits = []; })),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        child: SizedBox(width: double.infinity, child: FilledButton.icon(
-          onPressed: _loading ? () => setState(() {
-            ++_generation; _loading = false; _complete = false;
-            _error = 'تم إيقاف الفحص، النتائج المعروضة جزئية فقط.';
-          }) : _findInvoices,
-          icon: Icon(_loading ? Icons.stop_circle_outlined : Icons.search),
-          label: Text(_loading ? 'إيقاف الفحص' : 'بحث عن كل فواتير الصنف')))),
       if (_loading) const LinearProgressIndicator(),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      if (_readCount>0 || _loading || _complete) Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         child: Text('تم فحص ' + _readCount.toString() + ' فاتورة' +
           (_complete ? ' بالكامل' : ' • الفحص غير مكتمل') +
           ' • فواتير مطابقة: ' + uniqueInvoices.toString(),
@@ -332,7 +325,7 @@ class _ProductInvoiceMovementPageState extends State<ProductInvoiceMovementPage>
       Expanded(child: _hits.isEmpty ? Center(child: Text(_complete
           ? 'مفيش فاتورة فيها الصنف ده في الفترة المختارة'
           : _loading ? 'جاري البحث بين بنود الفواتير القديمة...'
-          : 'اختار صنف واضغط بحث. التقرير يفتح أصل الفاتورة، مش بس حركة المخزن.'))
+          : 'اختار صنف واضغط بحث.'))
         : ListView.builder(itemCount: _hits.length, itemBuilder: (context, index) {
           final hit = _hits[index];
           final status = (hit.invoice['status'] ?? '').toString();
@@ -354,9 +347,6 @@ class _ProductInvoiceMovementPageState extends State<ProductInvoiceMovementPage>
               initialData: hit.invoice),
           ));
         })),
-      const Padding(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        child: Text('التقرير للبحث عن الفواتير الأصلية، ويعرض قيم البنود وقت التسجيل. لا يغير المخزون أو الحسابات.',
-          textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.white,fontWeight:FontWeight.w700))),
     ]);
   }
 }

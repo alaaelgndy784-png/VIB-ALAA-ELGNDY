@@ -211,12 +211,28 @@ class _InvoiceReturnPageState extends State<InvoiceReturnPage> {
     ])));
   }
   @override Widget build(BuildContext context)=>Column(children:[
-    Flexible(child:SingleChildScrollView(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
-      Text(sales?'مرتجع المبيعات يضيف الكميات إلى مخزون الفاتورة.':'مرتجع المشتريات يخصم الكميات من المخزون الرئيسي.'),
-      Row(children:[Expanded(child:OutlinedButton.icon(onPressed:loading?null:()=>chooseDate(true),icon:const Icon(Icons.calendar_today),label:Text('من: ${DateFormat('dd/MM/yyyy').format(fromDate)}'))),const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:loading?null:()=>chooseDate(false),icon:const Icon(Icons.calendar_today),label:Text('إلى: ${DateFormat('dd/MM/yyyy').format(toDate)}')))]),
-      TextField(controller:number,decoration:const InputDecoration(labelText:'رقم الفاتورة أو رمزها الكامل'),onChanged:(_)=>setState((){}),onSubmitted:(_)=>find()),
-      FilledButton.icon(onPressed:loading?null:find,icon:const Icon(Icons.search),label:Text(number.text.trim().isEmpty?'عرض الفواتير في الفترة':'بحث في الفترة')),
-    ])))),
+    Padding(padding:const EdgeInsets.fromLTRB(10,4,10,4),child:Column(children:[
+      Row(children:[
+        Expanded(child:OutlinedButton(onPressed:loading?null:()=>chooseDate(true),
+          style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4),visualDensity:VisualDensity.compact),
+          child:FittedBox(fit:BoxFit.scaleDown,child:Text('من: ${DateFormat('dd/MM/yyyy').format(fromDate)}',
+            style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800))))),
+        const SizedBox(width:6),
+        Expanded(child:OutlinedButton(onPressed:loading?null:()=>chooseDate(false),
+          style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4),visualDensity:VisualDensity.compact),
+          child:FittedBox(fit:BoxFit.scaleDown,child:Text('إلى: ${DateFormat('dd/MM/yyyy').format(toDate)}',
+            style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800))))),
+      ]),
+      Row(children:[
+        Expanded(child:TextField(controller:number,
+          style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800),
+          decoration:const InputDecoration(isDense:true,hintText:'رقم الفاتورة (اختياري)'),
+          onChanged:(_)=>setState((){}),onSubmitted:(_)=>find())),
+        IconButton(tooltip:'عرض الفواتير في الفترة',onPressed:loading?null:find,icon:homeGoldIcon(Icons.search)),
+        Tooltip(message:sales?'مرتجع المبيعات يضيف الكميات إلى مخزون الفاتورة.':'مرتجع المشتريات يخصم الكميات من المخزون الرئيسي.',
+          child:const Icon(Icons.info_outline,color:homeGold,size:20)),
+      ]),
+    ])),
     if(error.isNotEmpty)Text(error,style:const TextStyle(color:homeGold,fontWeight:FontWeight.w700)),
     if(loading)const CircularProgressIndicator(),
     Expanded(child:ListView(children:invoices.map((d){
