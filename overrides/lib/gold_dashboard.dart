@@ -8,10 +8,41 @@ const vibSectionTitles=<String,String>{
   'expenses':'المصروفات','reports':'التقارير الشخصية','staff':'الزيارات والمحادثة',
   'settings':'الإعدادات الشخصية',
 };
+// Extra keys refine the existing section grants. Missing keys inherit the
+// section for existing staff accounts; explicit false revokes that service.
+const vibStaffServiceTitles=<String,String>{
+  'sales.invoices':'إنشاء وعرض فواتير المبيعات',
+  'sales.pending':'متابعة اعتماد فواتير المبيعات',
+  'cash.receipts':'إنشاء وعرض سندات القبض',
+  'cash.report':'حركة سداد العملاء الخاصة بالموظف',
+  'staff.visits':'تسجيل الزيارات',
+  'staff.chat':'المحادثة مع المدير',
+  'settings.font':'تغيير حجم الخط',
+  'settings.profile':'الحساب الشخصي',
+};
 Map<String,bool> vibSectionPermissions(Map<String,dynamic>? profile) {
   final raw=profile?['sectionPermissions'];
-  return {for(final key in vibSectionTitles.keys)
+  final permissions=<String,bool>{for(final key in vibSectionTitles.keys)
     key:raw is Map && raw[key]==true};
+  for(final key in vibStaffServiceTitles.keys){
+    final parent=key.split('.').first;
+    permissions[key]=permissions[parent]==true &&
+      (raw is Map && raw.containsKey(key) ? raw[key]==true : true);
+  }
+  return permissions;
+}
+void vibSetStaffSection(Map<String,bool> permissions,String section,bool enabled){
+  permissions[section]=enabled;
+  for(final key in vibStaffServiceTitles.keys.where((key)=>key.startsWith('$section.'))){
+    permissions[key]=enabled;
+  }
+}
+void vibSetStaffService(Map<String,bool> permissions,String key,bool enabled){
+  permissions[key]=enabled;
+  final parent=key.split('.').first;
+  permissions[parent]=vibStaffServiceTitles.keys
+    .where((service)=>service.startsWith('$parent.'))
+    .any((service)=>permissions[service]==true);
 }
 bool vibHasSectionAccess(Map<String,dynamic>? profile,String section) =>
   profile?['active']==true && profile?['role']=='employee' &&
